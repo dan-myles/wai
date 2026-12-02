@@ -117,6 +117,10 @@ has **dev mode** on (`/settings` → About → Dev mode, off by default) and nev
 - `wai dev errors [--all]` lists this client run's Lua errors and blocked actions that mention wai
   (`WTF/SavedVariables/Blizzard_Console.lua`, written on reload and logout; plus `Logs/FrameXML.log`).
   The loop: change, `wai dev reload --shot`, Read the PNG, `wai dev errors`.
+- Agents share one client: every `wai dev` command holds `~/.wai/dev.lock` for its whole run, and
+  others wait their turn ("Waiting for another agent's dev command…", `--lock-wait <s>`, default
+  600). A holder that died or hangs (untouched for 30s) is taken over. To keep a sequence together,
+  run it under one lock: `wai dev run -- sh -c "wai dev open character && wai dev reload --shot"`.
 - Still never launch WoW, never send it input (keys, clicks, AppleScript) and never capture the
   desktop. The bridge only sends fixed actions and window names, never Lua.
 

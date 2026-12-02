@@ -13,10 +13,11 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
-import { DEV_FILE, SHOTS_DIR, findWowDir } from "./files"
+import { DEV_FILE, DEV_LOCK, SHOTS_DIR, findWowDir } from "./files"
 import { crop, encodePng, parseTga, scale } from "./image"
+import { TOKEN_ENV, withLock } from "./lock"
 import { parseSavedVariables } from "./lua"
 
 // Window names `wai dev open` takes; the addon maps each to Blizzard's own toggle (DEV_WINDOWS in
@@ -64,6 +65,7 @@ const FULL_MAX = 1600
 const KEEP_SHOTS = 50
 const SETTLE_MS = 2000 // after a reload, for the UI to finish laying out
 const RETRY_MS = 2000
+const LOCK_WAIT_S = 600 // a queue of agents, each maybe waiting out a fight
 
 const USAGE = `Usage: wai dev <command>
 
@@ -72,6 +74,9 @@ const USAGE = `Usage: wai dev <command>
   open <window> [--shot] [...]     open a Blizzard window: ${WINDOWS.join(", ")}
   close                            close open windows
   errors [--all]                   Lua errors and blocked actions this session (--all: every addon)
+  run -- <command...>              run a sequence holding the dev lock: run -- sh -c "wai dev open character && wai dev reload --shot"
+
+Every command waits its turn behind other agents' (one lock, ~/.wai/dev.lock; --lock-wait <seconds>, default ${LOCK_WAIT_S}).
 
 Shot options:
   --region <${REGIONS.join("|")}>
@@ -563,10 +568,25 @@ async function errors(args: string[]) {
   process.exitCode = 1
 }
 
-export async function dev(args: string[]) {
-  const [command, ...rest] = args
+// `wai dev run -- <command>`: runs a whole sequence (a script, `sh -c "…"`) holding the lock; the
+// wai dev commands inside it share it.
+async function run(argv: string[], token: string) {
+  const [cmd, ...rest] = argv[0] === "--" ? argv.slice(1) : argv
+  if (!cmd) {
+    throw new Error(
+      'wai dev run wants a command: wai dev run -- sh -c "wai dev open character && wai dev shot"',
+    )
+  }
+  const child = Bun.spawn([cmd, ...rest], {
+    env: { ...process.env, [TOKEN_ENV]: token },
+    stdio: ["inherit", "inherit", "inherit"],
+  })
+  process.exitCode = await child.exited
+}
+
+async function command(name: string | undefined, rest: string[], token = "") {
   const opts = options(rest)
-  switch (command) {
+  switch (name) {
     case "shot": {
       await shot(opts)
       break
@@ -597,11 +617,36 @@ export async function dev(args: string[]) {
       await errors(rest)
       break
     }
+    case "run": {
+      await run(rest, token)
+      break
+    }
     default: {
       console.log(USAGE)
-      if (command && command !== "help" && command !== "--help") {
+      if (name && name !== "help" && name !== "--help") {
         process.exitCode = 1
       }
     }
   }
+}
+
+const COMMANDS = new Set(["shot", "reload", "open", "close", "errors", "run"])
+
+// Several agents share one client: each command (or `run` sequence) holds DEV_LOCK throughout, and
+// the rest wait their turn.
+export async function dev(args: string[]) {
+  const [name, ...rest] = args
+  if (!name || !COMMANDS.has(name)) {
+    return command(name, rest)
+  }
+  const lockWait = Number(rest[rest.indexOf("--lock-wait") + 1])
+  await mkdir(dirname(DEV_LOCK), { recursive: true })
+  await withLock(DEV_LOCK, (token) => command(name, rest, token), {
+    onWait: (pid) =>
+      console.error(`Waiting for another agent's dev command (pid ${pid})…`),
+    waitMs:
+      (rest.includes("--lock-wait") && Number.isFinite(lockWait)
+        ? lockWait
+        : LOCK_WAIT_S) * 1000,
+  })
 }

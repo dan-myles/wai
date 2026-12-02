@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.24 (2026-12-02)
+
+No addon changes: nothing to reload.
+
+- `wai dev` commands take turns: each holds one lock (`~/.wai/dev.lock`) for its whole run, so
+  agents sharing your game don't open, reload or screenshot over each other. Others wait ("Waiting
+  for another agent's dev command…"); a lock left by a crashed or hung command is taken over.
+- `wai dev run -- <command>` keeps a whole sequence (open, reload, screenshot) under one lock.
+
 ## 0.9.4-nightly.23 (2026-12-02)
 
 `/reload` is enough.

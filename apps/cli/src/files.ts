@@ -30,6 +30,7 @@ export const INSTALL_RECORD = join(HOME, "install.json")
 const DEV_DIR = process.env.WAI_HOME ?? join(homedir(), ".wai")
 export const DEV_FILE = join(DEV_DIR, "dev.json")
 export const SHOTS_DIR = join(DEV_DIR, "shots")
+export const DEV_LOCK = join(DEV_DIR, "dev.lock")
 
 export interface Config {
   wowDir?: string

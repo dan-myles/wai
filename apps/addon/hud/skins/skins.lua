@@ -1,9 +1,8 @@
--- Skins: Blizzard's windows (and a couple of addons') restyled in wai's design language, like ElvUI's
--- Skins module. Each skin is registered here by the files after this one with M.add, names the
--- frames it covers and gets its own toggle. A skin applies to each of its frames once, as soon as the
--- frame exists: at login, or after a load-on-demand Blizzard addon loads (ADDON_LOADED), or, for
--- addons that build their windows lazily, when a slow poll finds them. Turning a skin off takes a
--- reload, since Blizzard's art isn't put back.
+-- Skins: Blizzard's windows restyled in wai's design language, like ElvUI's Skins module. Each skin
+-- is registered here by the files after this one with M.add, names the frames it covers and gets its
+-- own toggle. A skin applies to each of its frames once, as soon as the frame exists: at login, or
+-- after a load-on-demand Blizzard addon loads (ADDON_LOADED). Turning a skin off takes a reload,
+-- since Blizzard's art isn't put back. wai skins no other addons' windows.
 
 local _, ns = ...
 local E = ns.E
@@ -11,8 +10,8 @@ local K = ns.skinKit
 
 local guard = function(fn) return ns.core.guard(fn) end
 
-local defaults = { portrait = "ring", blizzard = {}, addons = {} }
-local rows = { blizzard = {}, addons = {} }
+local defaults = { portrait = "ring", blizzard = {} }
+local rows = { blizzard = {} }
 
 local M = E.module("skins", {
     label = "Skins",
@@ -24,17 +23,16 @@ local M = E.module("skins", {
                 label = "Window portraits", hint = "A small gold ring in the corner, or none", reload = true },
         } },
         { title = "Blizzard", rows = rows.blizzard },
-        { title = "Addons", rows = rows.addons },
     },
 })
 
 M.registry, M.keys, M.done = {}, {}, {}
 
 -- def: { label, hint, frames = { "Global" or "Global.Child", ... }, apply = function(K, frame, path),
--- group = "blizzard" | "addons", default = true, when = function() -> bool, poll = true }
+-- default = true, when = function() -> bool }
 function M.add(key, def)
     def.key = key
-    def.group = def.group or "blizzard"
+    def.group = "blizzard"
     M.registry[key] = def
     M.keys[#M.keys + 1] = key
     defaults[def.group][key] = def.default ~= false
@@ -47,12 +45,6 @@ end
 function M.active(name)
     local m = E.modules[name]
     return m and m.running and true or false
-end
-
--- Whether an addon (Blizzard's or another's) is loaded.
-function M.loaded(addon)
-    local check = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-    return check and check(addon) and true or false
 end
 
 -- A skin for plain windows: the frame, its tabs, then every standard widget inside.
@@ -94,19 +86,8 @@ function M.try(key)
     return waiting and "waiting" or "done"
 end
 
-local poller
 function M.applyAll()
-    local polling = false
-    for _, key in ipairs(M.keys) do
-        if M.try(key) == "waiting" and M.registry[key].poll then polling = true end
-    end
-    -- Addon windows that are built on first open fire no event: look again every few seconds.
-    if polling and not poller then
-        poller = C_Timer.NewTicker(3, guard(function() M.applyAll() end))
-    elseif not polling and poller then
-        poller:Cancel()
-        poller = nil
-    end
+    for _, key in ipairs(M.keys) do M.try(key) end
 end
 
 function M:Initialize()

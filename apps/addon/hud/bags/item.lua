@@ -1,7 +1,7 @@
 -- One item slot: Blizzard's ContainerFrameItemButtonTemplate (its secure click, drag, use and split
 -- handlers stay untouched) with Blizzard's art faded out and wai's drawn on top: a cropped icon, a
 -- 1px quality border, item level, stack count, junk coin, quest "!", new-item glow, cooldown swirl
--- and the Forever Leveling BiS upgrade arrow.
+-- and the gear part's upgrade arrow (ns.gear).
 --
 -- The template's mixin finds the bag as its parent's ID (GetBagID -> GetParent():GetID()), so every
 -- bag gets its own holder frame with SetID(bag) and IsCombinedBagContainer, as EnhanceQoLBags does
@@ -25,7 +25,6 @@ local ART = {
 }
 local DIM = 0.2      -- search non-matches
 local LOCKED = 0.45  -- items picked up or being moved
-local GREEN = C.uncommon
 
 -- A template child by key; only tables count (frames and regions are tables).
 local function region(b, key)
@@ -127,14 +126,9 @@ function B.button(holder, slot, win)
     b.junk:SetPoint("TOPRIGHT", -2, -2)
     if not (b.junk.SetAtlas and b.junk:SetAtlas("bags-junkcoin")) then b.junk:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon") end
     b.junk:Hide()
-    b.arrow = over:CreateTexture(nil, "OVERLAY")
-    b.arrow:SetTexture(T.ARROW)
-    b.arrow:SetSize(9, 9)
-    b.arrow:SetPoint("TOPLEFT", 2, -2)
-    b.arrow:SetVertexColor(GREEN[1], GREEN[2], GREEN[3])
-    b.arrow:Hide()
-    b.gain = E.text(over, "display", 9, GREEN, { outline = true, layer = "OVERLAY" })
-    b.gain:SetPoint("LEFT", b.arrow, "RIGHT", 0, 0)
+    -- The gear part's upgrade mark (hud/gear): an arrow and "+12%" on gear that beats what's worn.
+    b.upgrade = ns.gear.mark(over, { raise = 0 })
+    b.arrow, b.gain = b.upgrade.arrow, b.upgrade.text
     b.glow = glow(b)
 
     b:HookScript("OnEnter", ns.core.guard(function(self)
@@ -252,10 +246,7 @@ function B.paint(b)
     b.glow:SetShown(new)
     if new then b.glow.anim:Play() else b.glow.anim:Stop() end
 
-    local gain, pct
-    if gear and db.upgrades then gain, pct = B.upgrade(link) end
-    b.arrow:SetShown(gain ~= nil)
-    setText(b.gain, gain and pct and pct >= 1 and ("+%d%%"):format(math.floor(pct + 0.5)) or nil)
+    ns.gear.show(b.upgrade, gear and db.upgrades and link or nil, { later = true })
 
     B.cooldown(b)
     B.fade(b)

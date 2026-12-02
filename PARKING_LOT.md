@@ -16,6 +16,10 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   - skins: alert toasts, achievements and collections pages
   - text input rows in `/wui`: nameplate filter lists can only be set by asking wai
   - edit mode: sample frames for parts that are hidden while you're solo
+- **Gear advisor next steps** (v0.9.4-nightly.12 shipped the scorer and marks): weapon setups (prefer
+  two-hander, dual wield or shield per spec), hit caps at 60, item set bonuses and on-use/proc effects,
+  a shield's own block from its tooltip, and a best-in-slot list per slot from quest and dungeon data
+  (needs a Forever item source we're allowed to bundle).
 - **Interrupt announce:** impossible on Forever, because the combat log is closed to addons.
 - **Fishing: a visual bite cue.** The client has no event for a bite, and finding the bobber means
   scanning the world or tooltips, which is bot territory. Fishing mode quiets music instead. Revisit
@@ -36,6 +40,7 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   "Show on wai's map" button would have to sit outside that frame.
 
 ## Done
+- **Gear advisor (v0.9.4-nightly.12):** wai's own item scoring (`hud/gear/`), upgrade marks everywhere gear shows, best quest reward, and the `gear` game query; no addon dependency.
 - **World map (v0.9.4-nightly.11):** `hud/worldmap/`, wai's own map window drawn from `C_Map` art with eased cursor-anchored zoom, panning, a breadcrumb and search, and layers for wai's pins, quests, flights, party and coordinates. The map key opens it through an override binding; `[[map:...]]` opens it from a reply.
 - **Fishing mode (v0.9.4-nightly.8):** `[[fishing:on]]` or the Fun tab opens a wai fishing panel (skill, lure timer, zone catches and shares, session), quiets music while it's on, feeds fishing state into context and the `fishing` game query, and adds a Fishing skill datatext. It's wai's own, with no third-party addon, and it only reads.
 - **wai UI (v0.9.4-nightly.5):** an ElvUI-style interface replacement in `apps/addon/hud/`, changeable by asking wai (`[[layout:...]]`, the `layout` game query).

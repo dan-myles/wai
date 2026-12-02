@@ -35,7 +35,7 @@ E.module("bags", {
             { key = "newGlow", type = "toggle", label = "New item glow", hint = "A soft gold glow on items you just got, until you point at them." },
         } },
         { title = "Upgrades", rows = {
-            { key = "upgrades", type = "toggle", label = "Upgrade arrows", hint = "With Forever Leveling BiS installed: a green arrow and the gain on gear that beats yours." },
+            { key = "upgrades", type = "toggle", label = "Upgrade arrows", hint = "A green arrow and the gain on gear that beats yours, blue for gear you can wear at a higher level. The spec and least gain are on the Gear page." },
         } },
     },
 })
@@ -190,36 +190,4 @@ function B.money(copper)
     if c > 0 and g == 0 then parts[#parts + 1] = COIN.c .. c .. "c|r" end
     if #parts == 0 then return COIN.c .. "0c|r" end
     return table.concat(parts, " ")
-end
-
--- Forever Leveling BiS (optional): its public ForeverLevelingBiS_API (API.md, API.lua). GetGain is
--- the score the item gains the player's main spec over the gear it replaces, the tooltip's green
--- number; ScoreItem is the item's own score, so the replaced score is their difference.
-function B.flbis()
-    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-    if not loaded then return nil end
-    local ok, on = pcall(loaded, "ForeverLevelingBiS")
-    if not (ok and on) then return nil end
-    local api = _G.ForeverLevelingBiS_API
-    if type(api) ~= "table" or (tonumber(api.version) or 1) < 2 or type(api.GetGain) ~= "function" then return nil end
-    return api
-end
-
--- gain, percent for gear that beats what the player wears; nil otherwise. Percent is nil when the
--- slot is empty (nothing to compare with).
-function B.upgrade(link)
-    local api = link and B.flbis()
-    if not api then return nil end
-    local ok, gain = pcall(api.GetGain, link, nil, { carried = true })
-    gain = ok and plain(gain)
-    if type(gain) ~= "number" then return nil end
-    local least = tonumber(api.UPGRADE_GAIN) or 0.05
-    if gain < least then return nil end
-    local pct
-    if type(api.ScoreItem) == "function" then
-        local ok2, score = pcall(api.ScoreItem, link)
-        score = ok2 and plain(score)
-        if type(score) == "number" and score - gain > 0 then pct = gain / (score - gain) * 100 end
-    end
-    return gain, pct
 end

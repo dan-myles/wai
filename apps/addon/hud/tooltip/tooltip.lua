@@ -6,7 +6,7 @@
 -- Only tooltips skinned here are touched: TooltipDataProcessor post-calls fire for every tooltip,
 -- including other addons' hidden scanning tooltips, which must keep Blizzard's lines. We rewrite the
 -- name, level, guild and PvP lines and only ever append after the rest, so lines other addons add
--- (ForeverLevelingBiS) stay as they are.
+-- (and the gear part's upgrade lines, hud/gear) stay as they are.
 
 local _, ns = ...
 local E = ns.E

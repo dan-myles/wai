@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.4-nightly.12 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files: `hud/gear/`).
+
+- **A gear advisor of wai's own** (the Gear part of the wai UI). It needs no other addon.
+  - Scores every item from its stats for your class, spec and level, and compares it with what you
+    wear in that slot: rings and trinkets against the weaker one, a two-hander against both hands.
+    It knows which armour, weapons, shields and relics your class can use, and from which level.
+  - Green arrows and the gain ("+12%") on upgrades in your bags, the wai loot window, loot rolls,
+    quest rewards and vendors. Blue arrows mark gear for a higher level.
+  - Arrows on the character sheet's slots you carry an upgrade for.
+  - A tooltip line on every item: Upgrade, Downgrade, You wear this, or At level N. You can add a
+    line for each of your class's other specs.
+  - Quest rewards: the best pick is framed and tagged BEST, or SELLS BEST when none is an upgrade.
+  - `/wui` → Gear: your spec (from your talents by default), best armour type only, the least gain
+    to mark, and a switch per place.
+  - Ask wai "is this an upgrade?" or "what should I wear?". It reads the same scores from the game.
+  - It only marks. You equip, pick rewards and roll yourself.
+  - Scoring approach inspired by Forever Leveling BiS by Thunder; its MIT-licensed v0.12.0-beta stat
+    weights are bundled with credit (see README → Credits).
+- Bag upgrade arrows now come from wai's own scores (they needed Forever Leveling BiS before). The
+  Forever Leveling BiS window skin is gone: wai no longer skins or calls other addons.
+
 ## 0.9.4-nightly.11 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files and textures: `hud/worldmap/`).

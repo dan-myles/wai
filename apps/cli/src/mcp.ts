@@ -24,6 +24,7 @@ const annotations = { readOnlyHint: true, openWorldHint: true }
 
 export const GAME_QUERIES = [
   "layout",
+  "gear",
   "training",
   "npc",
   "object",
@@ -82,7 +83,7 @@ const TOOLS = [
     name: "game",
     annotations,
     description:
-      "Ask the player's running WoW: Forever client; it outranks every website. training: the class trainer table bundled for Forever (WhatsTraining's data): every ability and rank by level with its cost, marked known or not for this character; pass from/to levels (default the next 10) or a spell name, and class for another class. With the player's Questie addon (QuestieDB Forever): npc and object (name or id) give spawn zones and coordinates; quest (id) gives givers, turn-ins, objectives and prerequisites; trainers gives class trainers (class optional) and service gives town NPCs by role (Banker, Innkeeper, Flight Master, Auctioneer, Repair, ...), nearest zone first. layout: the wai UI (profile, parts, what's changed, where every movable frame is); pass name (a part, e.g. units, bars, plates) for every option it has with limits and current values. fishing: their Fishing skill and cap with gear and lure bonus, pole, lure time left, lures in their bags, fishing mode, this session's casts and catches with each fish's share here, what they've caught per zone with wai running, how many catches recent skill points took, the zone's skill range, which zones fit their effective skill, the levelling route and how to lift their cap (from Wowhead's Forever guide); pass name (a zone) and skill (an effective skill) to plan for another place or level. Fish lists per zone aren't in it.",
+      "Ask the player's running WoW: Forever client; it outranks every website. training: the class trainer table bundled for Forever (WhatsTraining's data): every ability and rank by level with its cost, marked known or not for this character; pass from/to levels (default the next 10) or a spell name, and class for another class. With the player's Questie addon (QuestieDB Forever): npc and object (name or id) give spawn zones and coordinates; quest (id) gives givers, turn-ins, objectives and prerequisites; trainers gives class trainers (class optional) and service gives town NPCs by role (Banker, Innkeeper, Flight Master, Auctioneer, Repair, ...), nearest zone first. layout: the wai UI (profile, parts, what's changed, where every movable frame is); pass name (a part, e.g. units, bars, plates) for every option it has with limits and current values. fishing: their Fishing skill and cap with gear and lure bonus, pole, lure time left, lures in their bags, fishing mode, this session's casts and catches with each fish's share here, what they've caught per zone with wai running, how many catches recent skill points took, the zone's skill range, which zones fit their effective skill, the levelling route and how to lift their cap (from Wowhead's Forever guide); pass name (a zone) and skill (an effective skill) to plan for another place or level. Fish lists per zone aren't in it. gear: wai's own gear scores (stat weights per class, spec and level): with no name, the spec scored for and per slot what they wear and the best upgrade in their bags; pass id (an item id) or name (an item name, or a slot like wrist, ring, main hand) for whether that item is an upgrade, for each spec of their class.",
     inputSchema: {
       type: "object",
       properties: GAME_PROPERTIES,
@@ -167,6 +168,9 @@ export function activity(tool: string, args: Record<string, unknown> = {}) {
       }
       if (args.query === "fishing") {
         return "Checking your fishing"
+      }
+      if (args.query === "gear") {
+        return "Checking your gear"
       }
       return args.query === "layout" ? "Reading your UI" : "Asking the game"
     }

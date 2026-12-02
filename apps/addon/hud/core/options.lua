@@ -56,11 +56,40 @@ local function place(parent, row, y)
     return y - row:GetHeight() - 8
 end
 
+-- A module's banner (its optional `banner()`: { text, button, onClick }): a status line over its
+-- options, with a button when there's something to do.
+local function banner(page, m)
+    local text = T.label(page, "regular", 11, C.muted)
+    text:SetPoint("TOPLEFT", 0, 0)
+    text:SetPoint("TOPRIGHT", 0, 0)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(true)
+    local action
+    local b = T.button(page, "outline", " ", { width = 230, height = 26, radius = 8, onClick = function() if action then action() end end })
+    b:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -8)
+    b:SetWidth(230)
+    local row = { height = 0 }
+    function row:Refresh()
+        local info = m.banner() or {}
+        text:SetText(info.text or "")
+        action = info.onClick
+        b:SetShown(info.button ~= nil)
+        if info.button and b.label then b.label:SetText(info.button) end
+    end
+    row:Refresh()
+    return row, -64
+end
+
 local function modulePage(m)
     local page = CreateFrame("Frame", nil, scroll)
     page:SetWidth(WIDTH - NAV - 56)
     local y = 0
     local rows = {}
+    if m.banner then
+        local row, used = banner(page, m)
+        rows[#rows + 1] = row
+        y = used
+    end
     for _, group in ipairs(m.options or {}) do
         y = sectionLabel(page, group.title, y)
         for _, row in ipairs(group.rows or {}) do

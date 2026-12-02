@@ -287,14 +287,6 @@ function B.soon(again)
     end))
 end
 
-local flbisHooked
-local function listenFLBiS()
-    local api = _G.ForeverLevelingBiS_API
-    if flbisHooked or type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
-    flbisHooked = true
-    pcall(api.OnChanged, guard(function() B.soon() end))
-end
-
 local function listen()
     E.on("BAG_UPDATE", function(_, bag)
         local w = windowOf(bag)
@@ -349,11 +341,6 @@ local function listen()
         B.atBank = false
         bank.frame:Hide()
     end)
-    E.on("ADDON_LOADED", function(_, name)
-        if name ~= "ForeverLevelingBiS" then return end
-        listenFLBiS()
-        B.soon()
-    end)
 end
 
 -- Module -------------------------------------------------------------------------------------------------
@@ -370,7 +357,8 @@ function M:Initialize()
     hideBlizzard()
     hook()
     listen()
-    listenFLBiS()
+    -- Gear scores moved (worn gear, level, talents, gear options): arrows re-drawn.
+    ns.gear.onChange(function() B.soon() end)
     self:Update()
 end
 

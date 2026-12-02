@@ -2,6 +2,7 @@
 -- loots that slot; that click is the player's, and nothing here loots on its own. Auto-loot stays
 -- Blizzard's: with it on, the client empties the window itself and rows drop out as slots clear.
 -- Bind-on-pickup confirmations are Blizzard's popup (UIParent handles LOOT_BIND_CONFIRM).
+-- Gear that beats the player's gets the gear part's upgrade mark (ns.gear).
 
 local _, ns = ...
 local E = ns.E
@@ -34,7 +35,8 @@ local function row(i)
     r.icon:SetPoint("LEFT", 2, 0)
     r.item = E.text(r, "display", 12, C.text)
     r.item:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-    r.item:SetPoint("RIGHT", -4, 0)
+    r.item:SetPoint("RIGHT", -40, 0)
+    r.upgrade = ns.gear.mark(r, { point = "RIGHT", size = 10, text = 10 })
     r:SetScript("OnClick", ns.core.guard(function(self)
         local link = GetLootSlotLink and GetLootSlotLink(self.slot)
         if link and IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
@@ -72,6 +74,8 @@ local function fill()
             local c = locked and C.subtle or quality(q)
             r.item:SetText(name or "")
             r.item:SetTextColor(c[1], c[2], c[3])
+            local link = ns.gear.on("loot") and GetLootSlotLink and GetLootSlotLink(slot)
+            ns.gear.show(r.upgrade, ns.gear.plain(link) or nil, { later = true })
             r:Show()
         end
     end

@@ -1,7 +1,7 @@
 -- Answers the bridge's questions for the agent's `game` tool (apps/cli/src/mcp.ts) from this client's
 -- own data: the bundled class training table (training.lua), fishing state (fishing.lua, with Forever
--- Fishing's journal when it's installed) and, when the player has Questie, its Forever database
--- (LibQuestieDB). Answers are plain text for the agent to read.
+-- Fishing's journal when it's installed), wai's own gear scores (hud/gear) and, when the player has
+-- Questie, its Forever database (LibQuestieDB). Answers are plain text for the agent to read.
 
 local _, ns = ...
 local query = {}
@@ -274,9 +274,16 @@ local function layout(a)
     return ns.E.describe(a.name)
 end
 
+-- wai's gear scores (hud/gear/describe.lua): an item (id or name), a slot, or every slot.
+local function gear(a)
+    if not (ns.gear and ns.gear.describe) then return "wai's gear support isn't in this client yet; it needs a full restart after updating." end
+    return ns.gear.describe(a)
+end
+
 local QUERIES = {
     layout = layout,
     fishing = function(a) return ns.fishing.describe(a) end,
+    gear = gear,
     training = training,
     npc = function(a) return entities("npc", a) end,
     object = function(a) return entities("object", a) end,

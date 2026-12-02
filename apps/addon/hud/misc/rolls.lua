@@ -1,6 +1,7 @@
 -- Group loot rolls: one wai card per item (icon, quality-coloured name, a draining timer bar) with
 -- Need / Greed / Disenchant / Pass. A button calls RollOnLoot only when the player clicks it.
 -- Bind-on-pickup confirmation stays Blizzard's popup (UIParent handles CONFIRM_LOOT_ROLL).
+-- An upgrade gets the gear part's mark on its icon (ns.gear): it informs the roll, never makes it.
 
 local _, ns = ...
 local E = ns.E
@@ -72,6 +73,7 @@ local function card()
         GameTooltip:Show()
     end))
     f.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.upgrade = ns.gear.mark(f.icon, { size = 10, text = 9 })
     local pass = choice(f, "Pass", PASS)
     local de = choice(f, "DE", DISENCHANT, pass)
     local greed = choice(f, "Greed", GREED, de)
@@ -109,6 +111,8 @@ local function open(id, time)
     local c = quality(q)
     f.item:SetText(name or "")
     f.item:SetTextColor(c[1], c[2], c[3])
+    local link = ns.gear.on("loot") and GetLootRollItemLink and GetLootRollItemLink(id)
+    ns.gear.show(f.upgrade, ns.gear.plain(link) or nil, { later = true })
     f.need:SetDisabled(canNeed == false)
     f.greed:SetDisabled(canGreed == false)
     f.pass:SetDisabled(false)

@@ -6,5 +6,4 @@
 	<Script file="commerce.lua"/>
 	<Script file="social.lua"/>
 	<Script file="system.lua"/>
-	<Script file="addons.lua"/>
 </Ui>

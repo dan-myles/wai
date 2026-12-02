@@ -1,5 +1,5 @@
 -- Bags: the combined bag window, Blizzard's bag API hooks, item slots (quality, item level, junk,
--- quest, new, cooldown, locked), search, the merchant buttons, the bank and Forever Leveling BiS.
+-- quest, new, cooldown, locked), search, the merchant buttons, the bank and gear upgrade arrows.
 
 -- A small bag world: B.sizes[bag] = slots, B.items[bag][slot] = item, B.db[link] = item data.
 local function world(W)
@@ -59,15 +59,6 @@ local function world(W)
       CursorHasItem = function() return false end,
       PickupBagFromSlot = function(inv) B.pickedBag = inv end,
       PutItemInBag = function(inv) B.putBag = inv end,
-      ForeverLevelingBiS_API = {
-        version = 4, UPGRADE_GAIN = 0.05,
-        GetGain = function(link)
-          if link == "item:500" then return 1.2 end
-          if link == "item:700" then return -1 end
-        end,
-        ScoreItem = function(link) if link == "item:500" then return 11.2 end end,
-        OnChanged = function(fn) B.flbisListener = fn end,
-      },
     },
     C_Container = {
       GetContainerNumSlots = function(bag) return B.sizes[bag] or 0 end,
@@ -223,7 +214,6 @@ return {
     t.eq(ContainerFrame13:GetParent(), E.hidden, "every container frame hidden")
     t.eq(ContainerFrameCombinedBags:GetParent(), E.hidden, "combined bag frame hidden")
     t.ok(not ContainerFrame1:IsShown(), "Blizzard's backpack not shown")
-    t.ok(B.flbisListener, "listens to Forever Leveling BiS changes")
 
     -- The combined bag: backpack 16 + bags 10, 10, (empty slot), 14 + keyring 4
     t.ok(not bags.frame:IsShown(), "bags start closed")
@@ -334,27 +324,33 @@ return {
     E.set("bags.junk", true)
     t.ok(junk.junk:IsShown(), "junk coin back")
 
-    -- Forever Leveling BiS: nothing while it isn't loaded, an arrow and the gain once it is
-    t.ok(not bracers.arrow:IsShown(), "no upgrade arrow without the addon")
-    W.addons = W.addons or {}
-    W.addons.ForeverLevelingBiS = true
-    B.flbisListener()
+    -- Gear upgrade arrows: the gear part's scores (stubbed here; test/ui/gear.lua covers scoring)
+    local G = t.ns.gear
+    local compare = G.compare
+    G.compare = function(link)
+      if link == "item:500" then return 1.2, 12, false end
+      if link == "item:700" then return -1, -10, false end
+      if link == "item:800" then return 2, 10, true end
+    end
+    E.update(M)
     settle()
-    t.ok(bracers.arrow:IsShown(), "upgrade arrow from FLBiS")
+    t.ok(bracers.arrow:IsShown(), "upgrade arrow")
     t.eq(bracers.gain:GetText(), "+12%", "upgrade gain as a percent")
     t.ok(not cap.arrow:IsShown(), "no arrow on a downgrade")
     t.ok(not bread.arrow:IsShown(), "no arrow on food")
     t.ok(E.set("bags.upgrades", false), "upgrade arrows off")
     t.ok(not bracers.arrow:IsShown(), "arrow hidden when off")
     E.set("bags.upgrades", true)
-    local api = ForeverLevelingBiS_API
-    ForeverLevelingBiS_API = { version = 4, GetGain = function() error("broken") end }
+    t.ok(E.set("gear.threshold", 20), "a higher least gain")
     E.update(M)
-    t.ok(not bracers.arrow:IsShown(), "a broken API shows nothing")
-    ForeverLevelingBiS_API = api
-    W.addons.ForeverLevelingBiS = nil
+    t.ok(not bracers.arrow:IsShown(), "a 12% upgrade is under it")
+    E.set("gear.threshold", 2)
     E.update(M)
-    t.ok(not bracers.arrow:IsShown(), "arrow gone when the addon is")
+    t.ok(bracers.arrow:IsShown(), "back over the default")
+    G.compare = function() error("broken") end
+    E.update(M)
+    t.ok(not bracers.arrow:IsShown(), "a scoring error shows nothing")
+    G.compare = compare
 
     -- Only changed bags are read again
     B.reads = {}

@@ -1,0 +1,7 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="gear.lua"/>
+	<Script file="weights.lua"/>
+	<Script file="score.lua"/>
+	<Script file="surfaces.lua"/>
+	<Script file="describe.lua"/>
+</Ui>

@@ -16,6 +16,7 @@ hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, 
                movers.lua (E.mover, edit mode), options.lua (/wui window), layout.lua (agent + profile strings)
                install.lua (login offer, setup, the "general" module)
 hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
+hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
 hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
 test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
 ```
@@ -55,7 +56,8 @@ end
 ```
 
 - Reserved module fields: `db`, `running`, `name`, `label`, `options`, `order`, `secure`, `Initialize`,
-  `Update`. Keep your own state on other fields (or a local table); the engine reads its own name for a
+  `Update`, `banner` (optional: `function() -> { text, button, onClick }`, a status line the options
+  window draws over the part's page). Keep your own state on other fields (or a local table); the engine reads its own name for a
   module through `E.nameOf(m)`.
 - `M.db` is this module's table in the live profile. Read it in `Update`; never cache sub-tables
   across calls (a profile switch replaces them).
@@ -112,6 +114,26 @@ Blizzard's map still opens for the quest log and quest links.
   Facing, positions, names and classes can be secret: guard each.
 - The public API is `ns.worldmap` (`toggle`, `open(mapID, x, y)`, `openZone(zone, x, y)`), used by
   chat links, `[[map:...]]` and the info strip.
+
+## Gear (hud/gear/)
+
+wai's own levelling-gear advisor; it depends on no other addon. `score.lua` reads an item's stats from
+the client (`C_Item.GetItemStats`; Forever's flat "+1% hit" comes back as rating at the level-60 rate),
+weights them for the player's class, spec (their pick in `gear.specs.<CLASS>`, else their biggest
+talent tree, else the class's levelling spec) and level bracket (`weights.lua`), adds weapon DPS for the
+hand it goes in (off hand half), checks the class can use it (Classic-era proficiencies, mail and plate
+from 40, dual wield, shields, relics) and compares it with what's worn in the slot it would take
+(rings and trinkets: the weaker; a two-hander: both hands).
+
+- Any part that shows items marks them with `ns.gear.mark(parent, opts)` (an arrow and "+12%") and
+  `ns.gear.show(mark, link, { later = true })`; `ns.gear.on(surface)` says whether the player wants
+  marks there. Bags, the loot window and roll cards do; `surfaces.lua` covers tooltips, the paper doll,
+  quest rewards (best pick: biggest upgrade, else best sell price) and the merchant.
+- `ns.gear.onChange(fn)` re-draws after gear, level, talents, options or item data change.
+- Marks only inform: nothing equips, buys, picks a reward or rolls.
+- Scoring approach inspired by Forever Leveling BiS (Thunder); `weights.lua` is that addon's MIT-licensed
+  v0.12.0-beta stat model, reshaped, with its licence. Don't copy anything from its later releases
+  (All Rights Reserved).
 
 ## The agent
 

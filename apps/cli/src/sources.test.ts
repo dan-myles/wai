@@ -76,6 +76,7 @@ test("every tool has an activity line and is allowed", () => {
   // The game tool forwards only the questions the addon's query.lua answers.
   expect(GAME_QUERIES).toContain("fishing")
   expect(GAME_FIELDS).toContain("skill")
+  expect(activity("game", { query: "gear" })).toBe("Checking your gear")
   expect(activity("everloot")).toBe("Checking Everloot")
   expect(activity("search", { query: "Hogger" })).toBe(
     'Searching Wowhead for "Hogger"',

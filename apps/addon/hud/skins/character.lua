@@ -10,6 +10,9 @@ local T, C = E.T, E.C
 local K = ns.skinKit
 local H = ns.charSkin
 local M = E.modules.skins
+-- character_kit.lua is a file added in 0.9.4-nightly.17: a client running since before then loads
+-- this file's new content on /reload but not the kit until a full restart. Stand down until then.
+if not H then return end
 
 local key, hide, alpha, guard = K.key, K.hide, T.alpha, H.guard
 

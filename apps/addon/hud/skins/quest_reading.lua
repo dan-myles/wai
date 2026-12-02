@@ -25,7 +25,12 @@ local function page(html)
     local function apply()
         if busy then return end
         busy = true
-        for kind, c in pairs(INK) do pcall(html.SetTextColor, html, kind, c[1], c[2], c[3]) end
+        for kind, c in pairs(INK) do
+            -- Forever's SimpleHTML takes a Color (SetTextColor(textType, color[, a])); older ones r, g, b.
+            if not (CreateColor and pcall(html.SetTextColor, html, kind, CreateColor(c[1], c[2], c[3], 1))) then
+                pcall(html.SetTextColor, html, kind, c[1], c[2], c[3])
+            end
+        end
         for kind, f in pairs(FACE) do pcall(html.SetFontObject, html, kind, T.font(f[1], f[2])) end
         pcall(html.SetSpacing, html, "P", 3)
         for kind in pairs(FACE) do

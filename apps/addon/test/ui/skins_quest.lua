@@ -347,7 +347,11 @@ local function stubReading(W)
   -- SimpleHTML: font and colour per text type.
   local page = CreateFrame("SimpleHTML", "ItemTextPageText", scroll)
   page.colors, page.fonts = {}, {}
-  page.SetTextColor = function(self, kind, r, g, b) self.colors[kind] = { r, g, b } end
+  -- As the client: a Color object, never r, g, b.
+  page.SetTextColor = function(self, kind, color)
+    if type(color) ~= "table" or not color.GetRGB then error("Usage: self:SetTextColor(textType, color[, a])") end
+    self.colors[kind] = { color:GetRGB() }
+  end
   page.SetFontObject = function(self, kind, font) self.fonts[kind] = font end
   for _, n in ipairs({ "ItemTextPrevPageButton", "ItemTextNextPageButton" }) do
     local b = CreateFrame("Button", n, f)
@@ -358,8 +362,8 @@ local function stubReading(W)
   _G.ItemTextStatusBar = CreateFrame("StatusBar", "ItemTextStatusBar", f)
   -- ItemText_OnEvent: the material's colours, before the page's text.
   f:SetScript("OnEvent", function()
-    page:SetTextColor("P", 0.18, 0.12, 0.06)
-    page:SetTextColor("H1", 0, 0, 0)
+    page:SetTextColor("P", CreateColor(0.18, 0.12, 0.06))
+    page:SetTextColor("H1", CreateColor(0, 0, 0))
     W.pageColorAtText = page.colors.P
   end)
 

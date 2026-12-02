@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.22 (2026-12-02)
+
+`/reload` is enough (after the restart nightly.19 asked for).
+
+- Book, plaque and letter pages now really turn off-white with gold chapter titles: Forever's pages
+  take a colour object, and the old call was quietly refused.
+
 ## 0.9.4-nightly.21 (2026-12-02)
 
 `/reload` is enough.

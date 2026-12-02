@@ -41,13 +41,18 @@ return function(W)
     t = tostring(t or "")
     return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  "))
   end
+  -- Characters, not bytes: UTF-8 continuation bytes don't take space.
+  local function chars(s) return #(s:gsub("[\128-\191]", "")) end
+  G.chars = chars
+  local function _unused()
+  end
   G.plainText = plainText
 
   -- Friz Quadrata advances about 0.56 of its size per character, Geist a little less.
   local function textWidth(o)
     local face = (o.fontPath or (o.font and o.font.fontPath) or "")
     local k = face:find("Geist") and 0.52 or 0.56
-    return #plainText(o) * fontSize(o) * k
+    return chars(plainText(o)) * fontSize(o) * k
   end
   G.textWidth = textWidth
 

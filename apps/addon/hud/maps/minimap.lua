@@ -17,7 +17,8 @@ local M = E.module("maps", {
     label = "Minimap",
     order = 20,
     defaults = {
-        size = 137,
+        size = 140,
+        chip = "hover",
         zone = "zone",
         zoneColor = "gold",
         clock = "local",
@@ -29,6 +30,7 @@ local M = E.module("maps", {
     options = {
         { title = "Minimap", rows = {
             { key = "size", type = "range", min = 100, max = 260, step = 1, label = "Size", hint = "How wide the round minimap is." },
+            { key = "chip", type = "select", values = { { "hover", "On mouseover" }, { "always", "Always" } }, label = "Zone and clock", hint = "The chip at the top of the map. On mouseover keeps the map clear until you point at it." },
             { key = "zone", type = "select", values = { { "zone", "Zone" }, { "subzone", "Subzone" } }, label = "Location chip", hint = "Show the zone (Ashenvale) or the spot inside it (Astranaar)." },
             { key = "zoneColor", type = "select", values = { { "gold", "Gold" }, { "pvp", "By PvP status" } }, label = "Location colour", hint = "PvP status: blue sanctuary, green friendly, red hostile, orange contested." },
             { key = "clock", type = "select", values = { { "local", "Local time" }, { "server", "Server time" }, { "none", "Off" } }, label = "Clock", hint = "The time beside the zone name." },
@@ -224,7 +226,7 @@ function M.updateChip()
     chip.zone:SetWidth(zoneW)
     local w = 16 + zoneW + (clock ~= "" and 6 + chip.time:GetStringWidth() or 0)
     chip:SetWidth(math.floor(w + 0.5))
-    chip:SetShown(name ~= "" or clock ~= "")
+    chip:SetShown((name ~= "" or clock ~= "") and (db.chip ~= "hover" or M.hover == true))
 end
 
 local function playerXY()
@@ -286,8 +288,8 @@ function M:BuildMinimap()
     Minimap:HookScript("OnMouseUp", ns.core.guard(function(_, button)
         if button == "RightButton" then M.trackingMenu() elseif button == "MiddleButton" then M.calendar() end
     end))
-    Minimap:HookScript("OnEnter", ns.core.guard(function() M.hover = true; M.updateCoords() end))
-    Minimap:HookScript("OnLeave", ns.core.guard(function() M.hover = false; M.updateCoords() end))
+    Minimap:HookScript("OnEnter", ns.core.guard(function() M.hover = true; M.updateCoords(); M.updateChip() end))
+    Minimap:HookScript("OnLeave", ns.core.guard(function() M.hover = false; M.updateCoords(); M.updateChip() end))
 
     -- Text over the map has to live on a frame above Minimap, which draws over its parent.
     overlay = CreateFrame("Frame", nil, holder)
@@ -315,7 +317,9 @@ function M:BuildMinimap()
         end
     end))
 
-    E.mover(holder, "Minimap", "Minimap", { "BOTTOM", "BOTTOM", 0, 28 })
+    -- Centred in the bottom cluster's ring (E.cluster), so the ring and the bars line up round it.
+    local CL = E.cluster
+    E.mover(holder, "Minimap", "Minimap", { "BOTTOM", "BOTTOM", 0, CL.centre - CL.map / 2 })
 end
 
 function M:UpdateMinimap()

@@ -187,6 +187,24 @@ Always-on frames outside Edit Mode:
 | `TotemFrame`, combo points | Replace | overhaul (units) |
 | Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
 
+## Layout renderer (test/render.lua)
+
+Eyes for when the game isn't open. `luajit test/render.lua . [--size 1920x1080] [--scale 0.71]
+[--hover]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
+realistic scene (a level 34 hunter with a pet and a target, buffs, a debuff, every bar bound and
+filled), resolves every frame's anchor chain into screen rects (`test/geometry.lua`: points,
+`SetAllPoints`, sizes, effective scale, status bar fills, strata and levels) and draws it over a dark
+world: wai's TGAs with their tint and texcoords, solid and gradient textures, text in Friz (Optima
+stands in) and Geist. It writes `.render/hud.svg` and, on macOS (QuickLook + ffmpeg),
+`.render/hud.png` plus `.render/hud-cluster.png`, a close-up of the bottom centre. Spell icons and
+portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `RENDER_DEBUG=<frame name
+or texture substring>` lists what's drawn there.
+
+`--check` (run by `task ci` at 1920x1080 / 0.71 and 2560x1440 / 0.64) fails when a part of the
+HUD's own (bars, unit frames, auras, minimap, menus) is off screen or overlaps another part, or any two
+visible texts overlap. Parts meant to share space are listed in `SHARE`. Text widths are estimated a
+little wide, so the check errs towards flagging.
+
 ## Verifying in game
 
 The stub can't show layout. When the player has WoW open with dev mode on (`/wai` → Developer), check
@@ -242,6 +260,34 @@ wai reads the UI with the `layout` game query (`E.describe`, with a part name fo
 changes it with `[[layout:path=value; ...]]` in a reply (`E.applyLayout`). Option labels and hints
 are what it reads, so write them for a player.
 
+## Design: the bottom-centre cluster
+
+The cluster is one composition round the minimap, built on one grid (`E.cluster` in style.lua; every
+default position there derives from it, so parts line up and can't drift into each other):
+
+- **Grid.** Buttons 32, gaps 4 (a row of 12 is 428). Two bar rows from 14 up; the blocks above them
+  at 90; the ring's centre 104 up; everything beside the ring starts 104 from the centre.
+- **The ring is the bars.** Left arc health (green, not class colour: class colours read as mana for
+  some classes), right arc power (its colour), XP as a thin ring hugging the map, all inside a dark
+  bezel with a gold hairline rim, sized so the map's edge meets the bezel. The blocks carry only
+  numbers and labels, never a second bar telling the same thing (an optional slim line exists).
+- **Hierarchy.** Biggest: your health and power numbers (Friz 20, the maximum muted), right-aligned
+  against the left arc and left-aligned against the right one. Each is labelled in its arc's colour
+  ("88% health", "72% mana"), so position, colour and words all agree. Second: your name row (gold
+  Friz 13, level muted) and the pet's strip above them. Then buffs (left) and debuffs (right) above
+  the blocks, timers under each icon, inside their holders.
+- **The pet's strip** is what a hunter glances at: portrait whose ring is its mood (green, yellow,
+  red; the tooltip says what it means), name, level, a health line over a focus line, its command
+  and its autocast abilities (gold edge: on; grey: off). "Dead" and "No pet" say so in words. The pet
+  bar itself stays hidden until you point at the strip or its spot; its keys always work.
+- **Bars.** Each 12-button bar is a whole row on one side, reading 1 to 12: bar 1 left, bar 2
+  (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
+  right edge; the micro menu and bag bar are hover-only top right. Stances sit at the left end above
+  bar 1, the pet bar at the right end above bar 2. Key labels are Geist Medium (it has ↑ ↓ for the
+  wheel): modifiers as capitals, then the key (`S1`, `C=`, `CW↑`).
+- **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours
+  only where they mean health and power. Everything else is slate and muted text.
+
 ## Concept (default layout)
 
 The concept was the starting point, not a spec: new parts are designed to be the best they can be in
@@ -252,8 +298,8 @@ wai's language (DESIGN.md) rather than to match it.
 Reference screen 1365x768 UI units (bottom-centre cluster):
 - Round minimap at bottom centre (~137 across, centre ~96 up), inside a ring: left arc player
   health, right arc player power, thin inner XP ring; wai's portrait button on top of the ring.
-- Action bars as two 6x2 blocks either side of the ring (buttons ~31, gap ~3): left block buttons
-  1-6 over bar 2's 1-6, right block 7-12 over bar 2's 7-12. Keybinds top-right of each button.
+- (Superseded by "Design" above: bars are now one whole bar per side.) Action bars as two 6x2
+  blocks either side of the ring. Keybinds top-right of each button.
 - Player info right-aligned above the left block (combat badge, level, name, big health numbers and
   %), player buffs above it; pet and power mirrored above the right block.
 - Player cast bar centred above the cluster (~184 wide).

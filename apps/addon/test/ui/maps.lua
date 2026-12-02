@@ -55,7 +55,7 @@ return {
     Minimap:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 5, 5)
     t.eq(Minimap:GetNumPoints(), 1, "a foreign SetPoint is undone")
     t.eq(select(2, Minimap:GetPoint(1)), M.holder, "still on the holder")
-    t.eq(Minimap:GetWidth(), 137, "default size")
+    t.eq(Minimap:GetWidth(), 140, "default size")
 
     -- Blizzard art gone
     t.eq(MinimapCluster:GetParent(), E.hidden, "cluster hidden")
@@ -75,7 +75,13 @@ return {
     t.eq(MinimapCluster.Tracking:GetAlpha(), 1, "tracking button on")
     E.set("maps.tracking", false)
 
-    -- Zone chip
+    -- Zone chip: hidden until you point at the map, so the map stays clear.
+    t.ok(not M.chip:IsShown(), "chip hidden at rest")
+    Minimap.scripts.OnEnter(Minimap)
+    t.ok(M.chip:IsShown(), "chip on mouseover")
+    Minimap.scripts.OnLeave(Minimap)
+    t.ok(not M.chip:IsShown(), "and gone after")
+    E.set("maps.chip", "always")
     t.eq(#W.texts("^Ashenvale$"), 1, "zone in the chip")
     t.ok(M.chip.time:GetText():match("^%d%d:%d%d$"), "local time in the chip")
     t.ok(M.chip:GetWidth() > 40, "chip sized to its text")
@@ -156,7 +162,7 @@ return {
     t.eq(M.holder:GetWidth(), 160, "holder follows")
     E.set("maps.waiTop", false)
     WaiDB.minimapAngle = 215
-    E.set("maps.size", 137)
+    E.set("maps.size", 140)
     t.eq(WaiDB.minimapAngle, 215, "player's angle kept when off")
     E.set("maps.waiTop", true)
     ns.minimap = nil
@@ -164,7 +170,7 @@ return {
     -- Movers
     t.ok(E.movers.Minimap, "Minimap mover")
     t.eq(E.movers.Minimap:GetPoint(1), "BOTTOM", "minimap at the bottom")
-    t.eq(select(5, E.movers.Minimap:GetPoint(1)), 28, "minimap 28 up")
+    t.eq(select(5, E.movers.Minimap:GetPoint(1)), E.cluster.centre - E.cluster.map / 2, "minimap centred in the cluster's ring")
     t.ok(not E.movers.Compass, "no compass")
   end,
 }

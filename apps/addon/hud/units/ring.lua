@@ -4,12 +4,14 @@
 -- readable, so its ring runs clockwise all the way round: the left half fills bottom-up for the first
 -- 50%, the right half top-down for the rest. Its halves are cropped textures, not StatusBars: a
 -- reverse-filled vertical StatusBar draws a stretched sliver outside the ring in the client.
+-- A dark bezel with a gold hairline rim holds the arcs and the XP ring as one instrument, and its
+-- inner edge meets the map's hairline, so map, XP, arcs and rim read as one round piece.
 -- Purely visual; it never takes the mouse.
 -- Textures come from tools/units_textures.lua.
 
 local _, ns = ...
 local E = ns.E
-local T = E.T
+local T, C = E.T, E.C
 local M = E.modules.units
 local plain = M.plain
 
@@ -70,10 +72,17 @@ end
 
 local Ring = {}
 
+-- The left arc's colour, which the player's block labels its percent in.
+function M.ringHealthColor()
+    local conf = M.db and M.db.ring
+    if conf and conf.healthColor == "class" then return T.classColor() end
+    return E.colors.health
+end
+
 function Ring:Health()
     local conf = M.db.ring
     M.setBar(self.health, UnitHealth("player"), UnitHealthMax("player"), M.db.smooth)
-    local c = conf.healthColor == "class" and T.classColor() or E.colors.health
+    local c = M.ringHealthColor()
     if plain(UnitIsDeadOrGhost("player")) then c = E.colors.dead end
     M.paint(self.health, c)
     track(self.health, c, conf.trackAlpha)
@@ -115,10 +124,14 @@ function Ring:Refresh()
     self:XP()
 end
 
+-- Round the minimap the ring fits the map: the map's edge sits on the bezel's inner edge.
+local MAP = 0.778
 function Ring:Apply(conf)
-    self.size = conf.size
-    self:SetSize(conf.size, conf.size)
-    for _, bar in ipairs(self.bars) do bar:SetWidth(conf.size / 2) end
+    local size = conf.size
+    if self.anchor == "minimap" and Minimap and (Minimap:GetWidth() or 0) > 0 then size = math.floor(Minimap:GetWidth() / MAP + 0.5) end
+    self.size = size
+    self:SetSize(size, size)
+    for _, bar in ipairs(self.bars) do bar:SetWidth(size / 2) end
     self:SetShown(conf.enabled)
     local xp, rested = E.colors.xp, E.colors.rested
     for _, bar in ipairs({ self.xpLeft, self.xpRight }) do
@@ -143,6 +156,14 @@ function M.buildRing()
     for k, v in pairs(Ring) do r[k] = v end
     r:EnableMouse(false)
     r:SetSize(172, 172)
+    r.bezel = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+    r.bezel:SetTexture(MEDIA .. "bezel.tga")
+    r.bezel:SetAllPoints()
+    r.bezel:SetVertexColor(C.bg[1], C.bg[2], C.bg[3], 0.88)
+    r.rim = r:CreateTexture(nil, "OVERLAY", nil, 2)
+    r.rim:SetTexture(MEDIA .. "rim.tga")
+    r.rim:SetAllPoints()
+    r.rim:SetVertexColor(C.goldDim[1], C.goldDim[2], C.goldDim[3], 0.9)
     r.health = half(r, "arc_left", "LEFT")
     r.power = half(r, "arc_right", "RIGHT")
     r.restLeft = crop(r, "xp_left", "LEFT")

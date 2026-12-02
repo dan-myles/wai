@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.4-nightly.29 (2026-12-02)
+
+Needs the full client restart nightly.26 asked for (the ring's new textures); after that, `/reload`.
+
+- The ring round the minimap is now the health and power bars, clearly: a dark bezel with a gold
+  rim holds health (green, left), power (right) and a thin XP ring that hugs the map, and the map
+  fills it edge to edge. The zone and clock chip shows when you point at the map.
+- Your block (left of the ring) and the pet's (right) say what each number is: big health and power
+  numbers with the maximum muted, labelled "88% health" and "72% mana" in their arc's colour. No
+  more flat green and blue slabs repeating the arcs (Unit frames → Player → "Health and power lines"
+  brings slim ones back).
+- Your name row sits above your numbers and the buffs above that, timers under each icon, so
+  nothing collides.
+- The pet's strip shows what a hunter glances at: its whole name, a mood ring (green happy, yellow
+  content, red unhappy; hover for what it means), health over focus, its command and its autocast
+  abilities. "Dead" and "No pet" say so.
+
 ## 0.9.4-nightly.28 (2026-12-02)
 
 `/reload` is enough.

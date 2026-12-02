@@ -1,5 +1,10 @@
 -- Unit frames: every frame builds, Blizzard's go away, health/power/casts/auras stay secret-safe,
 -- options and profiles re-apply, secure changes wait for combat, and the HUD ring builds either way.
+-- Text without colour codes (the maximum in "4,210 / 4,800" is muted grey).
+local function bare(s)
+  if type(s) ~= "string" then return s end
+  return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
 local function commas(n)
   local s = tostring(math.floor(n))
   local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -97,7 +102,10 @@ return {
     for _, n in ipairs({ "Player", "Pet", "PlayerCastbar", "Target", "TargetCastbar", "TargetTarget", "Focus", "FocusCastbar", "Party", "Raid", "Boss" }) do
       t.ok(E.movers[n], "mover " .. n)
     end
-    t.eq(select(4, E.movers.Player:GetPoint(1)), -199, "player default x")
+    local CL = E.cluster
+    t.eq(E.movers.Player:GetPoint(1), "BOTTOMRIGHT", "player's block right-aligned to the ring")
+    t.eq(select(4, E.movers.Player:GetPoint(1)), -CL.side, "player's block flush with bar 1's inner edge")
+    t.eq(select(4, E.movers.Pet:GetPoint(1)), CL.side, "pet's block mirrors it")
     t.eq(select(5, E.movers.Target:GetPoint(1)), -50, "target default y")
     t.eq(E.movers.PlayerCastbar.frame, M.playerCast, "player cast bar on its mover")
 
@@ -107,25 +115,27 @@ return {
     W.fire("UNIT_POWER_FREQUENT", "player", "MANA")
     W.fire("UNIT_MAXHEALTH", "target")
     local p, tg = M.player, M.target
-    t.eq(p.healthValue:GetText(), "4,210 / 4,800", "player health numbers")
-    t.eq(p.healthPercent:GetText(), "88%", "player health percent")
+    t.eq(bare(p.healthValue:GetText()), "4,210 / 4,800", "player health numbers")
+    t.eq(p.healthPercent:GetText(), "88% health", "player health percent, labelled")
+    t.eq(p.healthPercent.textColor[2], E.colors.health[2], "in the health arc's green")
     t.ok(issecretvalue(p.health:GetValue()), "player bar holds the secret")
-    t.eq(tg.healthValue:GetText(), "1,148 / 2,800", "target health inside the bar")
+    t.eq(bare(tg.healthValue:GetText()), "1,148 / 2,800", "target health inside the bar")
     t.eq(tg.healthPercent:GetText(), "41%", "target percent")
     t.ok(issecretvalue(tg.health:GetValue()) and issecretvalue(select(2, tg.health:GetMinMaxValues())), "target bar secret value and max")
-    t.eq(p.powerValue:GetText(), "3,456 / 4,800", "player power numbers by the pet")
-    -- The plates: health and power bars flanking the ring, numbers inside, gold at the ring end.
-    t.ok(p.health:IsShown() and p.power:IsShown(), "health and power plates shown")
-    t.eq(p.health:GetHeight(), 18, "plate bar height")
-    t.eq(select(2, p.healthValue:GetPoint(1)), p.health, "health numbers inside the bar")
-    t.eq(select(2, p.powerValue:GetPoint(1)), p.power, "power numbers inside the bar")
-    t.eq(p.powerValue.textColor[1], E.C.text[1], "power numbers plain on the power-coloured bar")
-    t.eq(select(1, p.accent:GetPoint(1)), "TOPRIGHT", "player accent at the ring end")
-    t.eq(select(1, p.powerAccent:GetPoint(1)), "TOPLEFT", "power accent at the ring end")
-    t.eq(select(5, E.movers.Player:GetPoint(1)), 147, "player plate above bar 1")
-    t.eq(select(5, E.movers.Pet:GetPoint(1)), 147, "power plate mirrors it")
-    t.eq(M.petBlock:GetHeight(), p:GetHeight(), "plates the same height")
+    t.eq(bare(p.powerValue:GetText()), "3,456 / 4,800", "player power numbers by the pet")
+    -- The ring's arcs are the bars: the blocks carry numbers, labelled in their arc's colour.
+    t.ok(not p.health:IsShown() and not p.power:IsShown(), "no second health or power bar by default")
+    t.eq(p.healthValue:GetPoint(1), "BOTTOMRIGHT", "health numbers right-aligned to the ring")
+    t.eq(p.powerValue:GetPoint(1), "BOTTOMLEFT", "power numbers left-aligned to the ring")
+    t.eq(p.powerValue.textColor[1], E.C.text[1], "power numbers in plain text")
+    t.eq(p.powerPercent.textColor[3], E.colors.power.MANA[3], "their label in mana blue")
+    t.eq(select(5, E.movers.Player:GetPoint(1)), CL.info, "player's block above bar 1")
+    t.eq(select(5, E.movers.Pet:GetPoint(1)), CL.info, "pet's block mirrors it")
+    t.eq(M.petBlock:GetHeight(), p:GetHeight(), "blocks the same height")
     t.eq(p.powerPercent:GetText(), "72% mana", "power percent with its name")
+    E.set("units.player.bar", true)
+    t.ok(p.health:IsShown() and p.power:IsShown(), "optional slim lines")
+    E.set("units.player.bar", false)
     t.eq(p.nameText:GetText(), "Sylvaeth", "player name")
     t.eq(p.levelText:GetText(), "34", "player level")
     t.eq(tg.nameText:GetText(), "Thistlefur Shaman", "target name")
@@ -137,13 +147,22 @@ return {
     r, g = p.health:GetStatusBarColor()
     t.ok(math.abs(r - 0.67) < 0.01 and math.abs(g - 0.83) < 0.01, "player in hunter colour")
     t.eq(M.pet.nameText:GetText(), "Shadowclaw", "pet name")
-    t.ok(M.pet.happy:IsShown(), "hunter pet happiness")
+    t.ok(M.pet.nameText:GetWidth() >= M.pet.nameText:GetStringWidth(), "the whole name fits")
+    -- The pet's strip: mood ring, health over focus, command and autocasts.
+    W.happiness = 1
+    M.pet:Refresh()
+    t.eq(M.pet.portrait.ring.color[1], E.colors.reaction[1][1], "unhappy: a red ring")
+    W.happiness = 3
+    M.pet:Refresh()
+    t.eq(M.pet.portrait.ring.color[2], E.colors.health[2], "happy: a green ring")
+    t.ok(M.pet.health:IsShown() and M.pet.focus:IsShown(), "health and focus lines")
+    t.ok(issecretvalue(M.pet.focus:GetValue()), "focus holds the secret")
     t.eq(#W.errors, errors, "no secret misuse so far")
 
     -- Text formats never throw ---------------------------------------------------------------------------------
     local expect = { none = "", percent = "41%", current = "1,148", ["current-max"] = "1,148 / 2,800", ["current-percent"] = "1,148 · 41%", deficit = "-1,652" }
-    for mode, want in pairs(expect) do t.eq(M.text("target", mode), want, "format " .. mode) end
-    t.eq(M.text("pet", "current-max", true), "72 / 100", "power format")
+    for mode, want in pairs(expect) do t.eq(bare(M.text("target", mode)), want, "format " .. mode) end
+    t.eq(bare(M.text("pet", "current-max", true)), "72 / 100", "power format")
     local breakUp, round = BreakUpLargeNumbers, C_StringUtil.RoundToNearestString
     _G.BreakUpLargeNumbers = function(n) return n end -- a formatter that hands back a raw secret
     C_StringUtil.RoundToNearestString = nil
@@ -334,7 +353,7 @@ return {
     t.ok(E.set("units.player.healthText", "percent"), "player text format")
     t.eq(p.healthValue:GetText(), "88%", "re-applied text")
     t.ok(E.set("units.numbers", "short"), "short numbers")
-    t.eq(p.powerValue:GetText(), "3.5K / 4.8K", "short power")
+    t.eq(bare(p.powerValue:GetText()), "3.5K / 4.8K", "short power")
     E.set("units.numbers", "full")
     t.ok(not E.set("units.target.width", 9000), "out of range refused")
     t.ok(not E.set("units.party.glyph", "spikes"), "unknown choice refused")
@@ -428,10 +447,15 @@ return {
     t.ok(not ring.xpLeft:IsShown(), "no xp ring at max level")
     W.units.player.level = 34
     _G.UnitXP, _G.UnitXPMax, _G.GetXPExhaustion = xpFns[1], xpFns[2], xpFns[3]
-    t.ok(E.set("units.ring.size", 200), "ring size")
-    t.eq(ring:GetWidth(), 200, "ring resized")
-    t.eq(ring.health:GetWidth(), 100, "arc halves follow")
-    E.set("units.ring.size", 172)
+    if ring.anchor == "minimap" then
+      -- Round the minimap the ring fits the map: the map's edge on the bezel's inner edge.
+      t.eq(ring:GetWidth(), math.floor(Minimap:GetWidth() / 0.778 + 0.5), "ring fits the minimap")
+      t.eq(ring.health:GetWidth(), ring:GetWidth() / 2, "arc halves follow")
+    else
+      t.ok(E.set("units.ring.size", 200), "ring size")
+      t.eq(ring:GetWidth(), 200, "ring resized")
+      E.set("units.ring.size", 180)
+    end
 
     local hadMap, hadRing = E.movers.Minimap, E.movers.Ring
     E.movers.Minimap = hadMap or CreateFrame("Frame")

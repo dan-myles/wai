@@ -67,11 +67,14 @@ function Obj:SetHeight(h) self.h = h end
 function Obj:GetWidth() return self.w end
 function Obj:GetHeight() return self.h end
 function Obj:GetSize() return self.w, self.h end
--- Roughly Friz Quadrata's advance: about half the font size per character.
+-- Roughly half the font size per character (the layout renderer, test/geometry.lua, measures a
+-- little wider, so it errs towards finding overlaps).
 local function fontSize(fs) return fs.fontSize or (fs.font and fs.font.fontSize) or 12 end
 local function textWidth(fs)
   local t = W.reveal(fs.text)
-  t = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or tostring(t)
+  t = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\128-\191]", "") or tostring(t)
+  local face = fs.fontPath or (fs.font and fs.font.fontPath) or ""
+  local _ = face
   return #t * fontSize(fs) * 0.5
 end
 function Obj:GetStringWidth() return textWidth(self) end

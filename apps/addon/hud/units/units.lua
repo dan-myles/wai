@@ -44,16 +44,16 @@ local M = E.module("units", {
             interrupted = { 0.85, 0.26, 0.25 },
         },
         player = {
-            enabled = true, width = 200, numberSize = 20, nameSize = 12,
-            healthText = "current-max", percent = true, bar = true, barHeight = 18,
+            enabled = true, width = 260, numberSize = 20, nameSize = 13,
+            healthText = "current-max", percent = true, bar = false, barHeight = 3,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
             castbar = castbar(184, 4, false, true),
         },
         pet = {
-            enabled = true, width = 200, portrait = true, happiness = true,
+            enabled = true, width = 280, portrait = true, happiness = true,
             power = true, powerText = "current-max", powerPercent = true, powerSize = 20,
-            auras = { enabled = true, size = 14, max = 4, kind = "all", onlyMine = false, timers = "none" },
+            auras = { enabled = false, size = 14, max = 6, kind = "debuffs", onlyMine = false, timers = "none" },
         },
         target = {
             enabled = true, width = 310, height = 14, powerHeight = 3,
@@ -78,7 +78,7 @@ local M = E.module("units", {
             groupBy = "group", healthText = "none", range = true, dispel = true, threat = true,
         },
         boss = { enabled = true, width = 180, height = 14, spacing = 16, castbar = true, auras = auras(true, 18, 4, "debuffs", true) },
-        ring = { enabled = true, size = 172, healthColor = "class", xp = true, rested = true, trackAlpha = 0.35 },
+        ring = { enabled = true, size = 180, healthColor = "health", xp = true, rested = true, trackAlpha = 0.5 },
     },
     options = {
         { title = "General", rows = {
@@ -102,8 +102,8 @@ local M = E.module("units", {
             { key = "player.percent", type = "toggle", label = "Health percent", hint = "The small % before the numbers." },
             { key = "player.numberSize", type = "range", min = 10, max = 32, step = 1, label = "Number size", hint = "Capped to fit inside the bar while the bars are on." },
             { key = "player.nameSize", type = "range", min = 8, max = 20, step = 1, label = "Name size" },
-            { key = "player.bar", type = "toggle", label = "Health and power bars", hint = "Your health and power as bars above the action bars, numbers inside. Off: big numbers over the world." },
-            { key = "player.barHeight", type = "range", min = 8, max = 30, step = 1, label = "Bar height", hint = "Health and power bars alike." },
+            { key = "player.bar", type = "toggle", label = "Health and power lines", hint = "Slim bars under your health and power numbers. The ring's arcs already show both." },
+            { key = "player.barHeight", type = "range", min = 2, max = 12, step = 1, label = "Line height", hint = "Health and power lines alike." },
             { key = "player.combat", type = "toggle", label = "Combat badge", hint = "A red Combat chip while you're fighting." },
             { key = "player.resting", type = "toggle", label = "Resting badge", hint = "A Resting chip in inns and cities." },
             { key = "player.auras.enabled", type = "toggle", label = "Your buffs", hint = "Small buff icons above your name." },
@@ -124,8 +124,8 @@ local M = E.module("units", {
             { key = "pet.enabled", type = "toggle", label = "Pet frame", hint = "Your pet's name, health and happiness above the right bars.", reload = true },
             { key = "pet.width", type = "range", min = 120, max = 360, step = 1, label = "Width" },
             { key = "pet.portrait", type = "toggle", label = "Pet portrait" },
-            { key = "pet.happiness", type = "toggle", label = "Happiness bar", hint = "Hunter pets: how happy your pet is." },
-            { key = "pet.auras.enabled", type = "toggle", label = "Pet auras", hint = "Your pet's buffs and debuffs above it." },
+            { key = "pet.happiness", type = "toggle", label = "Mood ring", hint = "Hunter pets: the portrait's ring turns green, yellow or red with your pet's happiness." },
+            { key = "pet.auras.enabled", type = "toggle", label = "Pet auras", hint = "Your pet's debuffs (or buffs) in a row above its strip." },
             { key = "pet.auras.max", type = "range", min = 1, max = 16, step = 1, label = "Most pet auras shown" },
             { key = "pet.power", type = "toggle", label = "Your power", hint = "Your mana, rage or energy beside the ring, under the pet." },
             { key = "pet.powerText", type = "select", values = TEXT, label = "Power text" },
@@ -212,8 +212,8 @@ local M = E.module("units", {
         } },
         { title = "HUD ring", rows = {
             { key = "ring.enabled", type = "toggle", label = "HUD ring", hint = "Around the minimap: health on the left, power on the right, experience inside." },
-            { key = "ring.size", type = "range", min = 120, max = 320, step = 1, label = "Size", hint = "Outer size; it follows the minimap." },
-            { key = "ring.healthColor", type = "select", values = { { "class", "Class" }, { "health", "Green" } }, label = "Health colour" },
+            { key = "ring.size", type = "range", min = 120, max = 320, step = 1, label = "Size", hint = "Outer size when the ring has no minimap; round the minimap it fits the map." },
+            { key = "ring.healthColor", type = "select", values = { { "health", "Green" }, { "class", "Class" } }, label = "Health colour", hint = "Green reads as health at a glance; class colour can look like mana for some classes." },
             { key = "ring.xp", type = "toggle", label = "Experience ring", hint = "The thin purple ring. Hidden at max level." },
             { key = "ring.rested", type = "toggle", label = "Rested experience", hint = "Shows rested experience ahead of your progress." },
             { key = "ring.trackAlpha", type = "range", min = 0, max = 1, step = 0.05, label = "Track darkness", hint = "How visible the empty part of the arcs is." },
@@ -329,6 +329,7 @@ function M.amount(u, power, max)
     return UnitHealth(u)
 end
 
+local MAXSEP = "|cff9298a3 / "
 local formats = {
     none = function() return "" end,
     percent = function(u, power)
@@ -337,9 +338,10 @@ local formats = {
         return p
     end,
     current = function(u, power) return M.num(M.amount(u, power)) end,
+    -- The maximum in muted grey, so the current value is what you read.
     ["current-max"] = function(u, power)
-        if power then return M.num(UnitPower(u)) .. " / " .. M.num(UnitPowerMax(u)) end
-        return M.num(UnitHealth(u)) .. " / " .. M.num(UnitHealthMax(u))
+        if power then return M.num(UnitPower(u)) .. MAXSEP .. M.num(UnitPowerMax(u)) .. "|r" end
+        return M.num(UnitHealth(u)) .. MAXSEP .. M.num(UnitHealthMax(u)) .. "|r"
     end,
     ["current-percent"] = function(u, power)
         local p = M.percent(u, power)

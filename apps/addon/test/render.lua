@@ -76,9 +76,27 @@ local function populate(W, E)
   }
   W.auras.target = { aura(20, "Serpent Sting", "icon:serpent", 12, false), aura(21, "Hunter's Mark", "icon:mark2", 102, false) }
   W.auras.pet = { aura(30, "Mend Pet", "icon:mend", 9) }
-  for _, m in ipairs({ "auras" }) do
-    local mod = E.modules[m]
-    for _, c in pairs(mod and mod.containers or {}) do if c.UpdateAllAuras then c:UpdateAllAuras() end end
+  -- The stub container fills its buttons; the client also flows them, which is done here.
+  local mod = E.modules.auras
+  for _, c in pairs(mod and mod.containers or {}) do
+    if c.UpdateAllAuras then c:UpdateAllAuras() end
+    for _, g in pairs(c.groups or {}) do
+      local l = g.opts.layout or {}
+      local size, gap, line = l.elementWidth or 24, l.elementSpacing or 4, l.lineSpacing or 14
+      local perRow = math.max(1, math.floor(((c.flow.line or 200) + gap) / (size + gap)))
+      local anchor = c.flow.anchor or "BOTTOMRIGHT"
+      local left = anchor:find("RIGHT") ~= nil
+      local up = anchor:find("BOTTOM") ~= nil
+      local n = 0
+      for _, b in ipairs(g.buttons) do
+        if b:IsShown() then
+          local col, row = n % perRow, math.floor(n / perRow)
+          b:ClearAllPoints()
+          b:SetPoint(anchor, c, anchor, (left and -1 or 1) * col * (size + gap), (up and 1 or -1) * row * (size + line))
+          n = n + 1
+        end
+      end
+    end
   end
   -- Icons on most action slots; a few empty ones show what an empty slot looks like.
   local empty = { [11] = true, [12] = true, [24] = true, [36] = true, [35] = true, [48] = true, [47] = true, [46] = true }
@@ -107,7 +125,13 @@ local function populate(W, E)
   if E.modules.units and E.modules.units.refreshAll then E.modules.units.refreshAll() end
 end
 
-local env = dofile(dir .. "/test/boot.lua")(dir, { screen = scene })
+-- After every suite's stubs: a third of the way through the level, a little rested.
+local function progress()
+  _G.UnitXP = function() return 3000 end
+  _G.UnitXPMax = function() return 10000 end
+  _G.GetXPExhaustion = function() return 1200 end
+end
+local env = dofile(dir .. "/test/boot.lua")(dir, { screen = scene, before = progress })
 local W, E = env.W, env.E
 populate(W, E)
 if opt.hover then
@@ -475,9 +499,10 @@ local function drawMap(r, alpha)
 end
 
 if os.getenv("RENDER_DEBUG") then
-  local target = _G[os.getenv("RENDER_DEBUG")]
+  local want = os.getenv("RENDER_DEBUG")
+  local target = _G[want]
   for _, it in ipairs(items) do
-    if G.descends(it.o, target) then
+    if (target and G.descends(it.o, target)) or (not target and tostring(it.o.texture or it.o.barTexture or ""):find(want, 1, true)) then
       say(("draw %s layer=%s sub=%s lvl=%s tex=%s color=%s r=%s"):format(it.o.kind, tostring(it.o.layer), tostring(it.sub), tostring(it.level), tostring(it.o.texture), it.o.color and table.concat(it.o.color, ",") or "-", table.concat(it.r, ",")))
     end
   end

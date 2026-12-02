@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.36 (2026-12-02)
+
+`/reload` is enough (after the restart nightly.34 asked for).
+
+- Mouse-wheel and arrow-key labels on action buttons are plain letters (`WUp`, `CWDn`, `Up`): the
+  game drew the arrow symbols as empty boxes.
+
 ## 0.9.4-nightly.35 (2026-12-02)
 
 `/reload` is enough (the restart nightly.34 asked for still applies for its minimap texture).

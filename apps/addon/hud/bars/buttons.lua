@@ -44,19 +44,19 @@ end
 
 -- Key labels -------------------------------------------------------------------------------------------
 
--- Modifiers as capitals, then the key: "S1", "C=", "A-". Keys get short, readable names; the wheel and
--- arrows use Geist's arrow glyphs ("CW↑" is Ctrl + wheel up), never cryptic letter pairs.
+-- Modifiers as capitals, then the key: "S1", "C=", "A-". Keys get short, readable names ("CWUp" is
+-- Ctrl + wheel up). ASCII only: the client draws arrow glyphs as empty boxes here.
 local MODS = { ALT = "A", CTRL = "C", SHIFT = "S", META = "Cmd" }
 local KEYS = {
-    MOUSEWHEELUP = "W↑", MOUSEWHEELDOWN = "W↓", MIDDLEMOUSE = "M3", SPACE = "Spc", BACKSPACE = "Bks",
+    MOUSEWHEELUP = "WUp", MOUSEWHEELDOWN = "WDn", MIDDLEMOUSE = "M3", SPACE = "Spc", BACKSPACE = "Bks",
     ESCAPE = "Esc", INSERT = "Ins", DELETE = "Del", HOME = "Home", END = "End", PAGEUP = "PgUp",
     PAGEDOWN = "PgDn", CAPSLOCK = "Caps", TAB = "Tab", ENTER = "Ent", MINUS = "-", EQUALS = "=",
-    PLUS = "+", UP = "↑", DOWN = "↓", LEFT = "←", RIGHT = "→", BACKQUOTE = "`", NUMLOCK = "NmLk",
+    PLUS = "+", UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt", BACKQUOTE = "`", NUMLOCK = "NmLk",
     PRINTSCREEN = "PrSc", NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADMULTIPLY = "N*",
     NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.",
 }
 
--- "SHIFT-1" -> "S1", "CTRL-MOUSEWHEELUP" -> "CW↑", "ALT-BUTTON4" -> "AM4", "NUMPAD3" -> "N3".
+-- "SHIFT-1" -> "S1", "CTRL-MOUSEWHEELUP" -> "CWUp", "ALT-BUTTON4" -> "AM4", "NUMPAD3" -> "N3".
 function M.shortKey(key)
     if type(key) ~= "string" or key == "" then return "" end
     local mods, rest = "", key
@@ -230,7 +230,7 @@ function M.skin(b, bar, index)
     s.overlay = CreateFrame("Frame", nil, b)
     s.overlay:SetAllPoints()
     s.overlay:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
-    -- Key labels in Geist Medium: crisp at 9px where Friz smears, and it has the arrow glyphs.
+    -- Key labels in Geist Medium: crisp at 9px where Friz smears.
     s.key = E.text(s.overlay, "medium", 9, C.text, { layer = "OVERLAY" })
     s.key:SetShadowOffset(1, -1)
     s.key:SetShadowColor(0, 0, 0, 1)

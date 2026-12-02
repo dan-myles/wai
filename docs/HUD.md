@@ -286,8 +286,9 @@ default position there derives from it, so parts line up and can't drift into ea
 - **Bars.** Each 12-button bar is a whole 6x2 block on one side, 1-6 over 7-12: bar 1 left, bar 2
   (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
   right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
-  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium (it has
-  ↑ ↓ for the wheel): modifiers as capitals, then the key (`S1`, `C=`, `CW↑`).
+  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium, ASCII
+  only (the client draws arrow glyphs as boxes): modifiers as capitals, then the key (`S1`, `C=`,
+  `CWUp`).
 - **Auras.** Buffs over your name (left), debuffs over the pet's strip (right), timers under each
   icon inside their holders.
 - **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours

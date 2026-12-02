@@ -814,3 +814,88 @@ M.add("channels", {
         S.window(f, { row = path == "ChannelFrame" and channelRow or nil, fade = path == "ChannelFrame" })
     end,
 })
+
+-- Dev: the frame tree ----------------------------------------------------------------------------
+-- With dev mode on, the first time each social window opens its structure (keys, types, global names,
+-- layers, atlases, sizes; never any text) goes to WaiDB.devFrames, saved on the next reload, so an
+-- agent can see Forever's own layouts. Off, this does nothing.
+
+local DUMP = { "FriendsFrame", "SocialUIFrame", "CommunitiesFrame", "GuildFrame", "LFGParentFrame", "PVEFrame",
+    "PVPFrame", "PVPUIFrame", "PVPParentFrame", "BattlefieldFrame", "CalendarFrame", "ChannelFrame",
+    "ReadyCheckFrame", "RaidFrame", "WhoFrame" }
+
+local function dev()
+    return ns.settings and ns.settings.get and ns.settings.get("dev") == true
+end
+
+local function describe(f, path, out, depth)
+    if #out > 1500 or depth > 7 then return end
+    local keyed = keys(f)
+    local function line(o, p)
+        local t = o.GetObjectType and o:GetObjectType() or "?"
+        local n = o.GetName and o:GetName()
+        local s = ("%s %s"):format(p, t)
+        if type(n) == "string" then s = s .. " name=" .. n end
+        local ok, w, h = pcall(function() return o:GetWidth(), o:GetHeight() end)
+        if ok and type(w) == "number" and type(h) == "number" then s = s .. (" %dx%d"):format(w, h) end
+        if o.IsShown and not o:IsShown() then s = s .. " hidden" end
+        if t == "Texture" then
+            local layer = o.GetDrawLayer and o:GetDrawLayer()
+            local atlas = o.GetAtlas and o:GetAtlas()
+            local file = o.GetTexture and o:GetTexture()
+            s = s .. " " .. tostring(layer)
+            if atlas then s = s .. " atlas=" .. tostring(atlas) elseif file then s = s .. " tex=" .. tostring(file) end
+            if o.GetAlpha and o:GetAlpha() == 0 then s = s .. " a0" end
+        elseif t == "FontString" then
+            local text = o.GetText and o:GetText()
+            s = s .. ((type(text) == "string" and text ~= "") and " (text)" or " (empty)")
+        else
+            if o.IsProtected and o:IsProtected() then s = s .. " protected" end
+            local scripts = {}
+            if o.ForEachFrame then scripts[#scripts + 1] = "ForEachFrame" end
+            if o.GetChecked then scripts[#scripts + 1] = "Check" end
+            if #scripts > 0 then s = s .. " [" .. table.concat(scripts, ",") .. "]" end
+        end
+        out[#out + 1] = s
+    end
+    for _, r in ipairs({ f:GetRegions() }) do
+        line(r, path .. "." .. (keyed[r] or "?"))
+    end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not (c.IsForbidden and c:IsForbidden()) then
+            local p = path .. "." .. (keyed[c] or "?")
+            line(c, p)
+            describe(c, p, out, depth + 1)
+        end
+    end
+end
+
+local function dump(path)
+    if not dev() or not WaiDB then return end
+    WaiDB.devFrames = WaiDB.devFrames or {}
+    local f = _G[path]
+    if type(f) ~= "table" or not f.GetChildren then return end
+    local out = {}
+    local ok, err = pcall(describe, f, path, out, 0)
+    if not ok then out[#out + 1] = "error " .. tostring(err) end
+    WaiDB.devFrames[path] = out
+end
+
+local hooked = {}
+local function watch()
+    if not dev() then return end
+    for _, path in ipairs(DUMP) do
+        local f = _G[path]
+        if type(f) == "table" and f.HookScript and not hooked[path] then
+            hooked[path] = true
+            f:HookScript("OnShow", guard(function() dump(path) end))
+            if f:IsShown() then dump(path) end
+        end
+    end
+end
+
+E.on("ADDON_LOADED", watch)
+E.on("PLAYER_ENTERING_WORLD", function()
+    if WaiDB and dev() then WaiDB.devFrames = {} end
+    watch()
+end)

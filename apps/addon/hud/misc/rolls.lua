@@ -131,7 +131,7 @@ M.part("rolls", function()
     if not M.db.rolls then return end
     holder = CreateFrame("Frame", "WaiLootRollHolder", UIParent)
     holder:SetSize(WIDTH, HEIGHT)
-    E.mover(holder, "LootRoll", "Loot rolls", { "TOP", "TOP", 0, -200 })
+    E.mover(holder, "LootRoll", "Loot rolls", { "TOP", "TOP", 0, -200 }, { keys = { "rolls" } })
     for i = 1, 4 do E.kill("GroupLootFrame" .. i) end
     E.kill(GroupLootContainer)
     E.on("START_LOOT_ROLL", function(_, id, time) open(id, time) end)

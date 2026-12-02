@@ -17,7 +17,7 @@ local M = E.module("misc", {
         afk = true,
         errors = true, errorSize = 14,
         raid = true,
-        mirror = true, durability = 0.8,
+        mirror = true, durability = 1, armour = true, armourAt = 25, talkingHead = false,
     },
     options = {
         { title = "Loot", rows = {
@@ -37,7 +37,10 @@ local M = E.module("misc", {
         } },
         { title = "Blizzard frames", rows = {
             { key = "mirror", type = "toggle", reload = true, label = "wai breath bars", hint = "Breath and fatigue as wai bars." },
-            { key = "durability", type = "range", min = 0.5, max = 1.5, step = 0.05, label = "Armour figure size", hint = "The figure that shows when your gear is damaged." },
+            { key = "armour", type = "toggle", reload = true, label = "wai armour card", hint = "Damaged gear as a wai card instead of the game's armour figure." },
+            { key = "armourAt", type = "range", min = 5, max = 100, step = 5, label = "Show it at", hint = "The card shows once any piece is this worn (percent left)." },
+            { key = "durability", type = "range", min = 0.5, max = 1.5, step = 0.05, label = "Armour size", hint = "The card, or the game's figure." },
+            { key = "talkingHead", type = "toggle", reload = true, label = "Talking heads", hint = "The game's NPC dialogue box. Off hides it." },
         } },
     },
 })
@@ -65,7 +68,7 @@ end
 -- these back (DurabilityFrame, the widget containers, BNToastFrame), so SetPoint is hooked and the
 -- frame put back, out of combat when it's protected. Returns the holder, or nil if the frame
 -- doesn't exist on this client.
-function M.hold(frame, name, label, default, w, h)
+function M.hold(frame, name, label, default, w, h, keys)
     if type(frame) == "string" then frame = _G[frame] end
     if not frame or not frame.SetPoint then return nil end
     local holder = CreateFrame("Frame", "WaiHold" .. name, UIParent)
@@ -94,6 +97,6 @@ function M.hold(frame, name, label, default, w, h)
         place()
     end))
     place()
-    E.mover(holder, name, label, default)
+    E.mover(holder, name, label, default, { module = "misc", keys = keys })
     return holder
 end

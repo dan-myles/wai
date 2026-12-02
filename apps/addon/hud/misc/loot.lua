@@ -95,7 +95,7 @@ end
 local function build()
     holder = CreateFrame("Frame", "WaiLootHolder", UIParent)
     holder:SetSize(WIDTH, 80)
-    E.mover(holder, "Loot", "Loot window", { "LEFT", "LEFT", 300, 80 })
+    E.mover(holder, "Loot", "Loot window", { "LEFT", "LEFT", 300, 80 }, { keys = { "loot", "lootCursor" } })
 
     frame = CreateFrame("Frame", "WaiLootFrame", UIParent)
     frame:SetSize(WIDTH, 80)

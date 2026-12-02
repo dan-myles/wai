@@ -52,7 +52,7 @@ local function build()
     holder:SetSize(WIDTH, 22)
     local tab = T.button(holder, "outline", "Raid tools", { width = WIDTH, height = 22, size = 11 })
     tab:SetAllPoints()
-    E.mover(holder, "RaidUtility", "Raid tools", { "TOP", "TOP", -300, -4 })
+    E.mover(holder, "RaidUtility", "Raid tools", { "TOP", "TOP", -300, -4 }, { keys = { "raid" } })
 
     panel = CreateFrame("Frame", nil, holder)
     panel:SetPoint("TOP", holder, "BOTTOM", 0, -4)

@@ -1,6 +1,7 @@
 -- The plate lifecycle: build ours when Blizzard creates a plate, take a unit when one is added,
 -- let it go when it's removed. Also hides Blizzard's own plate art, tracks the target and
--- mouseover, and keeps the nameplate CVars (saving the player's own values to put back).
+-- mouseover, and keeps the nameplate and floating-name CVars (saving the player's own values to put
+-- back).
 
 local _, ns = ...
 local E = ns.E
@@ -226,6 +227,24 @@ function M.restoreCVars()
     end
 end
 
+-- The names the game floats over units, separate from plates. Each is off where wai's plates
+-- already show that name (friendly players and NPCs, name-only by default), so there's never a
+-- second, default-looking name over a unit; your own and your pet's are options. NPC names also
+-- cover hostile mobs, whose wai plates carry their names.
+local function floatingNames(self)
+    local plates, names = self.db.cvars, self.db.names
+    local pets = names.pets and "1" or "0"
+    return {
+        { "UnitNameOwn", names.own and "1" or "0" },
+        { "UnitNameFriendlyPetName", pets },
+        { "UnitNameFriendlyGuardianName", pets },
+        { "UnitNameFriendlyTotemName", pets },
+        { "UnitNameFriendlyMinionName", pets },
+        { "UnitNameFriendlyPlayerName", plates.friendlyPlayers and "0" or "1" },
+        { "UnitNameNPC", plates.friendlyNPCs and "0" or "1" },
+    }
+end
+
 function M:CVars()
     local db = self.db.cvars
     if not db.manage then return M.restoreCVars() end
@@ -237,6 +256,9 @@ function M:CVars()
             end
         end
     end
+    -- Friendly plates (the player's Shift-V switch) must be on for wai's names to replace the game's.
+    if db.friendlyPlayers or db.friendlyNPCs then setCVar("nameplateShowFriends", "1") end
+    for _, row in ipairs(floatingNames(self)) do setCVar(row[1], row[2]) end
     -- Midnight-engine stacking is a bitfield per plate type; older clients use nameplateMotion.
     local types = Enum and Enum.NamePlateStackType
     local field = C_CVar and C_CVar.SetCVarBitfield

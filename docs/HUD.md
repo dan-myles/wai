@@ -163,11 +163,11 @@ Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystem
 | LootFrame | Replace (wai loot window) | misc |
 | ObjectiveTracker: `ObjectiveTrackerFrame` (`QuestWatchFrame`, `WatchFrame`) | Replace (wai quest tracker) | quests |
 | TimerBars: `MirrorTimerContainer`, `MirrorTimer1-3` | Replace (wai breath and fatigue bars) | misc |
-| DurabilityFrame | Replace (wai armour card) | misc |
+| DurabilityFrame | Replace (wai armour card: most worn piece, a bar, what needs repair; shows at `misc.armourAt`) | misc |
 | VehicleSeatIndicator | Move | misc |
-| ExtraAbilities: `ExtraAbilityContainer` (`ExtraActionBarFrame`, `ZoneAbilityFrame`) | Move (secure: after combat) | misc |
-| EncounterBar: `EncounterBar`, `PlayerPowerBarAlt` | Move | misc |
-| TalkingHeadFrame | Hide (option: keep it, on a mover) | misc |
+| ExtraAbilities: `ExtraAbilityContainer` (`ExtraActionBarFrame`, `ZoneAbilityFrame`) | Kept where Blizzard puts it: its bottom container lays it out from secure code, so pinning it would write into frames that code reads (taint); Forever's content barely uses it | none |
+| EncounterBar: `EncounterBar`, `PlayerPowerBarAlt` | Kept, same reason | none |
+| TalkingHeadFrame | Hide: stops listening (option: keep it, on a mover) | misc |
 | ArchaeologyBar, CooldownViewer, PersonalResourceDisplay, EncounterEvents, DamageMeter | Not on Forever's HUD; left to Blizzard if they appear | none |
 
 Always-on frames outside Edit Mode:
@@ -175,7 +175,7 @@ Always-on frames outside Edit Mode:
 | Frame | wai | Owner |
 |---|---|---|
 | Nameplates (`NamePlate*.UnitFrame`) | Replace (wai plates; name-only for friendly players and NPCs) | plates |
-| Floating unit names (the world's own name text; `UnitName*` CVars) | Hide for you, your pet and friendly units; wai's name-only plates show the useful ones; your own pet's name is an option | plates |
+| Floating unit names (the world's own name text; `UnitName*` CVars) | Hide: yours and pets' (options), and friendly players' and NPCs' wherever wai's name-only plates show them (friendly plates are switched on for that); the player's values come back with `cvars.manage` off or the UI off | plates |
 | `UIErrorsFrame` | Replace look, mover, quiet in combat | misc |
 | `AlertFrame` (loot, level and achievement toasts), `BNToastFrame` | Move (`Alerts` and `Toasts` movers) | misc |
 | `UIWidgetTopCenterContainerFrame`, `UIWidgetBelowMinimapContainerFrame` | Move | misc |

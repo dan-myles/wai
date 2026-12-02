@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.14 (2026-12-02)
+
+Coming from nightly.12 or earlier? Restart WoW once (nightly.13 added addon files).
+
+- **No more default floating names** with the wai UI on. Your own name and your pet's are gone (both
+  are options under Nameplates → Floating names). Friendly players and NPCs are named by wai's
+  name-only plates instead of the game's text; wai turns friendly plates on for that. Turning off
+  "Let wai set nameplate CVars", or the wai UI, puts your own settings back.
+- **An armour card** replaces the game's armour figure: the most worn piece's percent, a thin bar, and
+  what needs a repair; hover for every piece. It shows once something drops to 25% (`/wui` → Loot &
+  misc → Show it at).
+- The NPC talking head is off by default (Loot & misc → Talking heads brings it back, on a mover).
+- Achievement and loot alerts sit on their own mover.
+- Edit mode's inspector shows each loot, roll, raid, error and breath piece's own options.
+
 ## 0.9.4-nightly.13 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files: `hud/core/editmode.lua`, `hud/quests/`).

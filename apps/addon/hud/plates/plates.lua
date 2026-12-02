@@ -43,8 +43,9 @@ local M = E.module("plates", {
         },
         cvars = {
             manage = true, stacking = true, enemyMinions = true, enemyPets = true,
-            friendlyPlayers = true, friendlyNPCs = false, friendlyMinions = false, friendlyPets = false,
+            friendlyPlayers = true, friendlyNPCs = true, friendlyMinions = false, friendlyPets = false,
         },
+        names = { own = false, pets = false },
     },
     options = {
         { title = "Size", rows = {
@@ -98,6 +99,10 @@ local M = E.module("plates", {
             { key = "friendly.npcs", type = "toggle", label = "Names only for friendly NPCs" },
             { key = "quest", type = "toggle", label = "Quest mob marker", hint = "A gold ! beside mobs you still need for a quest" },
         } },
+        { title = "Floating names", rows = {
+            { key = "names.own", type = "toggle", label = "Your own name", hint = "The game's name over your character" },
+            { key = "names.pets", type = "toggle", label = "Pet names", hint = "The game's names over your pet and other friendly pets, guardians and totems" },
+        } },
         { title = "Style filters", rows = {
             { key = "filters.units", type = "text", label = "Highlighted mobs", hint = "Comma-separated NPC names or NPC IDs, e.g. \"Hogger, 448\"; their plates get the highlight colour and scale" },
             { key = "filters.color", type = "color", label = "Highlight border" },
@@ -113,8 +118,8 @@ local M = E.module("plates", {
             { key = "cvars.stacking", type = "toggle", label = "Stack enemy plates", hint = "Plates push apart instead of overlapping" },
             { key = "cvars.enemyMinions", type = "toggle", label = "Enemy minions" },
             { key = "cvars.enemyPets", type = "toggle", label = "Enemy pets" },
-            { key = "cvars.friendlyPlayers", type = "toggle", label = "Friendly players", hint = "Plates for friendly players when friendly plates are on" },
-            { key = "cvars.friendlyNPCs", type = "toggle", label = "Friendly NPCs" },
+            { key = "cvars.friendlyPlayers", type = "toggle", label = "Friendly players", hint = "wai's name plates instead of the game's floating names" },
+            { key = "cvars.friendlyNPCs", type = "toggle", label = "Friendly NPCs", hint = "wai's name plates instead of the game's floating NPC names" },
             { key = "cvars.friendlyMinions", type = "toggle", label = "Friendly minions" },
             { key = "cvars.friendlyPets", type = "toggle", label = "Friendly pets" },
         } },

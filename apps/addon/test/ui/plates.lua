@@ -28,8 +28,11 @@ return {
     W.cvars = W.cvars or {}
     for k, v in pairs({
       nameplateShowEnemyMinions = "1", nameplateShowEnemyPets = "1", nameplateShowFriendlyPlayers = "0",
-      nameplateShowFriendlyNPCs = "1", nameplateShowFriendlyMinions = "1", nameplateShowFriendlyPets = "1",
-      nameplateMotion = "0",
+      nameplateShowFriendlyNPCs = "0", nameplateShowFriendlyMinions = "1", nameplateShowFriendlyPets = "1",
+      nameplateMotion = "0", nameplateShowFriends = "0",
+      -- The game's floating names, all on.
+      UnitNameOwn = "1", UnitNameFriendlyPetName = "1", UnitNameFriendlyGuardianName = "1", UnitNameFriendlyTotemName = "1",
+      UnitNameFriendlyPlayerName = "1", UnitNameNPC = "1",
     }) do
       if W.cvars[k] == nil then W.cvars[k] = v end
     end
@@ -610,18 +613,36 @@ return {
       t.eq(next(M.units), nil, "all plates released")
 
       -- CVars ----------------------------------------------------------------------------------------
-      t.eq(W.cvars.nameplateShowFriendlyNPCs, "0", "friendly NPC plates off by wai")
+      t.eq(W.cvars.nameplateShowFriendlyNPCs, "1", "friendly NPC plates on by wai")
       t.eq(W.cvars.nameplateMotion, "1", "stacking on")
+      -- No default floating names: yours, your pet's, friendly players' and NPCs' (wai's plates name them).
+      t.eq(W.cvars.UnitNameOwn, "0", "own name off")
+      t.eq(W.cvars.UnitNameFriendlyPetName, "0", "pet name off")
+      t.eq(W.cvars.UnitNameFriendlyTotemName, "0", "totem names off")
+      t.eq(W.cvars.UnitNameFriendlyPlayerName, "0", "friendly player names off")
+      t.eq(W.cvars.UnitNameNPC, "0", "NPC names off")
+      t.eq(W.cvars.nameplateShowFriends, "1", "friendly plates on, so wai's names show")
+      t.eq(W.cvars.UnitNameFriendlyMinionName, nil, "a CVar this client lacks isn't created")
+      t.ok(E.set("plates.names.pets", true), "pet names option")
+      t.eq(W.cvars.UnitNameFriendlyPetName, "1", "pet names back on")
+      E.set("plates.names.pets", false)
+      t.ok(E.set("plates.cvars.friendlyNPCs", false), "no friendly NPC plates")
+      t.eq(W.cvars.UnitNameNPC, "1", "then the game names NPCs")
+      E.set("plates.cvars.friendlyNPCs", true)
       t.ok(E.set("plates.cvars.enemyPets", false), "enemy pets off")
       t.eq(W.cvars.nameplateShowEnemyPets, "0", "CVar set")
       t.ok(E.set("plates.cvars.manage", false), "hands off CVars")
       t.eq(W.cvars.nameplateShowEnemyPets, "1", "player's value back")
-      t.eq(W.cvars.nameplateShowFriendlyNPCs, "1", "player's value back (2)")
+      t.eq(W.cvars.nameplateShowFriendlyNPCs, "0", "player's value back (2)")
       t.eq(W.cvars.nameplateMotion, "0", "player's value back (3)")
+      t.eq(W.cvars.UnitNameOwn, "1", "own name back")
+      t.eq(W.cvars.UnitNameNPC, "1", "NPC names back")
+      t.eq(W.cvars.nameplateShowFriends, "0", "friendly plates switch back")
       t.eq(next(WaiDB.hud.global.plateCVars), nil, "nothing left to restore")
       E.set("plates.cvars.enemyPets", true)
       E.set("plates.cvars.manage", true)
-      t.eq(W.cvars.nameplateShowFriendlyNPCs, "0", "managed again")
+      t.eq(W.cvars.nameplateShowFriendlyNPCs, "1", "managed again")
+      t.eq(W.cvars.UnitNameFriendlyPetName, "0", "names managed again")
 
       -- What the agent reads
       local detail = E.describe("plates")

@@ -15,8 +15,16 @@ return {
     end
     for _, n in ipairs({ "DurabilityFrame", "VehicleSeatIndicator", "UIWidgetTopCenterContainerFrame", "UIWidgetBelowMinimapContainerFrame",
       "TicketStatusFrame", "ObjectiveTrackerFrame", "BNToastFrame", "MirrorTimer1", "MirrorTimer2", "MirrorTimer3", "MirrorTimerContainer",
-      "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4", "GroupLootContainer" }) do
+      "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4", "GroupLootContainer", "AlertFrame" }) do
       frame(n)
+    end
+    -- The talking head listens for NPC dialogue.
+    frame("TalkingHeadFrame"):RegisterEvent("TALKINGHEAD_REQUESTED")
+    -- Equipped durability by slot: { current, max }.
+    W.durability = { [1] = { 60, 60 }, [5] = { 100, 100 }, [7] = { 75, 75 } }
+    _G.GetInventoryItemDurability = function(slot)
+      local d = W.durability[slot]
+      if d then return d[1], d[2] end
     end
     -- The error frame shows what reaches its own handler.
     W.errorsShown = {}
@@ -69,7 +77,7 @@ return {
 
     -- Movers
     for _, name in ipairs({ "Loot", "LootRoll", "Errors", "RaidUtility", "MirrorTimers", "Durability", "VehicleSeats",
-      "WidgetTop", "WidgetSide", "Ticket", "Quests", "Toasts" }) do
+      "WidgetTop", "WidgetSide", "Ticket", "Quests", "Toasts", "Alerts" }) do
       t.ok(E.movers[name], "mover " .. name)
     end
     t.eq(select(5, E.movers.LootRoll:GetPoint(1)), -200, "loot rolls at the top")
@@ -81,14 +89,46 @@ return {
     t.eq(LootFrame:GetParent(), E.hidden, "LootFrame killed")
     t.eq(GroupLootFrame3:GetParent(), E.hidden, "GroupLootFrame killed")
     t.eq(MirrorTimer1:GetParent(), E.hidden, "mirror timers killed")
-    t.eq(select(2, DurabilityFrame:GetPoint(1)), _G.WaiHoldDurability, "durability on its mover")
-    DurabilityFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -80, -300)
-    t.eq(select(2, DurabilityFrame:GetPoint(1)), _G.WaiHoldDurability, "put back after Blizzard moves it")
-    t.eq(DurabilityFrame:GetNumPoints(), 1, "one anchor")
+    t.eq(select(2, VehicleSeatIndicator:GetPoint(1)), _G.WaiHoldVehicleSeats, "vehicle seats on their mover")
+    VehicleSeatIndicator:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -80, -300)
+    t.eq(select(2, VehicleSeatIndicator:GetPoint(1)), _G.WaiHoldVehicleSeats, "put back after Blizzard moves it")
+    t.eq(VehicleSeatIndicator:GetNumPoints(), 1, "one anchor")
+    t.eq(select(2, AlertFrame:GetPoint(1)), _G.WaiHoldAlerts, "alerts on their mover")
     t.eq(select(2, UIErrorsFrame:GetPoint(1)), _G.WaiHoldErrors, "errors on their mover")
-    t.eq(DurabilityFrame:GetScale(), 0.8, "durability figure scaled")
-    t.ok(E.set("misc.durability", 1.2), "scale option")
-    t.eq(DurabilityFrame:GetScale(), 1.2, "rescaled")
+
+    -- The armour card replaces the figure, and shows only once gear is worn.
+    t.eq(DurabilityFrame:GetParent(), E.hidden, "armour figure gone")
+    local card = M.armourCard()
+    t.ok(card and not card:IsShown(), "card hidden while gear is fine")
+    t.eq(select(2, card:GetPoint(1)), E.movers.Durability, "card on the Durability mover")
+    t.eq(E.movers.Durability.keys[1], "armour", "inspector shows the armour options")
+    W.durability[5] = { 18, 100 }
+    W.durability[7] = { 15, 75 }
+    W.fire("UPDATE_INVENTORY_DURABILITY")
+    t.ok(card:IsShown(), "card shows when something is worn")
+    t.eq(card.pct.text, "18%", "most worn piece's percent")
+    t.ok(card.list.text:find("Chest") and card.list.text:find("Legs"), "worn pieces named: " .. card.list.text)
+    t.eq(card.bar:GetValue(), 18, "bar")
+    W.durability[5] = { 0, 100 }
+    W.fire("UPDATE_INVENTORY_DURABILITY")
+    t.eq(card.pct.text, "BROKEN", "broken gear")
+    t.ok(E.set("misc.armourAt", 5), "threshold option")
+    W.durability[5] = { 10, 100 }
+    W.fire("UPDATE_INVENTORY_DURABILITY")
+    t.ok(not card:IsShown(), "above the threshold: hidden")
+    E.set("misc.armourAt", 25)
+    t.ok(E.set("misc.durability", 1.2), "size option")
+    t.eq(card:GetWidth(), 176 * 1.2, "card sized")
+    t.eq(card.body:GetScale(), 1.2, "body scaled")
+    W.durability[5] = { 100, 100 }
+    W.durability[7] = { 75, 75 }
+    W.fire("UPDATE_INVENTORY_DURABILITY")
+    t.ok(not card:IsShown(), "repaired: hidden")
+    E.set("misc.durability", 1)
+
+    -- The talking head is off by default.
+    t.ok(not TalkingHeadFrame:IsShown(), "talking head hidden")
+    t.ok(not TalkingHeadFrame:IsEventRegistered("TALKINGHEAD_REQUESTED"), "talking head stops listening")
 
     -- Loot window
     W.loot = {

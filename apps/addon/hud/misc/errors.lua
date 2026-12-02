@@ -53,7 +53,7 @@ M.part("errors", function()
     local f = UIErrorsFrame
     if not f then return end
     style()
-    M.hold(f, "Errors", "Error messages", { "TOP", "TOP", 0, -260 }, 512, 60)
+    M.hold(f, "Errors", "Error messages", { "TOP", "TOP", 0, -260 }, 512, 60, { "errors", "errorSize" })
     local handler = f:GetScript("OnEvent")
     f:UnregisterEvent("UI_ERROR_MESSAGE")
     E.on("UI_ERROR_MESSAGE", function(event, kind, msg)

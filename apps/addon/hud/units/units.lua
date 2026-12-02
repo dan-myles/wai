@@ -515,7 +515,10 @@ function M.killBlizzard()
     local db = M.db
     for key, names in pairs(BLIZZARD) do
         if db[key].enabled then
-            for _, name in ipairs(names) do E.kill(name) end
+            for _, name in ipairs(names) do
+                E.kill(name)
+                E.silence(name)
+            end
         end
     end
     for key, names in pairs(CASTBARS) do

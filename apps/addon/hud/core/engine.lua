@@ -322,37 +322,46 @@ E.on("PLAYER_LOGOUT", function() E.save() end)
 -- Blizzard frames ---------------------------------------------------------------------------------
 
 -- Removes a Blizzard frame for good. Unit frames also stop listening, so they can't re-show.
--- Killed frames stay killed: Blizzard's own code re-parents and re-shows some of them (the pet frame
--- on UNIT_PET and its unit watch, Edit Mode re-anchoring unit frames), so SetParent, Show and
--- SetShown are hooked to put them back, out of combat when the frame is protected.
+-- Killed frames stay killed: Blizzard's own code re-parents some of them (Edit Mode re-anchoring unit
+-- frames, the pet frame on UNIT_PET), so SetParent is hooked to put them back under the hidden frame,
+-- out of combat when the frame is protected. Only the parent is fought over: a secure driver (the
+-- pet frame's unit watch) may still Show the frame, which is harmless under a hidden parent, and
+-- hiding it or touching its unit watch from addon code would taint it.
 local killed = setmetatable({}, { __mode = "k" })
 E.killed = killed
 local function rekill(frame)
-    if not killed[frame] then return end
-    local function park()
-        if frame:GetParent() ~= E.hidden then frame:SetParent(E.hidden) end
-        if frame:IsShown() then frame:Hide() end
-    end
+    if not killed[frame] or frame:GetParent() == E.hidden then return end
     if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
-        return E.afterCombat("kill:" .. tostring(frame), park)
+        return E.afterCombat("kill:" .. tostring(frame), function() frame:SetParent(E.hidden) end)
     end
-    park()
+    frame:SetParent(E.hidden)
 end
 
 function E.kill(frame, keepEvents)
     if type(frame) == "string" then frame = _G[frame] end
     if not frame then return end
     if frame.UnregisterAllEvents and not keepEvents then frame:UnregisterAllEvents() end
-    -- A secure unit watch shows the frame whenever its unit exists, whatever its events say.
-    if UnregisterUnitWatch and frame.GetAttribute and not keepEvents then pcall(UnregisterUnitWatch, frame) end
     if frame.SetParent then frame:SetParent(E.hidden) end
     if frame.Hide then frame:Hide() end
-    if killed[frame] == nil and frame.SetParent and frame.Show then
+    if killed[frame] == nil and frame.SetParent and frame.GetParent then
         killed[frame] = true
-        local again = guard(rekill)
-        hooksecurefunc(frame, "SetParent", again)
-        hooksecurefunc(frame, "Show", again)
-        if frame.SetShown then hooksecurefunc(frame, "SetShown", again) end
+        hooksecurefunc(frame, "SetParent", guard(rekill))
+    end
+end
+
+-- Stops a killed frame's children updating too: Blizzard's unit frames register their health and
+-- power bars' own events, which keep running (and, started from a frame wai touched, run tainted,
+-- where comparing a secret value throws).
+function E.silence(frame, depth)
+    if type(frame) == "string" then frame = _G[frame] end
+    if not frame or not frame.GetChildren then return end
+    depth = depth or 3
+    for _, child in ipairs({ frame:GetChildren() }) do
+        if child.UnregisterAllEvents and not (child.IsForbidden and child:IsForbidden()) then
+            child:UnregisterAllEvents()
+            if child.SetScript and child.GetScript and child:GetScript("OnUpdate") then child:SetScript("OnUpdate", nil) end
+        end
+        if depth > 1 then E.silence(child, depth - 1) end
     end
 end
 

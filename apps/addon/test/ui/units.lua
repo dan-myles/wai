@@ -91,11 +91,13 @@ return {
       f:SetParent(UIParent)
       f:Show()
       t.eq(f:GetParent(), E.hidden, n .. " re-parented by Blizzard goes back")
-      t.ok(not f:IsShown(), n .. " re-shown by Blizzard hides again")
-      f:SetShown(true)
-      t.ok(not f:IsShown(), n .. " SetShown(true) hides again")
+      t.ok(not f:IsVisible(), n .. " re-shown by Blizzard stays invisible")
     end
-    t.ok(PetFrame.unitWatch == nil, "the pet frame's unit watch is off")
+    -- Their health and power bars stop updating too (they'd run tainted and throw on secrets).
+    local bar = W.new("StatusBar", PetFrame, "PetFrameHealthBar")
+    bar:RegisterEvent("UNIT_HEALTH")
+    E.silence(PetFrame)
+    t.ok(not bar:IsEventRegistered("UNIT_HEALTH"), "a killed frame's bars are silenced")
     t.eq(W.raidManager and W.raidManager[2], "0", "raid manager setting off")
 
     -- Movers --------------------------------------------------------------------------------------------

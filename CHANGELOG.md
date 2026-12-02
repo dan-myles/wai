@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.37 (2026-12-02)
+
+`/reload` is enough (after the restart nightly.34 asked for).
+
+- No more "attempt to compare a secret number value (execution tainted by 'wai')" errors from
+  Blizzard's unit frames: the frames the wai UI replaces stop updating their health and power bars
+  entirely, and wai no longer touches the pet frame's unit watch (which tainted it).
+
 ## 0.9.4-nightly.36 (2026-12-02)
 
 `/reload` is enough (after the restart nightly.34 asked for).

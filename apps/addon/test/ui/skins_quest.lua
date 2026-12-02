@@ -238,6 +238,7 @@ local function stubGossip(W)
     return r
   end
   box.Update = function()
+    box.view = true
     for i, d in ipairs(W.gossipData) do
       local r = W.gossipRows[i]
       if not r then
@@ -254,7 +255,11 @@ local function stubGossip(W)
       end
     end
   end
-  box.ForEachFrame = function(_, fn) for _, r in ipairs(W.gossipRows) do fn(r) end end
+  -- No view until the first Update, as with lazily set-up boxes: walking it then is an error.
+  box.ForEachFrame = function(_, fn)
+    if not box.view then error("ScrollBox.lua:595: attempt to index a nil value") end -- no view yet
+    for _, r in ipairs(W.gossipRows) do fn(r) end
+  end
   _G.ScrollUtil = _G.ScrollUtil or {}
   ScrollUtil.AddAcquiredFrameCallback = function(_, cb, _, existing)
     table.insert(W.acquired, cb)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.25 (2026-12-02)
+
+`/reload` is enough.
+
+- No more "ScrollBox.lua:595: attempt to index a nil value" wai errors in chat at login: skins wait
+  for a list to be set up before restyling its rows (gossip, and every skinned list window).
+
 ## 0.9.4-nightly.24 (2026-12-02)
 
 No addon changes: nothing to reload.

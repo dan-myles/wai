@@ -1111,12 +1111,19 @@ function K.walk(f, opts, depth)
     end
 end
 
+-- Walks a ScrollBox's rows. A box Blizzard hasn't given a view yet (some get one on first open)
+-- throws inside ScrollBox.lua: that's skipped quietly, while `fn`'s own errors are still reported.
+function K.rows(box, fn)
+    if type(box) ~= "table" or not box.ForEachFrame then return end
+    pcall(box.ForEachFrame, box, guard(fn))
+end
+
 -- Post-hooks a ScrollBox so every row it shows gets `fn` once (rows are pooled and made lazily).
 function K.list(box, fn)
     if not box or box.waiList or not box.ForEachFrame then return end
     box.waiList = true
     local function each()
-        box:ForEachFrame(function(row)
+        K.rows(box, function(row)
             if row.waiRow then return end
             row.waiRow = true
             fn(row)

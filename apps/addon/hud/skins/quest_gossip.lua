@@ -34,10 +34,11 @@ local function watch(f, box)
     if not box or box.waiGossipBox then return end
     box.waiGossipBox = true
     -- Acquired frames are shaped before their initializer measures the text.
+    -- No catching up on existing rows here (that walks a box that may have no view yet): all() does.
     if ScrollUtil and ScrollUtil.AddAcquiredFrameCallback then
-        pcall(ScrollUtil.AddAcquiredFrameCallback, box, guard(function(_, row) shape(row) end), f, true)
+        pcall(ScrollUtil.AddAcquiredFrameCallback, box, guard(function(_, row) shape(row) end), f, false)
     end
-    local function all() if box.ForEachFrame then box:ForEachFrame(ink) end end
+    local function all() K.rows(box, ink) end
     if box.Update then hooksecurefunc(box, "Update", guard(all)) end
     guard(all)()
 end

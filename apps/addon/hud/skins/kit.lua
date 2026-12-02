@@ -1154,3 +1154,78 @@ function K.ink(list, c)
         if type(fs) == "table" and fs.SetTextColor then paint(fs, c) end
     end
 end
+
+-- Dev: frame trees ----------------------------------------------------------------------------------
+-- With dev mode on, the first time each listed window shows, its structure (keys, types, global names,
+-- layers, atlases, sizes, alphas; never any text) goes to WaiDB.devFrames[path], saved on the next
+-- reload, so a skin can be checked against Forever's real layout. Off, nothing is hooked.
+
+local function dev()
+    return ns.settings and ns.settings.get and ns.settings.get("dev") == true
+end
+
+local function describe(f, path, out, depth)
+    if #out > 2500 or depth > 7 then return end
+    local keyed = {}
+    for k, v in pairs(f) do
+        if type(k) == "string" and type(v) == "table" then keyed[v] = k end
+    end
+    local function line(o, p)
+        local t = o.GetObjectType and o:GetObjectType() or "?"
+        local s = p .. " " .. t
+        local n = o.GetName and o:GetName()
+        if type(n) == "string" then s = s .. " name=" .. n end
+        local ok, w, h = pcall(function() return o:GetWidth(), o:GetHeight() end)
+        if ok and type(w) == "number" and type(h) == "number" then s = s .. (" %dx%d"):format(w, h) end
+        if o.IsShown and not o:IsShown() then s = s .. " hidden" end
+        if t == "Texture" then
+            local atlas = o.GetAtlas and o:GetAtlas()
+            local file = o.GetTexture and o:GetTexture()
+            s = s .. " " .. tostring(o.GetDrawLayer and o:GetDrawLayer())
+            if atlas then s = s .. " atlas=" .. tostring(atlas) elseif file then s = s .. " tex=" .. tostring(file) end
+        elseif t ~= "FontString" and o.IsProtected and o:IsProtected() then
+            s = s .. " protected"
+        end
+        local a = o.GetAlpha and o:GetAlpha()
+        if type(a) == "number" and a == 0 then s = s .. " a0" end
+        if o.waiSkin then s = s .. " wai=" .. tostring(o.waiSkin) end
+        out[#out + 1] = s
+    end
+    for _, r in ipairs({ f:GetRegions() }) do line(r, path .. "." .. (keyed[r] or "?")) end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not (c.IsForbidden and c:IsForbidden()) and not c.waiSkip then
+            local p = path .. "." .. (keyed[c] or "?")
+            line(c, p)
+            describe(c, p, out, depth + 1)
+        end
+    end
+end
+
+function K.dump(path)
+    if not dev() or not WaiDB then return end
+    local f = K.get(path)
+    if not (f and f.GetChildren) then return end
+    local out = {}
+    local ok, err = pcall(describe, f, path, out, 0)
+    if not ok then out[#out + 1] = "error " .. tostring(err) end
+    WaiDB.devFrames = WaiDB.devFrames or {}
+    WaiDB.devFrames[path] = out
+end
+
+-- Dumps each of `paths` as it first shows (load-on-demand windows as their addon loads).
+local dumped = {}
+function K.devDump(paths)
+    local function watch()
+        if not dev() then return end
+        for _, path in ipairs(paths) do
+            local f = K.get(path)
+            if f and f.HookScript and not dumped[path] then
+                dumped[path] = true
+                f:HookScript("OnShow", guard(function() K.dump(path) end))
+                if f:IsShown() then K.dump(path) end
+            end
+        end
+    end
+    E.on("ADDON_LOADED", watch)
+    E.on("PLAYER_ENTERING_WORLD", watch)
+end

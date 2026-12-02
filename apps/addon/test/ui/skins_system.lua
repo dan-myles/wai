@@ -136,6 +136,7 @@ end
 local function cell(row)
   row.Icon = tex(row, nil, "ARTWORK")
   row.SlotBackground = tex(row, nil, "BACKGROUND")
+  row.Slot = tex(row, nil, "BORDER") -- an unnamed slot plate
   row.SelectedTexture = tex(row, nil, "OVERLAY")
   row.SelectedTexture:Hide()
   states(row)
@@ -491,6 +492,8 @@ return {
     t.eq(_G.MacroSaveButton.waiSkin, "button", "macro Save")
     t.eq(mcell.waiSkin, "item", "macro grid cell")
     t.eq(mcell.SlotBackground.alpha, 0, "cell slot art hidden")
+    t.eq(mcell.Slot.alpha, 0, "any slot plate hidden")
+    t.eq(mcell.Icon.alpha, 1, "cell icon kept")
     t.eq(mcell.SelectedTexture.alpha, 0, "Blizzard selection glow hidden")
     mcell.SelectedTexture:Show()
     W.tick(0.02)

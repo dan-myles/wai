@@ -270,7 +270,17 @@ M.add("addons", {
 
 -- Macros: the window, the macro grid (pooled in its selector's ScrollBox), the editor; and the icon
 -- picker popup (IconSelectorPopupFrameTemplate) with its own grid, name field and selected icon.
+-- The slot art behind each icon goes whatever its key (the client's cell templates differ by build):
+-- every background or border texture but the icon, before the kit draws its own there.
 local function iconCell(b)
+    if not b or b.waiSkin then return end
+    local icon = K.icon(b)
+    for _, r in ipairs({ b:GetRegions() }) do
+        local layer = r.GetDrawLayer and r:GetDrawLayer()
+        if r ~= icon and r.GetObjectType and r:GetObjectType() == "Texture" and (layer == "BACKGROUND" or layer == "BORDER") then
+            K.hide(r)
+        end
+    end
     K.item(b)
     K.wash(b, 0.14)
 end
@@ -422,3 +432,7 @@ M.add("collections", {
     frames = { "CollectionsJournal", "AchievementFrame", "EncounterJournal" },
     apply = M.window(),
 })
+
+-- Dev mode: Forever's own layouts of these windows, for checking the skins against.
+K.devDump({ "SettingsPanel", "AddonList", "MacroFrame", "MacroPopupFrame", "QuickKeybindFrame", "TimeManagerFrame",
+    "StopwatchFrame", "ColorPickerFrame", "StaticPopup1", "HelpFrame", "GameMenuFrame" })

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.27 (2026-12-02)
+
+`/reload` is enough.
+
+- The macro and icon pickers drop the stone slot behind every icon, whatever the client calls it.
+- Dev mode records the layout of the system windows (Settings, addon list, macros, the clock...)
+  the first time each opens, for checking their skins against Forever's own frames.
+
 ## 0.9.4-nightly.26 (2026-12-02)
 
 **Restart the game client fully** (not just `/reload`): this adds new addon files (the pet bar's look,

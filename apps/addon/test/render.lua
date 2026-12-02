@@ -138,7 +138,7 @@ if opt.hover then
   -- What a mouseover shows: every hover-revealed bar at full opacity.
   local bars = E.modules.bars
   for _, bar in ipairs(bars and bars.bars or {}) do bar.hover = true; bars.fade(bar) end
-  if E.modules.bars.reveal then E.modules.bars.reveal(true) end
+  for _, bar in pairs(bars and bars.menus or {}) do bar.hover = true; bars.fade(bar) end
 end
 if opt.settings then
   env.ns.settings.open(opt.settings)

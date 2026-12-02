@@ -6,6 +6,9 @@
 	<Script file="character_spells.lua"/>
 	<Script file="character_more.lua"/>
 	<Script file="quest.lua"/>
+	<Script file="quest_gossip.lua"/>
+	<Script file="quest_log.lua"/>
+	<Script file="quest_reading.lua"/>
 	<Script file="commerce.lua"/>
 	<Script file="social.lua"/>
 	<Script file="system.lua"/>

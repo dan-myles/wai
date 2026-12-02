@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.4-nightly.19 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files: `hud/skins/quest_*.lua`).
+
+- **The quest, gossip and reading windows are redone** in wai's look with the wai UI on (`/wui` →
+  Skins). No parchment, seals or scroll art left.
+  - Quest dialog: the text on a slate page in Geist, titles and headings in gold Friz, open
+    objectives bright and finished ones dimmed. Accept, Continue and Complete Quest are gold;
+    Decline, Goodbye and Cancel are quiet outlines.
+  - Rewards are tiles with the item's quality on its icon and name and the gear advisor's upgrade
+    marks; the reward you pick is framed in gold.
+  - Ask wai is now a small pill with wai's portrait in the dialog's title bar.
+  - Gossip and quest greetings: the NPC's words in Geist, options as clean rows with their icon in a
+    ringed disc and a gold hover.
+  - Quest log (beside the map) and its popup: slate, gold zone headers, your quests in their
+    difficulty colours with a gold hover, Abandon that warns red, Complete in gold.
+  - Books and letters read like a page: Geist text, gold chapter titles, ‹ › to turn pages.
+  - Charters, the guild registrar and the flight map in the same window frame.
+
 ## 0.9.4-nightly.18 (2026-12-02)
 
 `/reload` is enough.

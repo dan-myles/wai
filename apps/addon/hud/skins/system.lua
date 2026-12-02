@@ -417,12 +417,6 @@ M.add("worldmap", {
     apply = function(_, f) K.frame(key(f, "BorderFrame") or f, MAP) end,
 })
 
-M.add("taxi", {
-    label = "Flight master",
-    frames = { "TaxiFrame", "FlightMapFrame" },
-    apply = function(_, f) K.frame(key(f, "BorderFrame") or f, MAP) end,
-})
-
 -- The misc part replaces the loot window; then Blizzard's never shows.
 M.add("loot", {
     label = "Loot",

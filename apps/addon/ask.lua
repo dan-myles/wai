@@ -228,5 +228,7 @@ login:SetScript("OnEvent", guard(function()
         local b = T.button(QuestFrame, "gold", "Ask wai", { height = 22, radius = 6, size = 11, padding = 18, onClick = ask.questDialog })
         b:SetPoint("TOPRIGHT", QuestFrame, "TOPRIGHT", -60, -48)
         b:SetFrameLevel(QuestFrame:GetFrameLevel() + 10)
+        -- The quest skin (hud/skins/quest.lua) swaps it for a title-bar pill.
+        ask.questButton = b
     end
 end))

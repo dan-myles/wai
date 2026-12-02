@@ -143,14 +143,6 @@ return {
     for _, k in ipairs({ "Left", "Middle", "Right" }) do tex(W.secureChild, k) end
     W.secureChild.GetFontString = function() return text(W.secureChild) end
 
-    local quest = window("QuestFrame", "A Quest", 0)
-    button(quest, "QuestFrameAcceptButton", nil, "Accept")
-    _G.QuestFrameDetailPanel = CreateFrame("Frame", "QuestFrameDetailPanel", quest)
-    tex(_G.QuestFrameDetailPanel, "SealMaterialBG")
-    _G.QuestInfoTitleHeader = text(quest, nil, "Wanted: Gnolls")
-    _G.QuestInfoDescriptionText = text(quest, nil, "Kill them.")
-    _G.QuestInfo_Display = function() end
-
     local merchant = window("MerchantFrame", "Vendor", 2)
     local row = CreateFrame("Frame", "MerchantItem1", merchant)
     tex(row, "SlotTexture")
@@ -387,12 +379,7 @@ return {
     t.eq(probe.Left.alpha, 1, "secure button art untouched")
     t.eq(next(probe.attrs), nil, "no attributes set")
 
-    -- Quest dialog: parchment gone, text recoloured, buttons skinned.
-    t.eq(_G.QuestFrame.waiSkin, "frame", "quest frame skinned")
-    t.eq(_G.QuestFrameDetailPanel.SealMaterialBG.alpha, 0, "quest material hidden")
-    t.ok(same(_G.QuestInfoTitleHeader.textColor, C.gold), "quest title gold")
-    t.ok(same(_G.QuestInfoDescriptionText.textColor, C.text), "quest text off-white")
-    t.eq(_G.QuestFrameAcceptButton.waiSkin, "button", "accept button skinned")
+    -- The quest windows have their own suite (skins_quest.lua).
 
     -- Merchant rows.
     t.eq(_G.MerchantItem1.SlotTexture.alpha, 0, "merchant slot art hidden")

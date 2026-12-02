@@ -2,7 +2,7 @@
 ## Title: wai
 ## Notes: Talk to Claude or Codex from inside the game. /wai
 ## Author: dan-myles
-## Version: 0.9.4-nightly.7
+## Version: 0.9.4-nightly.8
 ## Category: wai
 ## SavedVariables: WaiDB
 ## SavedVariablesPerCharacter: WaiCharDB
@@ -21,6 +21,8 @@ commands.lua
 ask.lua
 modules.lua
 killstreak.lua
+fishingdata.lua
+fishing.lua
 video.lua
 settings.lua
 minimap.lua

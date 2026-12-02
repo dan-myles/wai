@@ -105,6 +105,10 @@ function RENDER.tiktok(body)
     return "|cff8c6f3aTikTok mode " .. (body == "off" and "off" or "on") .. "|r"
 end
 
+function RENDER.fishing(body)
+    return "|cff8c6f3aFishing mode " .. (body == "off" and "off" or "on") .. "|r"
+end
+
 -- Stream chat lines only appear in the TikTok overlay; titles only in the tab strip.
 function RENDER.stream()
     return ""
@@ -182,7 +186,7 @@ function links.render(text)
 end
 
 -- Actions the agent asked for in a finished reply, in order: { kind, body }.
-local ACTIONS = { remember = true, forget = true, setway = true, ui = true, layout = true, tiktok = true, stream = true, title = true, delmacro = true }
+local ACTIONS = { remember = true, forget = true, setway = true, ui = true, layout = true, tiktok = true, fishing = true, stream = true, title = true, delmacro = true }
 function links.actions(text)
     local list = {}
     for head, body in text:gmatch(MACRO) do

@@ -16,6 +16,7 @@ local CHOICES = {
     { "bags", "Free bag slots" }, { "clock", "Clock" }, { "coords", "Coordinates" }, { "xp", "Experience" },
     { "friends", "Friends online" }, { "guild", "Guild online" }, { "zone", "Zone" }, { "talents", "Talent points" },
     { "played", "Time played" }, { "rep", "Reputation" }, { "ammo", "Ammo / soul shards" },
+    { "fishing", "Fishing skill" },
 }
 
 local function slotRows(panel, count)
@@ -135,6 +136,14 @@ GLYPHS.people = function(f)
     local base = T.solid(f, "ARTWORK", C.goldSoft)
     base:SetSize(10, 3)
     base:SetPoint("BOTTOM", 0, 1)
+end
+-- A fish: round body, square tail turned to a diamond.
+GLYPHS.fish = function(f)
+    T.dot(f, 7, C.goldSoft):SetPoint("LEFT", 0, 0)
+    local tail = T.solid(f, "ARTWORK", C.goldSoft)
+    tail:SetSize(4, 4)
+    tail:SetPoint("RIGHT", -1, 0)
+    if tail.SetRotation then pcall(tail.SetRotation, tail, math.pi / 4) end
 end
 GLYPHS.arrow = function(f)
     local t = tint(f:CreateTexture(nil, "ARTWORK"), C.goldSoft)

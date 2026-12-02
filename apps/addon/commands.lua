@@ -12,7 +12,7 @@ local HELP = table.concat({
     "/help  " .. MUTED .. "this guide" .. END,
     "/new  " .. MUTED .. "open a new chat tab" .. END .. "   " .. MUTED .. "(double-click a tab to rename, right-click to rename or delete)" .. END,
     "/reload  " .. MUTED .. "refresh the live session" .. END,
-    "/settings  " .. MUTED .. "agent, your wai key, typing speed, TikTok mode, killstreaks, updates" .. END,
+    "/settings  " .. MUTED .. "agent, your wai key, typing speed, TikTok and fishing modes, killstreaks, updates" .. END,
     "/update  " .. MUTED .. "update wai to the latest release" .. END,
     "/ui  " .. MUTED .. "the wai UI: options and profiles (or just ask: \"party frames on the left\")" .. END,
     "",

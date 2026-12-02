@@ -498,6 +498,7 @@ local TALENTY = { "talent", "spec", "build", "points" }
 local SPELLY = { "spell", "abilit", "skill", "learn", "train", "rank", "aspect", "when do i get", "what level" }
 local SHOPPY = { "buy", "vendor", "sell", "merchant", "shop", "ammo", "arrow", "bullet", "food", "water",
     "drink", "reagent", "suppl", "restock", "where can i get" }
+local FISHY = { "fish", "lure", "bobber", "angl", "pole" }
 
 -- Words that mean the question is about chat, which then gets more room.
 local CHATTY = { "chat", "said", "say", "says", "whisper", "general", "guild", "party", "trade", "lfg", "yell" }
@@ -576,7 +577,15 @@ function context.collect(subject, tab, message)
         return sub ~= "" and ("%s, %s"):format(sub, GetZoneText()) or GetZoneText()
     end)
     add("gold", function() return floor(GetMoney() / 10000) end)
-    add("mode", function() return WaiCharDB.tiktok and "TikTok mode is on" or nil end)
+    add("mode", function()
+        local modes = {}
+        if WaiCharDB.tiktok then modes[#modes + 1] = "TikTok mode is on" end
+        if ns.fishing.on() then modes[#modes + 1] = "Fishing mode is on" end
+        return #modes > 0 and table.concat(modes, "; ") or nil
+    end)
+    add("fishing", function()
+        if ns.fishing.on() or mentions(message, FISHY) then return ns.fishing.summary() end
+    end, 450)
     add("killstreak", function()
         local n = ns.streak.count()
         return n > 0 and (n .. " kills without dying (11 = Chopper Gunner, 25 = Nuke)") or nil

@@ -17,8 +17,16 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   - text input rows in `/wui`: nameplate filter lists can only be set by asking wai
   - edit mode: sample frames for parts that are hidden while you're solo
 - **Interrupt announce:** impossible on Forever, because the combat log is closed to addons.
+- **Fishing: a visual bite cue.** The client has no event for a bite, and finding the bobber means
+  scanning the world or tooltips, which is bot territory. Fishing mode quiets music instead. Revisit
+  only if Forever adds a real event.
+- **Fishing: fish and pools per zone.** wai bundles zone skill ranges, lures and the route from
+  Wowhead's public Forever guide (`fishingdata.lua`); which fish and schools each zone has comes from
+  the agent's Wowhead and Everloot lookups. A bundled list needs a public source that covers
+  Forever's new zones (Riverglades, Mount Hyjal) too.
 
 ## Done
+- **Fishing mode (v0.9.4-nightly.8):** `[[fishing:on]]` or the Fun tab opens a wai fishing panel (skill, lure timer, zone catches and shares, session), quiets music while it's on, feeds fishing state into context and the `fishing` game query, and adds a Fishing skill datatext. It's wai's own, with no third-party addon, and it only reads.
 - **wai UI (v0.9.4-nightly.5):** an ElvUI-style interface replacement in `apps/addon/hud/`, changeable by asking wai (`[[layout:...]]`, the `layout` game query).
 - **More Forever sources (v0.9.4-nightly.4):** a `game` tool answered by the client over the link (bundled WhatsTraining Forever training tables; QuestieDB spawns, quests, trainers and services when Questie is installed) and Everloot's Forever-only tools.
 - **Live link (v0.9.4-nightly.3):** screenshots and message slots replaced by bit lanes over helper addons' enabled states in AddOns.txt (`link.lua`/`link.ts`), with acks both ways, deflate and change-only messages (`sync.ts`).

@@ -39,6 +39,7 @@ import {
 } from "./files"
 import { Link } from "./link"
 import { parseSavedVariables, toLua, toLuaCompact } from "./lua"
+import { GAME_FIELDS } from "./mcp"
 import { relaunchSelf } from "./service"
 import { diff, viewFromDigest } from "./sync"
 import { record, setClient, setConsent } from "./telemetry"
@@ -770,7 +771,6 @@ async function handle(peer: Peer, body: Buffer) {
 // The agent's `game` tool (mcp.ts) posts here. The question goes down the link to the addon of the
 // character whose message is being answered (query.lua there), and the answer comes back up as kind 7.
 const GAME_TIMEOUT_MS = 20_000
-const GAME_FIELDS = ["query", "name", "id", "class", "service", "from", "to"]
 const answers = new Map<number, (text: string) => void>()
 let questions = 0
 

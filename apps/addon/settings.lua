@@ -31,10 +31,11 @@ local HOMES = {
     WaiFrame = { "CENTER", 0, 0 },
     WaiVideo = { "CENTER", 0, 120 },
     WaiWaypoint = { "TOP", 0, -140 },
+    WaiFishing = { "RIGHT", -40, 80 },
 }
 
 local function resetPositions()
-    WaiDB.ui, WaiDB.videoPos, WaiDB.wayPos = nil, nil, nil
+    WaiDB.ui, WaiDB.videoPos, WaiDB.wayPos, WaiDB.fishPos = nil, nil, nil, nil
     for name, home in pairs(HOMES) do
         local f = _G[name]
         if f then
@@ -201,6 +202,16 @@ local TABS = {
                             ns.video.setTikTok(on)
                             if on then ns.video.request("clip", CLIP) end
                         end,
+                    },
+                    {
+                        kind = "toggle", label = "Fishing mode", hint = "A calm fishing panel and fishing-aware replies",
+                        get = function() return ns.fishing.on() end,
+                        set = function(on) ns.fishing.setMode(on) end,
+                    },
+                    {
+                        kind = "toggle", label = "Quiet music while fishing", hint = "So the bobber's splash stands out",
+                        get = function() return ns.fishing.quiet() end,
+                        set = function(on) ns.fishing.setQuiet(on) end,
                     },
                     {
                         kind = "toggle", label = "Killstreaks", hint = "Chopper Gunner at 11, Nuke at 25 (this character)",

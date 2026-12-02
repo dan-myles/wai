@@ -88,9 +88,10 @@
   </tr>
   <tr>
     <td valign="top">
-      <h4>📺 Video, TikTok mode, killstreaks</h4>
-      Pixel-art guide clips, a vertical TikTok dock with stream chat, and a Chopper Gunner at
-      11 kills and a Nuke at 25. All cosmetic, all in <code>/settings</code> → Fun.
+      <h4>📺 Video, TikTok and fishing modes, killstreaks</h4>
+      Pixel-art guide clips, a vertical TikTok dock with stream chat, a calm fishing panel
+      (skill, lure timer, catches, no automation), and a Chopper Gunner at 11 kills and a Nuke
+      at 25. All in <code>/settings</code> → Fun.
     </td>
     <td valign="top">
       <h4>🔄 Updates itself</h4>
@@ -148,14 +149,14 @@ gh api repos/dan-myles/wai/contents/install.sh -H "Accept: application/vnd.githu
 |---|---|
 | `/help` | what wai can do |
 | `/new` | start a fresh conversation in this tab |
-| `/settings` | General (agent, your wai key, typing speed, whisper replies, window positions), Fun (TikTok mode, killstreaks, try-it buttons), About (privacy, stable or nightly updates). Also the ⚙ in the header |
+| `/settings` | General (agent, your wai key, typing speed, whisper replies, window positions), Fun (TikTok mode, fishing mode, killstreaks, try-it buttons), About (privacy, stable or nightly updates). Also the ⚙ in the header |
 | `/update` | update wai without leaving the game |
 | `/reload` | reload the UI |
 
 Everything else, just ask. Some things to try:
 
 > *"Where do I turn in this quest?"* · *"Is this an upgrade for a hunter?"* · *"Why did I die?"* ·
-> *"Make me a mouseover heal macro"* · *"Install Details"* · *"Make me a frame that tracks my soul shards"* · *"Show me a guide for the Deadmines"* · *"Turn on TikTok mode"*
+> *"Make me a mouseover heal macro"* · *"Install Details"* · *"Make me a frame that tracks my soul shards"* · *"Show me a guide for the Deadmines"* · *"Turn on TikTok mode"* · *"Fishing mode"* · *"Where should I fish at 150?"*
 
 **Copying:** click any message to select its text, then press Ctrl+C. Esc puts it back.
 
@@ -195,6 +196,7 @@ flowchart LR
 - **Everloot:** `everloot_search` and `everloot` read [Everloot](https://everloot.app)'s player-observed Forever data (what vendors sell, drops, what's near a spot, talent builds, realm prices, official hotfix notes). Only its Forever tools are allowed, with the version pinned to Forever.
 - **Accuracy:** agents can only read wowhead.com and curseforge.com (Claude's permission rules, Codex's search domains), plus Everloot through wai's own tools. The game's own data (talent trees, spellbook, and every trainer and vendor you open) goes with messages about them and beats any website. After each reply the bridge checks the NPCs, items, spells, quests and NPC waypoints it names against Wowhead's Forever database and flags mismatches under the reply.
 - **The wai UI** (`apps/addon/hud/`): an engine with profiles, movers, an options window and a combat queue, plus one module per part of the screen. Every setting is a path in a profile. The agent reads it with the `game` tool's `layout` query and changes it with `[[layout:…]]`, through the same checks the options window uses. Built on Blizzard's own secure action buttons and secret-safe widget APIs (see [docs/FOREVER-API.md](docs/FOREVER-API.md)).
+- **Fishing mode** (`apps/addon/fishing.lua`): a panel and context that only read the Fishing channel, fishing loot as it opens, skill, pole and lure. Zone skill ranges, lures and the levelling route are bundled from Wowhead's public Forever guide (`fishingdata.lua`). You cast, hook and loot every fish yourself.
 - **Addons:** `[[addon:ProjectID:Name]]` renders an Install link. Clicking it asks the bridge, which downloads the project's newest Forever build from CurseForge and unpacks it into `Interface/AddOns`. CurseForge is the only source, and wai's own folders are never replaced.
 
 > [!NOTE]
@@ -251,6 +253,13 @@ To release, bump `apps/cli/package.json` and `apps/addon/wai.toc` and add a `CHA
 - New addon files and textures need a full WoW restart, not just `/reload`.
 
 </details>
+
+## Credits
+
+wai's own code, written with ideas from these addons and their authors:
+
+- [WhatsTraining](https://github.com/fusionpit/WhatsTraining) by fusionpit: Forever's class trainer tables, bundled in `training.lua` under its MIT licence.
+- [Forever Fishing](https://www.curseforge.com/wow/addons/forever-fishing) by Hamish336 (the Forever Addon Family): the inspiration for fishing mode, its session tracking and in-game zone ranges. None of its code or data is used; wai's fishing data comes from Wowhead's Forever guide.
 
 **More:** [AGENTS.md](AGENTS.md) (contributor rules) · [docs/DESIGN.md](docs/DESIGN.md) (design language) · [CHANGELOG.md](CHANGELOG.md) · [PARKING_LOT.md](PARKING_LOT.md) (ideas)
 

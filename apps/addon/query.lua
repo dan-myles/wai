@@ -1,6 +1,7 @@
 -- Answers the bridge's questions for the agent's `game` tool (apps/cli/src/mcp.ts) from this client's
--- own data: the bundled class training table (training.lua) and, when the player has Questie, its
--- Forever database (LibQuestieDB). Answers are plain text for the agent to read.
+-- own data: the bundled class training table (training.lua), fishing state (fishing.lua, with Forever
+-- Fishing's journal when it's installed) and, when the player has Questie, its Forever database
+-- (LibQuestieDB). Answers are plain text for the agent to read.
 
 local _, ns = ...
 local query = {}
@@ -275,6 +276,7 @@ end
 
 local QUERIES = {
     layout = layout,
+    fishing = function(a) return ns.fishing.describe(a) end,
     training = training,
     npc = function(a) return entities("npc", a) end,
     object = function(a) return entities("object", a) end,

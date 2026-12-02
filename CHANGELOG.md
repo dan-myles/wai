@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.4-nightly.8 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files).
+
+- **Fishing mode.** Ask wai for "fishing mode", or turn it on in `/settings` → Fun. A small wai panel shows:
+  - your Fishing skill and cap, with the gear and lure bonus
+  - catches since your last skill point, and how many recent points took
+  - your pole and the lure timer
+  - the zone's skill range (red when you're below it, gold when some fish get away)
+  - what you've caught here this session, with each fish's share
+  - the session's catches, casts, fishing time and catches per hour
+- While fishing mode is on, music and ambience play quieter so the bobber's splash stands out
+  (there's no bite event in the game). The volumes come back when you turn it off or log out. A
+  separate toggle in the Fun tab turns the quieting off.
+- wai's replies follow along: calm, one tip at a time, aware of your skill, lure and catches.
+- Ask "where should I fish at 150?", "how do I get past 150?" or "how close is my next skill-up?".
+  The agent's new `fishing` game question knows your skill, gear, lures in your bags, what you've
+  caught where, every zone's skill range, the levelling route and how each rank is learned, from
+  Wowhead's Forever guide.
+- A Fishing skill readout for the wai UI's info panels (`/wui` → Info). Click it to toggle fishing mode.
+- It only reads. You cast, hook and loot every fish yourself: nothing casts, loots, clicks the bobber
+  or binds keys for you, and the agent won't write macros that do.
+
 ## 0.9.4-nightly.7 (2026-12-02)
 
 - Fixed: the wai UI's Esc menu showed half-stripped red Blizzard buttons on slate rows, and addon

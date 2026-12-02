@@ -571,3 +571,41 @@ D.ammo = {
     end,
     click = function() if ToggleAllBags then ToggleAllBags() end end,
 }
+
+-- Fishing: skill and its cap; the tooltip adds pole, lure and the session. Reads fishing.lua, which
+-- never acts for the player. Click turns fishing mode on or off.
+local function fishingSkill()
+    local f = ns.fishing
+    return f and f.skill and f.skill()
+end
+
+D.fishing = {
+    glyph = "fish",
+    events = { "SKILL_LINES_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED" },
+    every = 10,
+    value = function()
+        local s = fishingSkill()
+        if not s then return "No fishing" end
+        return ("Fishing %d/%d"):format(s.rank, s.max), s.rank >= s.max and ORANGE or nil
+    end,
+    tooltip = function(owner)
+        local f = ns.fishing
+        local s = fishingSkill()
+        if not s then return M.tip(owner, "Fishing", { "Not learned yet. A Fishing trainer teaches it." }) end
+        local rows = { { "Skill", ("%d / %d"):format(s.rank, s.max) .. (s.mod > 0 and (" (+" .. s.mod .. ")") or "") } }
+        if s.rank >= s.max then rows[#rows + 1] = { "At your cap", "train the next rank", ORANGE } end
+        local pole, isPole = f.pole()
+        rows[#rows + 1] = { "Pole", isPole and pole or "none equipped", not isPole and RED or nil }
+        if isPole then
+            local lure = f.lure()
+            rows[#rows + 1] = { "Lure", lure and f.clock(lure) or "none" }
+        end
+        local se = WaiCharDB.fishing and WaiCharDB.fishing.session
+        if se and se.casts > 0 then rows[#rows + 1] = { "This session", ("%d catches, %d casts"):format(se.catches, se.casts) } end
+        rows[#rows + 1] = f.on() and "Click to turn fishing mode off." or "Click to turn fishing mode on."
+        M.tip(owner, "Fishing", rows)
+    end,
+    click = function()
+        if ns.fishing then ns.fishing.setMode(not ns.fishing.on()) end
+    end,
+}

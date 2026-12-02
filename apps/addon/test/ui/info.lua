@@ -49,6 +49,23 @@ return {
     stub("GetInventoryItemTexture", function(_, slot) return slot == 0 and 132382 or nil end)
     stub("GetInventoryItemCount", function() return 812 end)
     t.eq(D.ammo.value(M.db), "Ammo 812", "hunter ammo")
+    -- Fishing reads fishing.lua (loaded by the chat side, so faked here); its click toggles the mode.
+    t.eq(D.fishing.value(M.db), "No fishing", "no fishing module")
+    local mode, skill = false, { rank = 75, max = 75, mod = 0 }
+    t.ns.fishing = {
+      skill = function() return skill end, pole = function() return "Fishing Pole", true end,
+      lure = function() return nil end, clock = function(s) return s .. "s" end,
+      on = function() return mode end, setMode = function(on) mode = on end,
+    }
+    local value, tint = D.fishing.value(M.db)
+    t.eq(value, "Fishing 75/75", "fishing skill")
+    t.ok(tint and tint[1] > 0.8 and tint[2] < 0.6, "orange at the cap")
+    skill = { rank = 40, max = 75, mod = 25 }
+    t.eq((D.fishing.value(M.db)), "Fishing 40/75", "fishing below cap")
+    D.fishing.tooltip(WaiInfoInfoStrip)
+    D.fishing.click()
+    t.ok(mode, "click turns fishing mode on")
+    t.ns.fishing = nil
     t.eq(D.rep.value(M.db), "No faction", "no watched faction")
     stub("GetWatchedFactionInfo", function() return "Darnassus", 5, 3000, 9000, 4500 end)
     t.eq(D.rep.value(M.db), "Darnassus 25%", "watched faction")

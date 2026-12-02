@@ -189,6 +189,8 @@ local function capture(m)
             end
         elseif a.kind == "tiktok" then
             ns.video.setTikTok(a.body ~= "off")
+        elseif a.kind == "fishing" then
+            ns.fishing.setMode(a.body ~= "off")
         elseif a.kind == "stream" then
             local name, text = a.body:match("^([^:]+):(.+)$")
             if name then ns.video.stream(name, text) end

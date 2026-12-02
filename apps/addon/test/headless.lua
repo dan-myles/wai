@@ -999,4 +999,113 @@ local bankers = askGame({ query = "service", service = "banker" })
 assert(bankers:find("^Banker:") and bankers:find("None found"), "a Horde banker isn't offered to an Alliance player: " .. bankers)
 assert(askGame({ query = "service", service = "Barber" }):find("Questie knows: Banker"), "unknown service lists the roles")
 print("game questions ok")
+
+-- Fishing mode: the agent turns it on, the panel counts casts and fishing loot as the player makes
+-- them, and the agent hears it in context and through the `fishing` question.
+local fishSkill = { rank = 50, max = 75, mod = 25 }
+_G.GetNumSkillLines = function() return 2 end
+_G.GetSkillLineInfo = function(i)
+  if i == 1 then return "Professions", true end
+  return "Fishing", false, nil, fishSkill.rank, 0, fishSkill.mod, fishSkill.max
+end
+_G.GetInventoryItemLink = function(_, slot) if slot == 16 then return "|cffffffff|Hitem:6365::::::::|h[Strong Fishing Pole]|h|r" end end
+_G.C_Item = { GetItemInfoInstant = function(link) if tostring(link):find("6365") then return 6365, "Weapon", "Fishing Poles", "INVTYPE_2HWEAPON", 1, 2, 20 end end }
+_G.GetWeaponEnchantInfo = function() return true, 452000, 0, 263 end
+_G.UnitChannelInfo = function() return "Fishing" end
+local lootItems = {}
+_G.GetNumLootItems = function() return #lootItems end
+_G.GetLootSlotLink = function(slot) local l = lootItems[slot]; return l and ("|cffffffff|Hitem:" .. l[1] .. "::::::::|h[" .. l[2] .. "]|h|r") end
+_G.GetLootSlotInfo = function(slot) local l = lootItems[slot]; if l then return 1, l[2], l[3] end end
+_G.IsFishingLoot = function() return true end
+_G.GetRealZoneText = function() return "Teldrassil" end
+_G.GetItemCount = function(id) return id == 6529 and 3 or 0 end
+local cvars = { Sound_MusicVolume = "0.4", Sound_AmbienceVolume = "0.8" }
+_G.GetCVar = function(k) return cvars[k] or "jpeg" end
+_G.SetCVar = function(k, v) cvars[k] = v end
+fire("SKILL_LINES_CHANGED")
+tick(1.1)
+
+ns.core.switchTab("main")
+slotData.default = { who = "Backshot-Forever", beat = 90, chats = { main = { ackSeq = WaiDB.seq, busy = false, messages = {
+  { id = 90, role = "assistant", text = "Grab a lure and settle in. [[fishing:on]]", done = true, at = 90 },
+} } } }
+now = now + 2; poll(); ns.ui.show(); tick(0.033, 40)
+assert(WaiCharDB.fishing.on and WaiFishing and WaiFishing:IsShown(), "fishing mode on from the reply")
+assert(#texts("Fishing mode on") >= 1, "the markup renders as a note")
+assert(cvars.Sound_MusicVolume == "0.10" and cvars.Sound_AmbienceVolume == "0.20", "music and ambience quieter")
+assert(#texts("^Fishing 50 / 75") == 1 and #texts("Lure 7:32|r · Strong Fishing Pole") == 1, "skill, lure and pole shown")
+assert(#texts("Nothing caught here this session") == 1, "empty zone")
+assert(#texts("^DOLANAAR, TELDRASSIL$") == 1 and #texts("^1%-25$") == 1, "zone and its range from the guide")
+
+fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 7620)
+lootItems = { { 6291, "Raw Brilliant Smallfish", 1 } }
+fire("LOOT_OPENED", false)
+fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 7620)
+fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 7620)
+lootItems = { { 6303, "Raw Slitherskin Mackerel", 1 } }
+fire("LOOT_OPENED", false)
+fishSkill.rank = 51
+fire("SKILL_LINES_CHANGED")
+tick(1.1)
+local se = WaiCharDB.fishing.session
+assert(se.casts == 3 and se.catches == 2, "3 casts, 2 catches: " .. se.casts .. " " .. se.catches)
+assert(WaiCharDB.fishing.perPoint[1] == 2 and WaiCharDB.fishing.sinceUp == 0, "two catches bought the point")
+assert(#texts("^Raw Brilliant Smallfish$") == 1 and #texts("^1  50%%$") == 2, "zone fish with catch shares")
+assert(#texts("^2 catches · 3 casts") == 1, "session line")
+assert(#texts("0 catches since your last point · about 2 per point lately") == 1, "skill-up progress")
+-- Other loot (a chest, a mob) isn't a catch.
+_G.IsFishingLoot = function() return false end
+fire("LOOT_OPENED", false)
+assert(se.catches == 2, "non-fishing loot ignored")
+_G.IsFishingLoot = function() return true end
+
+local ctx = ns.context.collect(nil, nil, "any tips?")
+assert(ctx:find("mode: [^\n]*Fishing mode is on") and ctx:find("fishing: skill 51/75 %(%+25 from gear and lure%)"), "fishing in context: " .. ctx)
+assert(ctx:find("lure 7m left") and ctx:find("caught here: Raw Brilliant Smallfish 1"), "lure and catches in context")
+assert(ctx:find("this zone needs 1 to fish and 25 for every catch %(they catch everything%)"), "zone range against effective skill")
+
+-- The question: client state and wai's own counts; zone tables are the agent's to look up.
+local answer = askGame({ query = "fishing" })
+assert(answer:find("^Fishing mode is on; skill 51/75") and answer:find("Raw Brilliant Smallfish %[item 6291%] 1 %(50%%%)"), "session catches: " .. answer)
+assert(answer:find("Caught in Teldrassil with wai running %(all time%): ") and answer:find("per skill point lately %(oldest first%): 2"), "all-time and skill-up history")
+assert(answer:find("Zones fished with wai running %(fish caught, all time%): Teldrassil 2") and answer:find("Wowhead"), "zones fished, and where zone data lives")
+assert(askGame({ query = "fishing", name = "Ashenvale" }):find("Caught in Ashenvale with wai running %(all time%): nothing yet"), "another zone by name")
+assert(answer:find("Teldrassil needs 1 to fish and 25 for a 100%% catch rate") and answer:find("At effective skill 76, every catch lands in: Blackfathom Deeps 1%-75"), "zones for their effective skill: " .. answer)
+assert(answer:find("some get away in: Ashenvale 55%-150") and not answer:find("Alterac"), "out of reach zones left out")
+assert(answer:find("Levelling from 51: any starter zone") and answer:find("Lures in their bags: Shiny Bauble %[item 6529%] x3 %(%+25, needs 1%)"), "route and lures")
+assert(answer:find("Source: .*Wowhead's Forever fishing guide"), "source named")
+assert(askGame({ query = "fishing", name = "Stranglethorn Vale", skill = 140 }):find("Stranglethorn Vale needs 130 to fish and 225"), "another zone and skill")
+assert(not answer:find("ForeverFishing") and not answer:find("1708816"), "no third-party addon")
+-- At the cap, the panel says how the next rank is learned.
+fishSkill.rank, fishSkill.max = 150, 150
+ns.fishing.refresh()
+assert(#texts("At your cap: Expert comes from a book sold in Booty Bay.") == 1, "cap hint")
+fishSkill.rank, fishSkill.max = 51, 75
+
+-- A slider the player moves while quiet stays theirs; the rest comes back when the mode ends.
+cvars.Sound_AmbienceVolume = "0.5"
+ns.settings.toggle("fun")
+local fishRow
+for _, f in ipairs(frames) do if f.kind == "Button" and f.label and f.label.text == "Fishing mode" then fishRow = f end end
+fishRow.scripts.OnClick(fishRow)
+assert(not WaiCharDB.fishing.on and not WaiFishing:IsShown(), "settings toggle turns it off")
+assert(cvars.Sound_MusicVolume == "0.4" and cvars.Sound_AmbienceVolume == "0.5", "music restored, the moved slider kept")
+fishRow.scripts.OnClick(fishRow)
+assert(WaiCharDB.fishing.on and WaiFishing:IsShown(), "and back on")
+fire("PLAYER_LOGOUT")
+assert(cvars.Sound_MusicVolume == "0.4", "logout saves the player's own volume")
+fire("PLAYER_LOGIN")
+assert(WaiFishing:IsShown() and cvars.Sound_MusicVolume == "0.10", "survives a reload, quiet again")
+ns.fishing.newSession()
+assert(WaiCharDB.fishing.session.catches == 0 and WaiCharDB.fishing.zones.Teldrassil[6291] == 1, "new session keeps the all-time counts")
+ns.fishing.setMode(false)
+ns.settings.toggle("fun")
+
+-- Never automation: fishing.lua reads; it never casts, loots, targets, binds or clicks for the player.
+local src = assert(io.open(addonDir .. "/fishing.lua")):read("*a"):gsub("%-%-[^\n]*", "")
+for _, api in ipairs({ "CastSpell", "LootSlot", "ConfirmLootSlot", "CloseLoot", "InteractUnit", "SetBinding",
+  "SetOverrideBinding", "SecureActionButtonTemplate", "UseAction", "RunMacro", "TargetUnit", "UseItemByName", "SpellStopCasting" }) do
+  assert(not src:find("%f[%w_]" .. api .. "%f[^%w_]"), "fishing.lua must not call " .. api)
+end
+print("fishing ok")
 print("ALL OK")

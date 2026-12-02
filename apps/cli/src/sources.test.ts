@@ -7,7 +7,8 @@ import { join } from "node:path"
 // folder first, or tests that share this process (telemetry) would use the developer's own files.
 process.env.WAI_HOME ??= await mkdtemp(join(tmpdir(), "wai-sources-"))
 const { everloot } = await import("./everloot")
-const { activity, TOOL_NAMES } = await import("./mcp")
+const { activity, GAME_FIELDS, GAME_QUERIES, TOOL_NAMES } =
+  await import("./mcp")
 
 const fetchSpy = spyOn(globalThis, "fetch")
 afterEach(() => fetchSpy.mockReset())
@@ -71,6 +72,10 @@ test("every tool has an activity line and is allowed", () => {
   expect(activity("game", { query: "training" })).toBe(
     "Checking class training",
   )
+  expect(activity("game", { query: "fishing" })).toBe("Checking your fishing")
+  // The game tool forwards only the questions the addon's query.lua answers.
+  expect(GAME_QUERIES).toContain("fishing")
+  expect(GAME_FIELDS).toContain("skill")
   expect(activity("everloot")).toBe("Checking Everloot")
   expect(activity("search", { query: "Hogger" })).toBe(
     'Searching Wowhead for "Hogger"',

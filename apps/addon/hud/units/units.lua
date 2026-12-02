@@ -51,7 +51,7 @@ local M = E.module("units", {
             castbar = castbar(184, 4, false, true),
         },
         pet = {
-            enabled = true, width = 280, portrait = true, happiness = true,
+            enabled = true, width = 320, portrait = true, happiness = true,
             power = true, powerText = "current-max", powerPercent = true, powerSize = 20,
             auras = { enabled = false, size = 14, max = 6, kind = "debuffs", onlyMine = false, timers = "none" },
         },

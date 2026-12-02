@@ -91,13 +91,22 @@ local function build()
     button:SetScript("OnUpdate", button.tick)
 end
 
+-- The wai UI's minimap (hud/maps) has no room for it: there the chat opens by its key and settings
+-- with /wai. Players without the wai UI keep the button.
+local function hudMap()
+    local E = ns.E
+    local m = E and E.modules and E.modules.maps
+    return m and m.running and true or false
+end
+
 function minimap.refresh()
+    local want = ns.settings.get("minimap") and not hudMap()
     if not button then
-        if not ns.settings.get("minimap") then return end
+        if not want then return end
         build()
     end
     place()
-    button:SetShown(ns.settings.get("minimap") and true or false)
+    button:SetShown(want and true or false)
 end
 
 -- Settings: a switch on Chat & agent, on by default.

@@ -265,11 +265,16 @@ are what it reads, so write them for a player.
 The cluster is one composition round the minimap, built on one grid (`E.cluster` in style.lua; every
 default position there derives from it, so parts line up and can't drift into each other):
 
-- **Grid.** Buttons 32, gaps 4 (a row of 12 is 428). Two bar rows from 14 up; the blocks above them
-  at 90; the ring's centre 104 up; everything beside the ring starts 104 from the centre.
+- **Grid.** Buttons 32, gaps 4; a bar is a 6x2 block (212 x 68), and blocks are 8 apart so each
+  reads as its own bar. Bars 3/4 from 14 up, bars 1/2 at 90, the player's and pet's blocks at 166;
+  the ring's centre 104 up (its bottom on the bars' baseline, its height matching the two blocks);
+  everything beside the ring starts 104 from the centre.
 - **The ring is the bars.** Left arc health (green, not class colour: class colours read as mana for
   some classes), right arc power (its colour), XP as a thin ring hugging the map, all inside a dark
-  bezel with a gold hairline rim, sized so the map's edge meets the bezel. The blocks carry only
+  bezel with a gold hairline rim, sized so the map's edge meets the bezel. The client's own frame
+  round the map (its backdrop and any art on Minimap) is removed, so nothing sits between map and
+  ring. No wai button on the ring: the chat has its key and settings `/wai`. The zone and clock are
+  a quiet line of text over the ring's top, never on the map. The blocks carry only
   numbers and labels, never a second bar telling the same thing (an optional slim line exists).
 - **Hierarchy.** Biggest: your health and power numbers (Friz 20, the maximum muted), right-aligned
   against the left arc and left-aligned against the right one. Each is labelled in its arc's colour
@@ -277,13 +282,13 @@ default position there derives from it, so parts line up and can't drift into ea
   Friz 13, level muted) and the pet's strip above them. Then buffs (left) and debuffs (right) above
   the blocks, timers under each icon, inside their holders.
 - **The pet's strip** is what a hunter glances at: portrait whose ring is its mood (green, yellow,
-  red; the tooltip says what it means), name, level, a health line over a focus line, its command
-  and its autocast abilities (gold edge: on; grey: off). "Dead" and "No pet" say so in words. The pet
+  red; the tooltip says what it means), name, level, a health line over a focus line, then its
+  command and autocasts in words ("Defensive · Growl", an autocast that's off in grey). "Dead" and "No pet" say so in words. The pet
   bar itself stays hidden until you point at the strip or its spot; its keys always work.
-- **Bars.** Each 12-button bar is a whole row on one side, reading 1 to 12: bar 1 left, bar 2
+- **Bars.** Each 12-button bar is a whole 6x2 block on one side, 1-6 over 7-12: bar 1 left, bar 2
   (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
-  right edge; the micro menu and bag bar are hover-only top right. Stances sit at the left end above
-  bar 1, the pet bar at the right end above bar 2. Key labels are Geist Medium (it has ↑ ↓ for the
+  right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
+  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium (it has ↑ ↓ for the
   wheel): modifiers as capitals, then the key (`S1`, `C=`, `CW↑`).
 - **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours
   only where they mean health and power. Everything else is slate and muted text.

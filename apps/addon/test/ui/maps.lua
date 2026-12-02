@@ -2,6 +2,10 @@
 return {
   stubs = function(W)
     W.maps = {}
+    -- The client's frame round the map: a backdrop frame and art on Minimap itself.
+    _G.MinimapBackdrop = W.new("Frame", Minimap, "MinimapBackdrop")
+    Minimap.waiBorder = Minimap:CreateTexture(nil, "OVERLAY")
+    Minimap.waiBorder:SetTexture("Interface\\Minimap\\MinimapBorder")
     function Minimap:SetMaskTexture(t) W.maps.mask = t end
     Minimap.zoom = 2
     function Minimap:GetZoom() return self.zoom end
@@ -75,13 +79,23 @@ return {
     t.eq(MinimapCluster.Tracking:GetAlpha(), 1, "tracking button on")
     E.set("maps.tracking", false)
 
-    -- Zone chip: hidden until you point at the map, so the map stays clear.
-    t.ok(not M.chip:IsShown(), "chip hidden at rest")
+    -- Zone and clock: a line over the ring, never on the map.
+    t.eq(M.chip:GetPoint(1), "BOTTOM", "over the ring")
+    t.eq(select(3, M.chip:GetPoint(1)), "TOP", "above the map's top")
+    t.ok(select(5, M.chip:GetPoint(1)) >= 20, "clear of the ring")
+    t.ok(M.chip:IsShown(), "shown by default")
+    E.set("maps.chip", "hover")
+    t.ok(not M.chip:IsShown(), "on mouseover: hidden at rest")
     Minimap.scripts.OnEnter(Minimap)
     t.ok(M.chip:IsShown(), "chip on mouseover")
     Minimap.scripts.OnLeave(Minimap)
     t.ok(not M.chip:IsShown(), "and gone after")
     E.set("maps.chip", "always")
+    -- The client's own art on the map (its gold frame) is gone; the map meets the ring.
+    t.eq(MinimapBackdrop:GetParent(), E.hidden, "backdrop and its frame killed")
+    t.eq(Minimap.waiBorder:GetAlpha(), 0, "art on the map itself hidden")
+    Minimap.waiBorder:SetAlpha(1)
+    t.eq(Minimap.waiBorder:GetAlpha(), 0, "and stays hidden")
     t.eq(#W.texts("^Ashenvale$"), 1, "zone in the chip")
     t.ok(M.chip.time:GetText():match("^%d%d:%d%d$"), "local time in the chip")
     t.ok(M.chip:GetWidth() > 40, "chip sized to its text")
@@ -151,21 +165,17 @@ return {
     E.set("maps.buttons", "flyout")
     t.eq(test:GetParent(), M.flyout, "back in the flyout")
 
-    -- wai's portrait at the top of the ring
-    local refreshed = 0
-    ns.minimap = { refresh = function() refreshed = refreshed + 1 end }
-    WaiDB.minimapAngle = 215
+    -- wai's own minimap button stands down on the wai UI's map (the chat has its key, settings /wai).
+    local saved = ns.minimap
+    assert(loadfile(t.dir .. "/minimap.lua"))("wai", ns)
+    ns.settings.set("minimap", true)
     E.set("maps.size", 160)
-    t.eq(WaiDB.minimapAngle, 90, "wai button at the top")
-    t.ok(refreshed > 0, "wai button re-placed")
+    t.ok(not (_G.WaiMinimapButton and _G.WaiMinimapButton:IsShown()), "no wai button on the HUD's map")
     t.eq(Minimap:GetWidth(), 160, "size option")
     t.eq(M.holder:GetWidth(), 160, "holder follows")
-    E.set("maps.waiTop", false)
-    WaiDB.minimapAngle = 215
     E.set("maps.size", 140)
-    t.eq(WaiDB.minimapAngle, 215, "player's angle kept when off")
-    E.set("maps.waiTop", true)
-    ns.minimap = nil
+    ns.minimap = saved
+    t.ok(not E.defaults.maps.waiTop, "no 'wai on top' option")
 
     -- Movers
     t.ok(E.movers.Minimap, "Minimap mover")

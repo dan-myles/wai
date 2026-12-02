@@ -243,19 +243,22 @@ end
 -- the pet's blocks hugging the ring, and two rows of action bars either side. Every default
 -- position there derives from these numbers, so the parts line up and can't collide.
 E.cluster = {
-    margin = 14,  -- screen bottom to the lower bar row and the ring
+    margin = 14,  -- screen bottom to the lower bar block and the ring
     button = 32,  -- action buttons
     gap = 4,      -- between buttons and rows
+    layer = 8,    -- between one bar's block and the next, so each reads as its own bar
     map = 140,    -- minimap diameter
     ring = 180,   -- the ring's outer diameter
     side = 104,   -- screen centre to the inner edge of everything beside the ring
 }
 local CL = E.cluster
+-- Each bar is a 6x2 block: two blocks a side, stacked, as tall as most of the ring.
+CL.width = 6 * CL.button + 5 * CL.gap       -- a bar's width (212)
+CL.height = 2 * CL.button + CL.gap          -- a bar's height (68)
 CL.row2 = CL.margin                         -- bars 3 and 4
-CL.row1 = CL.margin + CL.button + CL.gap    -- bars 1 and 2
-CL.info = CL.row1 + CL.button + 8           -- the player's and pet's blocks
+CL.row1 = CL.row2 + CL.height + CL.layer    -- bars 1 and 2
+CL.info = CL.row1 + CL.height + CL.layer    -- the player's and pet's blocks
 CL.centre = CL.margin + CL.ring / 2         -- the ring's (and minimap's) centre, from the bottom
-CL.width = 12 * CL.button + 11 * CL.gap     -- a 12-button row
 CL.outer = CL.side + CL.width               -- centre to the outer edge of the bars
 
 -- Depth for a square icon: an inner shadow a few pixels deep along each edge and a faint sheen on

@@ -18,19 +18,18 @@ local M = E.module("maps", {
     order = 20,
     defaults = {
         size = 140,
-        chip = "hover",
+        chip = "always",
         zone = "zone",
         zoneColor = "gold",
         clock = "local",
         coords = "hover",
         tracking = false,
         buttons = "flyout",
-        waiTop = true,
     },
     options = {
         { title = "Minimap", rows = {
             { key = "size", type = "range", min = 100, max = 260, step = 1, label = "Size", hint = "How wide the round minimap is." },
-            { key = "chip", type = "select", values = { { "hover", "On mouseover" }, { "always", "Always" } }, label = "Zone and clock", hint = "The chip at the top of the map. On mouseover keeps the map clear until you point at it." },
+            { key = "chip", type = "select", values = { { "always", "Always" }, { "hover", "On mouseover" } }, label = "Zone and clock", hint = "The line over the top of the ring." },
             { key = "zone", type = "select", values = { { "zone", "Zone" }, { "subzone", "Subzone" } }, label = "Location chip", hint = "Show the zone (Ashenvale) or the spot inside it (Astranaar)." },
             { key = "zoneColor", type = "select", values = { { "gold", "Gold" }, { "pvp", "By PvP status" } }, label = "Location colour", hint = "PvP status: blue sanctuary, green friendly, red hostile, orange contested." },
             { key = "clock", type = "select", values = { { "local", "Local time" }, { "server", "Server time" }, { "none", "Off" } }, label = "Clock", hint = "The time beside the zone name." },
@@ -39,7 +38,6 @@ local M = E.module("maps", {
         } },
         { title = "Buttons", rows = {
             { key = "buttons", type = "select", values = { { "flyout", "In a flyout" }, { "orbit", "Around the map" } }, label = "Addon buttons", hint = "Gather other addons' minimap buttons behind one button on the ring, or leave them circling the map." },
-            { key = "waiTop", type = "toggle", label = "wai on top", hint = "Keep wai's portrait at the top of the ring." },
         } },
     },
 })
@@ -121,11 +119,30 @@ local function art()
         _G.MiniMapWorldMapButton, _G.MinimapToggleButton, _G.GameTimeFrame, _G.TimeManagerClockButton,
         _G.MinimapZoneTextButton, _G.ExpansionLandingPageMinimapButton,
         field(cluster, "BorderTop"), field(cluster, "ZoneTextButton"),
+        -- The client's own frame round the map (a gold ring on Forever) lives on the backdrop.
+        _G.MinimapBackdrop, field(Minimap, "Backdrop"),
     }
 end
 
+-- Any art drawn on Minimap itself (border atlases, the compass) goes too: wai's rim replaces it, and
+-- the map should meet the ring with nothing between. The map, its pins and the player arrow aren't
+-- regions, so they stay.
+local function stripMap()
+    for _, r in ipairs({ Minimap:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "Texture" and not r.waiOwn then
+            r:SetAlpha(0)
+            if not r.waiStripped then
+                r.waiStripped = true
+                hooksecurefunc(r, "SetAlpha", function(self, a) if a ~= 0 then self:SetAlpha(0) end end)
+            end
+        end
+    end
+end
+M.stripMap = stripMap
+
 local function hideArt()
     for _, f in pairs(art()) do E.kill(f) end
+    stripMap()
 end
 
 -- Mail, tracking and queue indicators, by retail and classic names.
@@ -186,14 +203,18 @@ local function zoom(self, delta)
     if z >= 0 and z < levels then self:SetZoom(z) end
 end
 
+-- The zone and clock as a quiet line of text over the ring's top, never on the map itself: gold Friz
+-- zone, a muted dot and the time in Geist.
 local function buildChip()
     chip = CreateFrame("Frame", "WaiMinimapZone", overlay)
-    chip:SetHeight(18)
-    T.box(chip, 9, T.alpha(C.bg, 0.88), C.line)
-    chip.zone = E.text(chip, "display", 10, C.gold)
-    chip.zone:SetPoint("LEFT", 8, 0)
-    chip.time = E.text(chip, "regular", 10, C.muted)
-    chip.time:SetPoint("LEFT", chip.zone, "RIGHT", 6, 0)
+    chip:SetHeight(16)
+    chip.zone = E.text(chip, "display", 11, C.gold)
+    chip.zone:SetPoint("LEFT", 0, 0)
+    chip.dot = E.text(chip, "regular", 10, C.subtle)
+    chip.dot:SetPoint("LEFT", chip.zone, "RIGHT", 5, 0)
+    chip.dot:SetText("·")
+    chip.time = E.text(chip, "medium", 10, C.muted)
+    chip.time:SetPoint("LEFT", chip.dot, "RIGHT", 5, 0)
     M.chip = chip
 end
 
@@ -219,12 +240,13 @@ function M.updateChip()
     end
     chip.time:SetText(clock)
     chip.time:SetShown(clock ~= "")
+    chip.dot:SetShown(clock ~= "" and name ~= "")
 
     -- Unbounded: the width set below would otherwise cap the next measurement.
     local full = chip.zone.GetUnboundedStringWidth and chip.zone:GetUnboundedStringWidth() or chip.zone:GetStringWidth()
-    local zoneW = math.min(full, db.size - 56)
-    chip.zone:SetWidth(zoneW)
-    local w = 16 + zoneW + (clock ~= "" and 6 + chip.time:GetStringWidth() or 0)
+    local zoneW = math.min(full, db.size + 20)
+    chip.zone:SetWidth(zoneW + 4)
+    local w = zoneW + (clock ~= "" and 10 + chip.dot:GetStringWidth() + chip.time:GetStringWidth() or 0)
     chip:SetWidth(math.floor(w + 0.5))
     chip:SetShown((name ~= "" or clock ~= "") and (db.chip ~= "hover" or M.hover == true))
 end
@@ -339,8 +361,10 @@ function M:UpdateMinimap()
         end
     end
 
+    -- Just over the ring the units module draws round the map (E.cluster: ring 180 round a 140 map).
+    local CL = E.cluster
     chip:ClearAllPoints()
-    chip:SetPoint("TOP", Minimap, "TOP", 0, -12)
+    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, math.floor(db.size * (CL.ring / CL.map - 1) / 2) + 2)
     M.updateChip()
     M.updateCoords()
 
@@ -357,8 +381,8 @@ function M:UpdateMinimap()
         end
     end
 
-    -- wai's portrait (minimap.lua) circles Minimap at WaiDB.minimapAngle; 90 is the top of the ring.
-    if db.waiTop and WaiDB then WaiDB.minimapAngle = 90 end
+    -- wai's own minimap button (minimap.lua) stands down while this module runs: the chat opens
+    -- by its key and settings with /wai.
     if ns.minimap and ns.minimap.refresh then
         local ok, err = pcall(ns.minimap.refresh)
         if not ok then ns.core.report("ui maps: wai button: " .. tostring(err)) end

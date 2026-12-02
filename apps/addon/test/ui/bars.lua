@@ -208,8 +208,8 @@ return {
     eq(w, 32, "a column")
     eq(h, 12 * 32 + 11 * 4, "column of twelve")
 
-    -- Each 12-button bar is one whole row on one side of the ring, reading 1 to 12 left to right:
-    -- bar 1 left and bar 2 right on the upper row, bar 3 under bar 1 and bar 4 under bar 2.
+    -- Each 12-button bar is a whole 6x2 block on one side of the ring, 1-6 over 7-12: bar 1 left and
+    -- bar 2 right on top, bar 3 under bar 1 and bar 4 under bar 2.
     local CL = E.cluster
     local sides = { Bar1 = { "BOTTOMRIGHT", -CL.side, CL.row1 }, Bar2 = { "BOTTOMLEFT", CL.side, CL.row1 }, Bar3 = { "BOTTOMRIGHT", -CL.side, CL.row2 }, Bar4 = { "BOTTOMLEFT", CL.side, CL.row2 } }
     for name, want in pairs(sides) do
@@ -218,15 +218,17 @@ return {
       eq(rel, "BOTTOM", name .. " at the bottom")
       eq(x, want[2], name .. " clear of the ring")
       eq(y, want[3], name .. " row")
-      eq(_G["Wai" .. name]:GetWidth(), CL.width, name .. " one whole row")
+      eq(_G["Wai" .. name]:GetWidth(), CL.width, name .. " six wide")
+      eq(_G["Wai" .. name]:GetHeight(), CL.height, name .. " two rows")
       ok(_G["Wai" .. name]:IsShown(), name .. " shown")
     end
-    ok(CL.row1 - CL.row2 == CL.button + CL.gap, "rows one button and a gap apart")
+    eq(CL.row1 - CL.row2, CL.height + CL.layer, "bar 1's block just above bar 3's")
+    ok(CL.row1 + CL.height <= CL.margin + CL.ring, "the blocks stand within the ring's height")
     for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton" }) do
       for i = 1, 12 do
         local _, rel, _, x, y = _G[prefix .. i]:GetPoint(1)
-        eq(x, (i - 1) * 36, prefix .. i .. " in order, 1 to 12 left to right")
-        eq(y, 0, prefix .. i .. " on the bar's one row")
+        eq(x, ((i - 1) % 6) * 36, prefix .. i .. " in order, left to right")
+        eq(y, i <= 6 and 0 or -36, prefix .. i .. (i <= 6 and " on the top row" or " on the second row"))
         ok(rel and rel:GetName():match("^WaiBar"), prefix .. i .. " on its wai bar")
       end
     end
@@ -245,12 +247,13 @@ return {
     eq(MultiBarRightButton1:GetAttribute("actionpage"), 3, "bar 4 keeps its page")
     eq(M.state[MultiBarBottomRightButton1].command, "MULTIACTIONBAR2BUTTON1", "bar 3 binds as MULTIACTIONBAR2")
     eq(M.state[MultiBarRightButton1].command, "MULTIACTIONBAR3BUTTON1", "bar 4 binds as MULTIACTIONBAR3")
-    eq(WaiStanceBar:GetWidth(), 3 * 24 + 2 * 3, "stance bar sized to known forms")
-    eq(WaiPetBar:GetWidth(), 5 * 24 + 4 * 3, "pet bar two rows of five")
+    eq(WaiStanceBar:GetWidth(), 2 * 24 + 4, "stance bar two columns")
+    eq(WaiStanceBar:GetHeight(), 2 * 24 + 4, "sized to known forms")
+    eq(WaiPetBar:GetHeight(), 5 * 24 + 4 * 4, "pet bar five rows of two")
     eq(StanceButton4:GetParent(), E.hidden, "unused stance slots parked")
-    ok(E.set("bars.bar1.perRow", 6), "two rows of six")
-    eq(select(5, ActionButton7:GetPoint(1)), -36, "button 7 under button 1")
-    E.set("bars.bar1.perRow", 12)
+    ok(E.set("bars.bar1.perRow", 12), "one row of twelve")
+    eq(select(4, ActionButton7:GetPoint(1)), 6 * 36, "button 7 after button 6")
+    E.set("bars.bar1.perRow", 6)
     ok(E.set("bars.bar1.buttons", 10), "fewer buttons")
     eq(ActionButton11:GetParent(), E.hidden, "extra buttons parked")
     E.set("bars.bar1.buttons", 12)
@@ -263,7 +266,7 @@ return {
     -- Whatever re-anchors a button (Blizzard's grid layout in its Edit Mode row order, a re-parent),
     -- the next frame puts it back.
     ActionButton1:ClearAllPoints()
-    ActionButton1:SetPoint("BOTTOMLEFT", MainActionBar, "BOTTOMLEFT", 6 * 36, 36)
+    ActionButton1:SetPoint("BOTTOMLEFT", MainActionBar, "BOTTOMLEFT", 3 * 36, 36)
     W.tick(0.01)
     eq(select(2, ActionButton1:GetPoint(1)), WaiBar1, "foreign anchor undone")
     eq(select(4, ActionButton1:GetPoint(1)), 0, "button 1 back first")
@@ -436,9 +439,9 @@ return {
     for _, name in ipairs({ "Bar1", "Bar2", "Bar3", "Bar4", "Bar5", "Bar6", "StanceBar", "PetBar", "MicroBar", "BagBar", "VehicleExit" }) do
       ok(E.movers[name], "mover " .. name)
     end
-    eq(E.movers.PetBar.default[1], "BOTTOMRIGHT", "pet bar at the outer end of the right side")
-    eq(E.movers.PetBar.default[3], CL.outer, "pet bar flush with bar 2's outer edge")
-    eq(E.movers.StanceBar.default[3], -CL.outer, "stance bar flush with bar 1's outer edge")
+    eq(E.movers.PetBar.default[1], "BOTTOMLEFT", "pet bar a wing right of bars 2 and 4")
+    eq(E.movers.PetBar.default[3], CL.outer + 12, "clear of bar 2's outer edge")
+    eq(E.movers.StanceBar.default[3], -CL.outer - 12, "stance bar a wing left of bars 1 and 3")
     eq(E.movers.MicroBar.default[1], "TOPRIGHT", "micro menu top right")
     ok(E.set("movers.Bar1", { "BOTTOM", "BOTTOM", 0, 100 }), "agent moves Bar1")
     eq(WaiBar1:GetPoint(1), "BOTTOM", "Bar1 follows its mover")

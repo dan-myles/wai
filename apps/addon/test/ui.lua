@@ -48,7 +48,7 @@ for _, f in ipairs(failedFiles) do
 end
 for _, s in ipairs(suites) do
   if not only or s.name == only then
-    local t = { W = W, ns = ns, E = E, name = s.name }
+    local t = { W = W, ns = ns, E = E, name = s.name, dir = dir }
     function t.ok(cond, msg) if not cond then error(msg or "assertion failed", 2) end end
     function t.eq(a, b, msg) if a ~= b then error(("%s: expected %s, got %s"):format(msg or "values differ", tostring(b), tostring(a)), 2) end end
     local before = #W.errors

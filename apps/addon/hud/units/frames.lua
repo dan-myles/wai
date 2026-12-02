@@ -28,6 +28,7 @@ end
 
 local CL = E.cluster
 local BLOCK_W, BLOCK_H, NAME_Y = 260, 46, 28
+local PET_W = 320
 
 -- Text above a frame's children: its own frame, so nothing draws over it.
 local function textLayer(parent)
@@ -106,7 +107,8 @@ local function buildPlayer()
     E.mover(b, "Player", "Player", { "BOTTOMRIGHT", "BOTTOM", -CL.side, CL.info })
 
     M.playerCast = M.castbar("player", UIParent, castConf("player"))
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.ring + 22 })
+    -- Above the ring and the zone line over it, between the buff and debuff rows.
+    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.ring + 30 })
 end
 
 local function applyPlayer(db)
@@ -129,8 +131,8 @@ end
 
 -- Pet ---------------------------------------------------------------------------------------------------
 -- What a hunter glances at, in one strip: a round portrait whose ring is the pet's mood, its name
--- and level, a health line over a focus line, the command it's on (aggressive, defensive, passive)
--- and its autocast abilities (gold ring: on; dim: off). Dead and "no pet" say so in words.
+-- and level, a health line over a focus line, then its command and autocasts in words
+-- ("Defensive · Growl"; an autocast that's off in grey). Dead and "no pet" say so in words.
 
 local MOOD = {
     { E.colors.reaction[1], "Unhappy", "It deals 75% damage and may run away. Feed it." },
@@ -138,7 +140,7 @@ local MOOD = {
     { E.colors.health, "Happy", "It deals 125% damage." },
 }
 local STANCES = { PET_MODE_AGGRESSIVE = "Aggressive", PET_MODE_DEFENSIVE = "Defensive", PET_MODE_PASSIVE = "Passive", PET_MODE_ASSIST = "Assist" }
-local PIPS = 3
+local PIPS = 2
 local STRIP_H = 18
 
 local function mood()
@@ -182,24 +184,16 @@ local function strip(self)
     self.health:SetShown(not dead)
     self.focus:SetShown(not dead)
     self.portrait.art:SetDesaturated(dead)
+    -- Its command and autocasts as words: "Defensive · Growl", an autocast that's off in grey.
     local stance, pips = petActions()
-    self.stance:SetShown(stance ~= nil and not dead)
-    if stance then self.stance.icon:SetTexture(stance.icon) end
-    self.stance.name = stance and stance.name
-    local x = 0
-    for i, pip in ipairs(self.pips) do
-        local p = pips[i]
-        pip:SetShown(p ~= nil and not dead)
-        if p then
-            pip.icon:SetTexture(p.icon)
-            pip.icon:SetDesaturated(not p.on)
-            pip.icon:SetAlpha(p.on and 1 or 0.45)
-            pip.border:SetBorder(p.on and C.gold or T.alpha(C.lineStrong, 0.8))
-            pip.name, pip.on = p.name, p.on
-            x = i
-        end
+    local parts = {}
+    if stance then parts[#parts + 1] = "|cff" .. M.hexOf(C.muted[1], C.muted[2], C.muted[3]) .. stance.name .. "|r" end
+    for _, p in ipairs(pips) do
+        local c = p.on and C.goldSoft or C.subtle
+        parts[#parts + 1] = "|cff" .. M.hexOf(c[1], c[2], c[3]) .. p.name .. (p.on and "" or " off") .. "|r"
     end
-    self.shownPips = x
+    self.tags:SetText(dead and "" or table.concat(parts, "|cff5f6672  ·  |r"))
+    self.stance, self.autocasts = stance, pips
 end
 
 local function petFocus(self)
@@ -214,10 +208,10 @@ end
 
 local function buildPet()
     local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
-    block:SetSize(BLOCK_W, BLOCK_H)
+    block:SetSize(PET_W, BLOCK_H)
     local b = M.button("pet", "pet", "WaiUnitPet", block)
     b:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT", 0, NAME_Y)
-    b:SetSize(BLOCK_W, STRIP_H)
+    b:SetSize(PET_W, STRIP_H)
     b.portrait = T.portrait(b, STRIP_H, noop)
     b.portrait:SetPoint("LEFT")
     b.nameText = E.text(b, "display", 12, C.gold)
@@ -236,32 +230,8 @@ local function buildPet()
     b.dead:SetPoint("LEFT", b.levelText, "RIGHT", 9, 0)
     b.dead:SetText("Dead")
     b.dead:Hide()
-    -- Its command, then its autocast abilities.
-    b.stance = CreateFrame("Frame", nil, b)
-    b.stance:SetSize(14, 14)
-    b.stance:SetPoint("LEFT", b.health, "RIGHT", 10, -1)
-    b.stance.border = E.border(b.stance, C.goldDim, C.inset)
-    b.stance.icon = b.stance:CreateTexture(nil, "ARTWORK")
-    b.stance.icon:SetPoint("TOPLEFT", T.px(), -T.px())
-    b.stance.icon:SetPoint("BOTTOMRIGHT", -T.px(), T.px())
-    b.stance.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.stance:EnableMouse(true)
-    tip(b.stance, function(self) return self.name or "Command" end, function() return "What your pet does when you fight." end)
-    b.pips = {}
-    for i = 1, PIPS do
-        local pip = CreateFrame("Frame", nil, b)
-        pip:SetSize(14, 14)
-        pip:SetPoint("LEFT", i == 1 and b.stance or b.pips[i - 1], "RIGHT", i == 1 and 6 or 3, 0)
-        pip.border = E.border(pip, C.gold, C.inset)
-        pip.icon = pip:CreateTexture(nil, "ARTWORK")
-        pip.icon:SetPoint("TOPLEFT", T.px(), -T.px())
-        pip.icon:SetPoint("BOTTOMRIGHT", -T.px(), T.px())
-        pip.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        pip:EnableMouse(true)
-        tip(pip, function(self) return self.name or "" end, function(self) return self.on and "Autocast on. Right-click it on the pet bar to turn it off." or "Autocast off. Right-click it on the pet bar to turn it on." end)
-        pip:Hide()
-        b.pips[i] = pip
-    end
+    b.tags = E.text(b, "medium", 10, C.muted)
+    b.tags:SetPoint("LEFT", b.health, "RIGHT", 10, -1)
     b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "RIGHT", up = true, width = BLOCK_W })
     b.auras:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 6)
     M.update(b, M.health, M.HEALTH)
@@ -272,11 +242,15 @@ local function buildPet()
     b:on("UNIT_PET", function(self) self:Refresh() end, "player")
     -- The unit tooltip, plus its mood.
     b:HookScript("OnEnter", guard(function()
+        if not (GameTooltip and GameTooltip:IsShown()) then return end
         local m = mood()
-        if m and GameTooltip and GameTooltip:IsShown() then
-            GameTooltip:AddLine(m[2] .. ". " .. m[3], m[1][1], m[1][2], m[1][3], true)
-            GameTooltip:Show()
+        if m then GameTooltip:AddLine(m[2] .. ". " .. m[3], m[1][1], m[1][2], m[1][3], true) end
+        if b.stance then GameTooltip:AddLine(b.stance.name .. ": what it does when you fight.", C.muted[1], C.muted[2], C.muted[3], true) end
+        for _, p in ipairs(b.autocasts or {}) do
+            GameTooltip:AddLine(p.name .. (p.on and ": autocast on" or ": autocast off") .. " (right-click it on the pet bar to change).", C.muted[1], C.muted[2], C.muted[3], true)
         end
+        GameTooltip:AddLine("Your pet's bar shows while you point here.", C.subtle[1], C.subtle[2], C.subtle[3], true)
+        GameTooltip:Show()
     end))
     addAuras(b)
     M.pet = b

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.33 (2026-12-02)
+
+Needs the one full client restart nightly.26 asked for, if you haven't done it yet; no new files
+since, so after that `/reload` is enough.
+
+- No wai button on the minimap ring with the wai UI on: open the chat with its key and settings
+  with `/wai` (players without the wai UI keep the button).
+- The map fills its ring: the client's own gold frame round the minimap is gone, so the map meets
+  wai's ring with nothing between. The zone and clock are a quiet line over the ring's top.
+- Action bars are compact 6x2 blocks beside the ring, 1-6 over 7-12: bar 1 left, bar 2 right,
+  bars 3 and 4 under them, together about as tall as the ring. Stances and the pet's bar are small
+  wings outside them.
+- The pet's strip says its command and autocasts in words ("Defensive · Growl", one that's off in
+  grey) instead of icon squares.
+
 ## 0.9.4-nightly.32 (2026-12-02)
 
 `/reload` is enough.

@@ -25,6 +25,11 @@ export const PID_FILE = join(HOME, "bridge.pid")
 export const BIN_DIR = join(HOME, "bin")
 // Written by the install scripts for a "managed" binary that `wai update` may replace.
 export const INSTALL_RECORD = join(HOME, "install.json")
+// `wai dev` (dev.ts) finds the running bridge here, and keeps its screenshots, in ~/.wai whether the
+// bridge runs compiled or from a checkout: agents call it from any worktree.
+const DEV_DIR = process.env.WAI_HOME ?? join(homedir(), ".wai")
+export const DEV_FILE = join(DEV_DIR, "dev.json")
+export const SHOTS_DIR = join(DEV_DIR, "shots")
 
 export interface Config {
   wowDir?: string

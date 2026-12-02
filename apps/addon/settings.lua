@@ -246,6 +246,12 @@ local TABS = {
                 },
             },
             {
+                title = "DEVELOPER",
+                items = {
+                    { kind = "toggle", key = "dev", label = "Dev mode", hint = "Agents can reload, screenshot, open windows" },
+                },
+            },
+            {
                 title = "ABOUT",
                 items = {
                     {

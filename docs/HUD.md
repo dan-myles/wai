@@ -187,6 +187,14 @@ Always-on frames outside Edit Mode:
 | `TotemFrame`, combo points | Replace | overhaul (units) |
 | Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
 
+## Verifying in game
+
+The stub can't show layout. When the player has WoW open with dev mode on (`/settings` → About), check
+a change for real: `wai dev reload --shot --region bottom` reloads, waits for the UI and writes a
+PNG to Read; `wai dev open character --shot` shows a skinned Blizzard window; `wai dev errors` lists
+wai's Lua errors and blocked actions since the client started. New files need the player to restart
+the client. Never launch WoW or send it input. Details in AGENTS.md → Verifying in game.
+
 ## World map (hud/worldmap/)
 
 A window of wai's own, not a restyled `WorldMapFrame`. Forever's gamepad interface reads the Mainline

@@ -215,6 +215,7 @@ flowchart LR
 | `wai track [stable\|nightly]` | show or choose the update track |
 | `wai proxy [on\|off\|<url>] [--key k] [--model m]` | send both agents through [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) or another gateway |
 | `wai telemetry [on\|off\|show\|url <url>]` | anonymous error reports |
+| `wai dev <shot\|reload\|open\|close\|errors>` | for coding agents working on wai: screenshot, reload, open windows, read errors (needs dev mode in `/settings` → About) |
 | `wai uninstall [--purge]` | remove wai from WoW and login items |
 
 ### Privacy
@@ -251,6 +252,8 @@ To release, bump `apps/cli/package.json` and `apps/addon/wai.toc` and add a `CHA
 
 - Lua errors print as `wai error:` in chat. They're also saved to `WTF/SavedVariables/Blizzard_Console.lua` on reload.
 - `wai status` checks the install, and `wai logs -f` follows the bridge.
+- With dev mode on, `wai dev reload --shot` and `wai dev errors` let a coding agent see its change in
+  game (AGENTS.md → Verifying in game).
 - New addon files and textures need a full WoW restart, not just `/reload`.
 
 </details>

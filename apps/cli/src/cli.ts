@@ -46,6 +46,8 @@ Usage: wai <command>
   uninstall [--purge]      remove wai from WoW and login items (--purge also deletes chats and settings)
   telemetry [on|off|show|url <url>]
                            anonymous error reports: off until you turn them on (see docs/TELEMETRY.md)
+  dev <shot|reload|open|close|errors>
+                           let a coding agent check wai's UI in the running game (needs dev mode in /settings)
   version                  print the version
 
 In game, type /wai to open the chat, /help for commands, /update to update from inside WoW.`
@@ -261,6 +263,10 @@ try {
     }
     case "proxy": {
       gateway(args)
+      break
+    }
+    case "dev": {
+      await (await import("./dev")).dev(args)
       break
     }
     case "uninstall": {

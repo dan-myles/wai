@@ -57,6 +57,25 @@ tasks:
     cmds:
       - bun src/cli.ts status
 
+  dev:shot:
+    desc: Screenshot the running game through wai (dev mode; e.g. -- --region bottom)
+    aliases: [shot]
+    dir: apps/cli
+    cmds:
+      - bun src/cli.ts dev shot {{.CLI_ARGS}}
+
+  dev:reload:
+    desc: Reload the game's UI through wai and wait for it (dev mode; -- --shot to screenshot)
+    dir: apps/cli
+    cmds:
+      - bun src/cli.ts dev reload {{.CLI_ARGS}}
+
+  dev:errors:
+    desc: wai's Lua errors and blocked actions this client run (-- --all for every addon)
+    dir: apps/cli
+    cmds:
+      - bun src/cli.ts dev errors {{.CLI_ARGS}}
+
   release:check:
     desc: Check a version is ready to tag (VERSION=0.2.0)
     requires:

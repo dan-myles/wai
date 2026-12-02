@@ -1132,4 +1132,77 @@ for _, api in ipairs({ "CastSpell", "LootSlot", "ConfirmLootSlot", "CloseLoot", 
   assert(not src:find("%f[%w_]" .. api .. "%f[^%w_]"), "fishing.lua must not call " .. api)
 end
 print("fishing ok")
+-- Dev mode: off by default, so every dev ask gets "off". On, it reloads, takes the game's own
+-- screenshot (as TGA, the player's format put back) and opens only allowlisted Blizzard windows,
+-- answering each like a game question (kind 7). Never in combat.
+local devId, devCvars, reloads, shots, toggled, closes = 100, { screenshotFormat = "jpeg" }, 0, 0, {}, 0
+_G.GetCVar = function(k) return devCvars[k] end
+_G.SetCVar = function(k, v) devCvars[k] = v end
+_G.ReloadUI = function() reloads = reloads + 1 end
+_G.Screenshot = function() shots = shots + 1 end
+_G.CloseAllWindows = function() closes = closes + 1 end
+_G.ToggleCharacter = function(tab) toggled[#toggled + 1] = tab end
+_G.ShowUIPanel = function(f) f:Show() end
+_G.HideUIPanel = function(f) f:Hide() end
+_G.AddonList = CreateFrame("Frame"); AddonList:Hide()
+local function devSend(fields)
+  devId = devId + 1
+  fields.askId = devId
+  linkHandlers.message(fields)
+  return devId
+end
+local function devAnswer(id)
+  local kind, _, parts = sentParts()
+  if kind == 7 and parts[1] == tostring(id) then return parts[2] end
+end
+local function devAsk(fields) return devAnswer(devSend(fields)) end
+
+assert(ns.settings.get("dev") == nil, "dev mode is off by default")
+assert(devAsk({ dev = "reload" }) == "off" and devAsk({ dev = "shot" }) == "off" and devAsk({ dev = "open", window = "character" }) == "off", "off: refused")
+tick(2)
+assert(reloads == 0 and shots == 0 and #toggled == 0, "off: nothing happened")
+ns.settings.toggle("about")
+assert(#texts("^Dev mode$") == 1, "the toggle is in /settings > About")
+ns.settings.toggle("about")
+ns.settings.set("dev", true)
+
+_G.inCombat = true
+assert(devAsk({ dev = "reload" }) == "combat" and devAsk({ dev = "shot" }) == "combat" and devAsk({ dev = "open", window = "character" }) == "combat", "never in combat")
+tick(2)
+assert(reloads == 0 and shots == 0 and #toggled == 0, "combat: nothing happened")
+_G.inCombat = false
+
+assert(devAsk({ dev = "reload" }) == "ok", "reload answers first")
+assert(reloads == 0, "after a moment for the answer and notice")
+tick(1.1)
+assert(reloads == 1, "then reloads")
+
+local id = devSend({ dev = "shot" })
+assert(shots == 1 and devCvars.screenshotFormat == "tga" and not devAnswer(id), "shoots as TGA, answers once the client says")
+assert(devAsk({ dev = "shot" }) == "busy", "one shot at a time")
+fire("SCREENSHOT_SUCCEEDED")
+assert(devAnswer(id) == "ok" and devCvars.screenshotFormat == "jpeg", "ok, the player's format back")
+id = devSend({ dev = "shot" })
+tick(6)
+assert(devAnswer(id) == "failed" and devCvars.screenshotFormat == "jpeg", "no event: gives up")
+
+assert(devAsk({ dev = "open", window = "character" }) == "ok" and toggled[1] == "PaperDollFrame" and closes == 1, "a window: others closed, Blizzard's toggle")
+assert(devAsk({ dev = "open", window = "RunScript" }) == "unknown", "only allowlisted names")
+assert(devAsk({ dev = "open", window = "achievements" }):find("^missing ToggleAchievementFrame"), "a window this client lacks says so")
+local before = closes
+assert(devAsk({ dev = "close" }) == "ok" and closes == before + 1, "close")
+
+assert(devAsk({ dev = "open", window = "addons" }) == "addons-shot-only" and not AddonList:IsShown(), "the AddOns list pauses the link: shot only")
+id = devSend({ dev = "shot", window = "addons" })
+assert(AddonList:IsShown() and shots == 2, "opened")
+tick(0.6)
+assert(shots == 3, "shot once it laid out")
+fire("SCREENSHOT_SUCCEEDED")
+assert(not AddonList:IsShown() and devAnswer(id) == "ok", "closed again before answering")
+
+-- The bridge only picks from the list: no code from it ever runs.
+local devSrc = assert(io.open(addonDir .. "/wai.lua")):read("*a"):match("%-%- Dev mode %-%-.-\ndev = function.-\nend\n")
+assert(devSrc and not devSrc:find("loadstring") and not devSrc:find("RunScript"), "dev mode runs no strings")
+ns.settings.set("dev", nil)
+print("dev mode ok")
 print("ALL OK")

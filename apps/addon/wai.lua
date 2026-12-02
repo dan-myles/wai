@@ -272,7 +272,7 @@ local function stopWatching(n)
     changed()
 end
 
-local ping, hello, answer
+local ping, hello, answer, dev
 
 -- Keeps the live view honest: retries silently once, then says what's wrong.
 local function checkHealth()
@@ -309,6 +309,7 @@ local function apply(msg)
     lastBeatAt, contactAt = GetTime(), GetTime()
     if msg.hello then return hello() end -- the bridge restarted and wants to know what we have
     if msg.ask then return answer(msg.askId, msg.ask) end
+    if msg.dev then return dev(msg) end
     if msg.update ~= nil then updateAvailable = msg.update and msg.update.version or nil end
     if msg.agent then agent = msg.agent end
     if msg.track then track = msg.track end
@@ -400,6 +401,135 @@ end
 answer = function(id, ask)
     local text = ns.query and ns.query.run(ask) or "The game needs a restart to answer (wai was updated)."
     ns.link.send(encode({ kind = "answer", text = tostring(id), ctx = text }))
+end
+
+-- Dev mode ----------------------------------------------------------------------------------------
+-- Off unless the player turns it on (/settings > About). Lets a coding agent on this machine check
+-- wai's UI (`wai dev`, apps/cli/src/dev.ts): reload, take the game's own screenshot, open a
+-- Blizzard window by name. Only these fixed actions and windows (never Lua from the bridge), never
+-- in combat. Answers go back like game questions (kind 7, keyed by id): "ok" or why not.
+
+local SHOT_TIMEOUT = 5
+local LoadAddOnByName = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+
+-- Each window's ways to open it, tried in order (Forever mixes Classic and Mainline UI).
+local function call(name, ...)
+    local args = { n = select("#", ...), ... }
+    return function()
+        local fn = _G[name]
+        if type(fn) ~= "function" then error(name .. " is missing", 0) end
+        fn(unpack(args, 1, args.n))
+    end
+end
+local function panel(frame, addon)
+    return function()
+        if addon then LoadAddOnByName(addon) end
+        if not _G[frame] then error(frame .. " is missing", 0) end
+        ShowUIPanel(_G[frame])
+    end
+end
+local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev.ts
+    character = { call("ToggleCharacter", "PaperDollFrame") },
+    reputation = { call("ToggleCharacter", "ReputationFrame") },
+    skills = { call("ToggleCharacter", "SkillFrame") },
+    spellbook = { function() PlayerSpellsUtil.ToggleSpellBookFrame() end, call("ToggleSpellBook", "spell"), panel("SpellBookFrame") },
+    talents = { function() PlayerSpellsUtil.ToggleClassTalentFrame() end, call("ToggleTalentFrame"), panel("TalentFrame", "Blizzard_TalentUI"), panel("PlayerTalentFrame", "Blizzard_TalentUI") },
+    questlog = { call("ToggleQuestLog") },
+    friends = { call("ToggleFriendsFrame") },
+    guild = { call("ToggleGuildFrame") },
+    lfg = { call("PVEFrame_ToggleFrame"), call("ToggleLFGParentFrame") },
+    pvp = { call("TogglePVPFrame"), call("PVEFrame_ToggleFrame", "PVPUIFrame") },
+    macros = { call("ShowMacroFrame"), panel("MacroFrame", "Blizzard_MacroUI") },
+    keybinds = { function() Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID) end, panel("KeyBindingFrame", "Blizzard_BindingUI") },
+    settings = { function() SettingsPanel:Open() end, panel("SettingsPanel"), panel("InterfaceOptionsFrame") },
+    addons = { panel("AddonList") },
+    gamemenu = { panel("GameMenuFrame") },
+    calendar = { call("ToggleCalendar") },
+    achievements = { call("ToggleAchievementFrame") },
+    dressup = { panel("DressUpFrame") },
+    bags = { call("OpenAllBags") },
+    map = { call("ToggleWorldMap") },
+}
+
+local function devAnswer(id, text)
+    ns.link.send(encode({ kind = "answer", text = tostring(id), ctx = text }))
+end
+
+-- Closes other panels first, so a toggle always opens and each shot shows one window.
+local function openWindow(name)
+    local ways = DEV_WINDOWS[name]
+    if not ways then return false, "unknown" end
+    pcall(CloseAllWindows)
+    local why
+    for _, way in ipairs(ways) do
+        local ok, err = pcall(way)
+        if ok then return true end
+        why = why or tostring(err)
+    end
+    return false, "missing " .. why
+end
+
+local shot -- the dev screenshot in flight: { id, format, after }
+local function finishShot(ok)
+    local s = shot
+    if not s then return end
+    shot = nil
+    SetCVar("screenshotFormat", s.format)
+    C_Timer.After(0, function() if ActionStatus then ActionStatus:Hide() end end) -- "Screen captured"
+    if s.after then pcall(s.after) end
+    devAnswer(s.id, ok and "ok" or "failed")
+end
+
+local shotEvents = CreateFrame("Frame")
+shotEvents:RegisterEvent("SCREENSHOT_SUCCEEDED")
+shotEvents:RegisterEvent("SCREENSHOT_FAILED")
+shotEvents:SetScript("OnEvent", guard(function(_, event) finishShot(event == "SCREENSHOT_SUCCEEDED") end))
+
+local function shoot(id, after)
+    if InCombatLockdown() then
+        if after then pcall(after) end
+        return devAnswer(id, "combat")
+    end
+    local token = {}
+    -- TGA is lossless and what `wai dev shot` decodes; the player's own format comes back after.
+    shot = { id = id, format = GetCVar("screenshotFormat"), after = after, token = token }
+    SetCVar("screenshotFormat", "tga")
+    Screenshot()
+    -- If the client refuses without an event, don't wait forever.
+    C_Timer.After(SHOT_TIMEOUT, function() if shot and shot.token == token then finishShot(false) end end)
+end
+
+dev = function(msg)
+    local id = msg.askId
+    if ns.settings.get("dev") ~= true then return devAnswer(id, "off") end
+    if InCombatLockdown() then return devAnswer(id, "combat") end
+    if msg.dev == "reload" then
+        devAnswer(id, "ok")
+        print("|cffd4af37wai dev mode:|r reloading the UI for a coding agent.")
+        if UIErrorsFrame then UIErrorsFrame:AddMessage("wai dev mode: reloading the UI", 0.83, 0.69, 0.22) end
+        -- A moment for the answer to go up the link (and the notice to be seen).
+        return C_Timer.After(1, function() if not InCombatLockdown() then ReloadUI() end end)
+    end
+    if msg.dev == "close" then
+        pcall(CloseAllWindows)
+        return devAnswer(id, "ok")
+    end
+    if msg.dev == "shot" and shot then return devAnswer(id, "busy") end
+    local window, after = msg.window, nil
+    -- The link pauses while the AddOns list is open, so it's only shown for a shot and closed after.
+    if window == "addons" then
+        if msg.dev ~= "shot" then return devAnswer(id, "addons-shot-only") end
+        after = function() HideUIPanel(AddonList) end
+    end
+    if window then
+        local ok, why = openWindow(window)
+        if not ok then return devAnswer(id, why) end
+    end
+    if msg.dev == "open" then return devAnswer(id, window and "ok" or "unknown") end
+    if msg.dev ~= "shot" then return devAnswer(id, "unknown action") end
+    -- A window just opened gets a moment to lay out.
+    if window then return C_Timer.After(0.5, function() shoot(id, after) end) end
+    shoot(id)
 end
 
 -- Asks the bridge for a video directly (kind "video" or "clip"), without going through Claude.

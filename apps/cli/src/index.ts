@@ -8,8 +8,8 @@ import type { Live, View } from "./sync"
 // Data.lua (on reload). Every chat is keyed "Name-Realm#tab": each character has its own tabs,
 // each with its own agent session.
 import { watch } from "node:fs"
-import { readdir, readFile, stat } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 
 import {
   NAMES,
@@ -26,11 +26,13 @@ import { install } from "./curseforge"
 import {
   ACCOUNTS_DIR,
   DATA_FILE,
+  DEV_FILE,
   MODULES_DIR,
   MODULES_FILE,
   MOD_SLOT_COUNT,
   STATE_FILE,
   VID_SLOT_COUNT,
+  WOW_DIR,
   ensureStubs,
   modSlotFile,
   vidSlotFile,
@@ -352,10 +354,13 @@ function live(who: string): Live {
 }
 
 // Each running addon on the link: whose it is, and what it already has once it said hello.
-const peers = new Map<
-  string,
-  { peer: Peer; who?: string; view?: View; asked?: boolean }
->()
+interface Entry {
+  peer: Peer
+  who?: string
+  view?: View
+  asked?: boolean
+}
+const peers = new Map<string, Entry>()
 
 const sendLua = (peer: Peer, value: unknown) =>
   link.send(peer, Buffer.from(toLuaCompact(value)))
@@ -736,6 +741,9 @@ async function handle(peer: Peer, body: Buffer) {
   }
   if (kind === "hello") {
     entry.view = viewFromDigest(text, live(who))
+    for (const waiter of helloWaiters) {
+      waiter(who)
+    }
     console.log(`wai: ${who} is online`)
     await publish()
     return
@@ -774,6 +782,29 @@ const GAME_TIMEOUT_MS = 20_000
 const answers = new Map<number, (text: string) => void>()
 let questions = 0
 
+// Sends a question down the link and resolves with the addon's answer (kind 7, keyed by id).
+function inquire(
+  entry: { peer: Peer },
+  fields: Record<string, unknown>,
+  timeoutMs: number,
+  late: string,
+): Promise<string> {
+  questions += 1
+  const id = questions
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      answers.delete(id)
+      resolve(late)
+    }, timeoutMs)
+    answers.set(id, (text) => {
+      clearTimeout(timer)
+      answers.delete(id)
+      resolve(text)
+    })
+    sendLua(entry.peer, { ...fields, askId: id })
+  })
+}
+
 function askGame(question: Record<string, unknown>): Promise<string> {
   const who = inFlight?.slice(0, inFlight.lastIndexOf("#"))
   const entry = [...peers.values()].find((e) => e.who === who)
@@ -788,41 +819,105 @@ function askGame(question: Record<string, unknown>): Promise<string> {
       return typeof v === "string" || typeof v === "number" ? [[k, v]] : []
     }),
   )
-  questions += 1
-  const id = questions
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      answers.delete(id)
-      resolve("The game didn't answer in time.")
-    }, GAME_TIMEOUT_MS)
-    answers.set(id, (text) => {
+  return inquire(
+    entry,
+    { ask: fields },
+    GAME_TIMEOUT_MS,
+    "The game didn't answer in time.",
+  )
+}
+
+// --- Dev mode (dev.ts) ---------------------------------------------------------------------------
+
+// `wai dev` asks the game to screenshot, reload or open a Blizzard window. The addon refuses unless
+// the player turned dev mode on, and in combat; it answers "ok", "off", "combat" or why not.
+const DEV_TIMEOUT_MS = 10_000
+const RELOAD_TIMEOUT_MS = 90_000
+const MAX_HELLO_WAIT_MS = 10 * 60_000
+const helloWaiters = new Set<(who: string) => void>()
+
+// Resolves true when `who` (anyone, if unset) says hello: the UI is back after a reload.
+function nextHello(who: string | undefined, timeoutMs: number) {
+  return new Promise<boolean>((resolve) => {
+    const done = (ok: boolean) => {
       clearTimeout(timer)
-      answers.delete(id)
-      resolve(text)
-    })
-    sendLua(entry.peer, { ask: fields, askId: id })
+      helloWaiters.delete(waiter)
+      resolve(ok)
+    }
+    const waiter = (from: string) => {
+      if (!who || from === who) {
+        done(true)
+      }
+    }
+    const timer = setTimeout(() => done(false), timeoutMs)
+    helloWaiters.add(waiter)
   })
 }
 
-// Local only, and the path is a secret only agent runs started by this bridge are given.
+async function devAction(body: Record<string, unknown>): Promise<string> {
+  const { action } = body
+  if (action === "hello") {
+    const wait = Math.min(Number(body.timeout) || 0, MAX_HELLO_WAIT_MS)
+    return (await nextHello(undefined, wait)) ? "ok" : "timeout"
+  }
+  // The character most recently on the link.
+  let entry: Entry | undefined
+  for (const e of peers.values()) {
+    entry = e.who ? e : entry
+  }
+  if (!entry?.who) {
+    return "offline"
+  }
+  if (action === "reload") {
+    const back = nextHello(entry.who, RELOAD_TIMEOUT_MS)
+    // The answer can be lost to the reload itself; the hello is what counts.
+    const status = await Promise.race([
+      inquire(entry, { dev: "reload" }, DEV_TIMEOUT_MS, "ok"),
+      back.then((ok) => (ok ? "ok" : "timeout")),
+    ])
+    return status === "ok" ? ((await back) ? "ok" : "timeout") : status
+  }
+  if (action !== "shot" && action !== "open" && action !== "close") {
+    return `unknown action ${String(action)}`
+  }
+  const window =
+    typeof body.window === "string" && /^[a-z]+$/.test(body.window)
+      ? body.window
+      : undefined
+  return inquire(entry, { dev: action, window }, DEV_TIMEOUT_MS, "timeout")
+}
+
+// Local only, and each path is a secret: the game one goes to agent runs this bridge starts, the
+// dev one only into DEV_FILE for `wai dev` on this machine.
 const gameToken = crypto.randomUUID()
+const devToken = crypto.randomUUID()
 const gameServer = Bun.serve({
   fetch: async (req) => {
+    const path = new URL(req.url).pathname
     if (
       req.method !== "POST" ||
-      new URL(req.url).pathname !== `/${gameToken}`
+      (path !== `/${gameToken}` && path !== `/${devToken}`)
     ) {
       return new Response("not found", { status: 404 })
     }
-    const question = (await req.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >
-    return new Response(await askGame(question))
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    return new Response(
+      path === `/${devToken}` ? await devAction(body) : await askGame(body),
+    )
   },
   hostname: "127.0.0.1",
+  idleTimeout: 0, // a dev reload waits for the game to come back
   port: 0,
 })
+await mkdir(dirname(DEV_FILE), { recursive: true })
+await writeFile(
+  DEV_FILE,
+  JSON.stringify({
+    url: `http://127.0.0.1:${gameServer.port}/${devToken}`,
+    wowDir: WOW_DIR,
+  }),
+  { mode: 0o600 },
+)
 setGameUrl(`http://127.0.0.1:${gameServer.port}/${gameToken}`)
 
 const link = new Link(ACCOUNTS_DIR, state.gen, state.links, {

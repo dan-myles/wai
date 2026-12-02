@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.4-nightly.15 (2026-12-02)
+
+Coming from nightly.12 or earlier? Restart WoW once (nightly.13 added addon files). Otherwise
+`/reload` is enough.
+
+- **Dev mode** (`/settings` → About → Dev mode, off by default) lets a coding agent working on wai
+  check its UI in your running game. Nothing happens unless you turn it on, and never in combat.
+  - `wai dev shot` takes the game's own screenshot (no screen recording, nothing on your desktop),
+    crops and scales it to `~/.wai/shots/`, and clears it out of your Screenshots folder.
+  - `wai dev reload [--shot]` reloads the UI for the agent, with a notice, and waits until it's back.
+  - `wai dev open <window> [--shot]` opens a Blizzard window from a fixed list (character sheet,
+    spellbook, talents, quest log, friends, settings…); `wai dev close` closes them.
+  - `wai dev errors` lists wai's Lua errors and blocked actions since the game started.
+  - wai never launches WoW or sends it keys or clicks, and the bridge can only pick from these
+    actions: it never sends code to run.
+
 ## 0.9.4-nightly.14 (2026-12-02)
 
 Coming from nightly.12 or earlier? Restart WoW once (nightly.13 added addon files).

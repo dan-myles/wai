@@ -88,10 +88,37 @@ docs/DESIGN.md for the visual language.
   platform and publishes the release; `wai update` picks it up. Each release bumps the patch number
   (0.9.0, 0.9.1, 0.9.2...). Nightlies are prereleases of the next patch (`v0.9.3-nightly.1`,
   `-nightly.2`...): same steps, and only players on the nightly track get them.
-- Never open WoW from automation. Verify game-facing changes with the headless addon suite.
+- Never open WoW from automation. Verify game-facing changes with the headless addon suite, then
+  in game (below) when the player has it open.
 - Use conventional commits, with scopes when they add clarity.
 - Never add `Co-authored-by` trailers for AI tools, assistants, bots, or model vendors unless explicitly requested.
 - Ideas not being worked on go in `PARKING_LOT.md`.
+
+## Verifying in game
+
+`wai dev` (`apps/cli/src/dev.ts`; `task dev:shot`, `task dev:reload`, `task dev:errors`) checks UI work
+in the running client. The bridge asks the addon over the link; the addon only acts while the player
+has **dev mode** on (`/settings` → About → Dev mode, off by default) and never in combat (wai waits).
+
+- `wai dev shot [--region bottom|top|left|right|center|top-left|...] [--crop x,y,w,h] [--scale f] [--max px]`
+  takes the game's own `Screenshot()`, crops and downscales it, writes a PNG to `~/.wai/shots/`,
+  prints its path and deletes the original from the player's Screenshots folder. Read the PNG.
+  Crops keep full detail (`--region bottom` for the bar cluster, `--crop 0.4,0.6,0.2,0.4` to zoom).
+- `wai dev reload [--shot ...]` reloads the UI (`ReloadUI()` in the addon), waits for the link's
+  hello, then optionally shoots. With dev mode off it waits for the player's own `/reload`. New files
+  (Lua, XML, textures) need a full client restart, which only the player does; it says so.
+- `wai dev open <window> [--shot ...]` opens one Blizzard window from a fixed list (character,
+  reputation, skills, spellbook, talents, questlog, friends, guild, lfg, pvp, macros, keybinds,
+  settings, addons, gamemenu, calendar, achievements, dressup, bags, map) with Blizzard's own
+  toggles, closing other panels first; `wai dev close` closes them. NPC windows (merchant, mail,
+  trainer, bank, auction) need the NPC, so they can't be opened this way. `addons` opens only with
+  `--shot` and closes after (the link pauses while it's open). Opening panels from addon code can
+  taint them: `wai dev reload` when done.
+- `wai dev errors [--all]` lists this client run's Lua errors and blocked actions that mention wai
+  (`WTF/SavedVariables/Blizzard_Console.lua`, written on reload and logout; plus `Logs/FrameXML.log`).
+  The loop: change, `wai dev reload --shot`, Read the PNG, `wai dev errors`.
+- Still never launch WoW, never send it input (keys, clicks, AppleScript) and never capture the
+  desktop. The bridge only sends fixed actions and window names, never Lua.
 
 ## Tech Debt
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.16 (2026-12-02)
+
+`/reload` is enough.
+
+- **The social windows are redone** in wai's look with the wai UI on (`/wui` → Skins). Every bit of
+  Blizzard art goes: no parchment, filigree, red buttons or gradients.
+  - Friends: a status dot per friend (green online, gold away, red busy, dim offline), names in their
+    class colour, an OFFLINE section label, flat rows with a gold hover wash, a round + to invite.
+    Who names take their class colour too; the ignore list and add-friend dialogs are wai windows.
+  - Guild and communities: flat community rows with goldSoft rings, hairline side tabs, flat roster
+    headers, wai rows and dialogs.
+  - Group finder, PvP and the queue pop, ready check, chat channels and the calendar (a grid of slate
+    cells, today outlined in gold). Blizzard's raid manager too, when wai's raid frames are off.
+  - Inviting, whispering, joining and queueing are still Blizzard's own buttons, restyled.
+
 ## 0.9.4-nightly.15 (2026-12-02)
 
 Coming from nightly.12 or earlier? Restart WoW once (nightly.13 added addon files). Otherwise

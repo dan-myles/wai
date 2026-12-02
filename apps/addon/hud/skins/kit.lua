@@ -77,7 +77,9 @@ end
 local function parts(f, keys)
     for _, k in ipairs(keys) do hide(part(f, k)) end
 end
-local PANEL_ART = { "Left", "Middle", "Right", "LeftSeparator", "RightSeparator", "Mid" }
+-- UIPanelButtonTemplate's slices are Left/Middle/Right; ThreeSliceButtonTemplate's (the game menu's
+-- BigRedThreeSlice) middle is Center, re-atlased on every press and enable.
+local PANEL_ART = { "Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparator", "Mid" }
 
 -- Font objects: Blizzard buttons swap font objects on hover and disable, so ours carry the colour.
 local fonts = {}
@@ -163,18 +165,68 @@ end
 
 -- Buttons -----------------------------------------------------------------------------------------
 
--- UIPanelButtonTemplate and kin: a wai outline button (slate, hairline, gold text on hover).
-function K.button(b)
-    if not b or b.waiSkin or secure(b) then return b end
-    b.waiSkin = "button"
+-- Background and highlight art: a template's slices and plates, and the hover washes other addons
+-- add. Artwork and overlay stay, where buttons keep their icons and arrows.
+local PLATE = { BACKGROUND = true, BORDER = true, HIGHLIGHT = true }
+
+-- Hides a skinned button's art again and shows ours: Blizzard re-atlases its slices and other addons
+-- (Polestar mirrors the alpha of the button it follows) put art back after we skinned. `bare`
+-- (b.waiBare) hides every texture that isn't ours and child frames that are only textures (another
+-- addon's backdrop), for text-only buttons like the game menu's.
+function K.restrip(b)
+    if not b or b.waiSkin ~= "button" then return end
     parts(b, PANEL_ART)
     states(b)
-    b.waiBorder = K.border(b, nil, C.line, C.panel)
+    hide(key(b, "NineSlice"))
+    for _, r in ipairs({ b:GetRegions() }) do
+        if b.waiOwn[r] then
+            r:SetAlpha(1)
+        elseif r.GetObjectType and r:GetObjectType() == "Texture" then
+            local layer = r.GetDrawLayer and r:GetDrawLayer()
+            if b.waiBare or PLATE[layer] then hide(r) end
+        end
+    end
+    if not b.waiBare or not b.GetChildren then return end
+    for _, c in ipairs({ b:GetChildren() }) do
+        if not c.waiSkip and not name(c) and c.GetRegions then
+            local art = true
+            for _, r in ipairs({ c:GetRegions() }) do
+                if not (r.GetObjectType and r:GetObjectType() == "Texture") then art = false end
+            end
+            if art and select("#", c:GetChildren()) == 0 then hide(c) end
+        end
+    end
+end
+
+-- The box sits `pad` inside the button's top and bottom: templates whose art has transparent margins
+-- (the game menu's) are laid out edge to edge, and the box would make them one slab.
+function K.pad(b, pad)
+    if not b or not b.waiBox then return end
+    b.waiBox:ClearAllPoints()
+    b.waiBox:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -pad)
+    b.waiBox:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, pad)
+end
+
+-- UIPanelButtonTemplate, ThreeSliceButtonTemplate and kin: a wai outline button (slate, hairline,
+-- gold text on hover). opts: { face = "display" (Friz; default Geist like T.button's outline),
+-- bare = true (see K.restrip), pad = n (see K.pad) }.
+function K.button(b, opts)
+    if not b or b.waiSkin or secure(b) then return b end
+    opts = opts or {}
+    b.waiSkin = "button"
+    b.waiBare = opts.bare and true or false
+    b.waiBox = K.rect(b)
+    b.waiBorder = K.border(b, b.waiBox, C.line, C.panel)
+    b.waiOwn = { [b.waiBox] = true, [b.waiBorder.fill] = true }
+    for _, t in ipairs(b.waiBorder.edges) do b.waiOwn[t] = true end
+    K.pad(b, opts.pad or 0)
+    K.restrip(b)
     local fs = (b.GetFontString and b:GetFontString()) or key(b, "Text")
+    local face = opts.face or "regular"
     if b.SetNormalFontObject then
-        b:SetNormalFontObject(K.font("regular", 12, C.text))
-        b:SetHighlightFontObject(K.font("regular", 12, C.gold))
-        b:SetDisabledFontObject(K.font("regular", 12, C.subtle))
+        b:SetNormalFontObject(K.font(face, 12, C.text))
+        b:SetHighlightFontObject(K.font(face, 12, C.gold))
+        b:SetDisabledFontObject(K.font(face, 12, C.subtle))
     end
     local function draw()
         local on = enabled(b)
@@ -639,7 +691,7 @@ local function str(v) return type(v) == "string" and v or "" end
 function K.kind(c, parent)
     local t = c.GetObjectType and c:GetObjectType()
     local n = str(name(c))
-    local hasArt = part(c, "Left") and part(c, "Right") and (part(c, "Middle") or part(c, "Mid"))
+    local hasArt = part(c, "Left") and part(c, "Right") and (part(c, "Middle") or part(c, "Mid") or part(c, "Center"))
     if t == "EditBox" then
         if hasArt or key(c, "Background") or key(c, "NineSlice") then return "edit" end
         return nil

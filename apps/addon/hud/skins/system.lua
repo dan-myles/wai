@@ -3,7 +3,7 @@
 
 local _, ns = ...
 local E = ns.E
-local C = E.C
+local T, C = E.T, E.C
 local K = ns.skinKit
 local M = E.modules.skins
 
@@ -28,7 +28,54 @@ M.add("popups", {
     end,
 })
 
--- The Esc menu draws its buttons from a pool each time it opens.
+-- The Esc menu (Blizzard_GameMenu): InitButtons acquires ThreeSliceButtonTemplate buttons from a pool
+-- on every open, each with a layoutIndex and a section's topPadding, then the menu's vertical layout
+-- stacks them edge to edge (the red art has transparent margins). Addons add their own buttons as
+-- children of the menu (Polestar from the menu's buttonTemplate, mirroring its neighbour's look on
+-- OnShow and after each Layout), so every pass skins every text button under the menu, pooled or
+-- not, and strips them again: our hooks run after theirs since they hook at login and we after it.
+local MENU = { face = "display", bare = true, pad = 3 }
+
+-- A faded gold hairline in the middle of each section gap. Textures on the menu, never children, so
+-- the menu's layout (which stacks children) never sees them.
+local function dividers(f)
+    f.waiDividers = f.waiDividers or {}
+    -- By layoutIndex, not position: InitButtons runs before the layout places anything. Buttons an
+    -- addon anchors by hand (no layoutIndex) don't open a section.
+    local used, shown = 0, {}
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c.waiSkin == "button" and c:IsShown() and type(c.layoutIndex) == "number" then shown[#shown + 1] = c end
+    end
+    table.sort(shown, function(a, b) return a.layoutIndex < b.layoutIndex end)
+    local top = shown[1]
+    for _, b in ipairs(shown) do
+        local gap = type(b.topPadding) == "number" and b.topPadding or 0
+        if b ~= top and gap > 0 then
+            used = used + 1
+            local d = f.waiDividers[used]
+            if not d then
+                d = { T.solid(f, "ARTWORK", C.clear), T.solid(f, "ARTWORK", C.clear) }
+                T.gradient(d[1], "HORIZONTAL", T.alpha(C.goldDim, 0), C.goldDim)
+                T.gradient(d[2], "HORIZONTAL", C.goldDim, T.alpha(C.goldDim, 0))
+                f.waiDividers[used] = d
+            end
+            local y = gap / 2
+            d[1]:ClearAllPoints()
+            d[1]:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 8, y)
+            d[1]:SetPoint("TOPRIGHT", b, "TOP", 0, y + T.px())
+            d[2]:ClearAllPoints()
+            d[2]:SetPoint("BOTTOMLEFT", b, "TOP", 0, y)
+            d[2]:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, y + T.px())
+            d[1]:Show()
+            d[2]:Show()
+        end
+    end
+    for i = used + 1, #f.waiDividers do
+        f.waiDividers[i][1]:Hide()
+        f.waiDividers[i][2]:Hide()
+    end
+end
+
 M.add("gamemenu", {
     label = "Game menu",
     hint = "The Esc menu",
@@ -37,13 +84,18 @@ M.add("gamemenu", {
         K.frame(f)
         local function buttons()
             if f.buttonPool and f.buttonPool.EnumerateActive then
-                for b in f.buttonPool:EnumerateActive() do K.button(b) end
+                for b in f.buttonPool:EnumerateActive() do K.button(b, MENU) end
             end
             for _, c in ipairs({ f:GetChildren() }) do
-                if K.kind(c, f) == "button" then K.button(c) end
+                local caption = c.GetObjectType and c:GetObjectType() == "Button" and c.GetText and c:GetText()
+                if type(caption) == "string" and caption ~= "" and not c.waiSkip then K.button(c, MENU) end
+                K.restrip(c)
             end
+            dividers(f)
         end
         if f.InitButtons then hooksecurefunc(f, "InitButtons", guard(buttons)) end
+        if f.Layout then hooksecurefunc(f, "Layout", guard(buttons)) end
+        f:HookScript("OnShow", guard(buttons))
         buttons()
     end,
 })

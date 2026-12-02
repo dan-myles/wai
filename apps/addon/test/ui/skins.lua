@@ -142,15 +142,94 @@ return {
     tex(row, "SlotTexture")
     row.ItemButton = item("MerchantItem1ItemButton", row)
 
-    -- The Esc menu: dialog border, header text, pooled buttons.
+    -- The Esc menu, as Blizzard_GameMenu builds it: a dialog border, a header, and on every open
+    -- InitButtons releases its pool and acquires ThreeSliceButtonTemplate buttons (Left/Center/Right
+    -- atlases, a highlight, re-atlased on enable) with layoutIndex and section topPadding, then lays
+    -- them out. W.menuItems is what the next open shows.
     local menu = CreateFrame("Frame", "GameMenuFrame", UIParent)
     menu:Hide()
     menu.Border = CreateFrame("Frame", nil, menu)
     menu.Header = CreateFrame("Frame", nil, menu)
     menu.Header.Text = text(menu.Header, nil, "Game Menu")
-    local pooled = { button(menu, nil, nil, "Options"), button(menu, nil, nil, "Log Out") }
-    menu.buttonPool = { EnumerateActive = function() local i = 0 return function() i = i + 1 return pooled[i] end end }
-    menu.InitButtons = function() end
+    local function slice(b)
+      for _, k in ipairs({ "Left", "Center", "Right" }) do
+        local t = b:CreateTexture(nil, "BACKGROUND")
+        t:SetAtlas("128-RedButton-" .. k)
+        b[k] = t
+      end
+      local hl = b:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAtlas("128-RedButton-Highlight")
+      b.GetHighlightTexture = function() return hl end
+      b.Text = text(b, nil, "")
+      b.GetFontString = function() return b.Text end
+      b.GetText = function() return b.Text.text end
+      b.SetText = function(_, s) b.Text.text = s end
+      b.SetNormalFontObject = function(_, f) b.normalFont = f end
+      -- ThreeSliceButtonMixin:UpdateButton, on enable and press.
+      b.UpdateButton = function() for _, k in ipairs({ "Left", "Center", "Right" }) do b[k]:SetAtlas("128-RedButton-" .. k) end end
+      b:SetSize(200, 35)
+      return b
+    end
+    -- A three-slice button in a plain window: the walk finds it by its Center slice.
+    W.charSlice = slice(CreateFrame("Button", nil, char))
+    local active, free = {}, {}
+    W.menuMade = 0
+    menu.buttonPool = {
+      EnumerateActive = function() local i = 0 return function() i = i + 1 return active[i] end end,
+      ReleaseAll = function() for _, b in ipairs(active) do b:Hide() free[#free + 1] = b end active = {} end,
+      Acquire = function()
+        local b = table.remove(free)
+        if not b then
+          b = slice(CreateFrame("Button", nil, menu))
+          W.menuMade = W.menuMade + 1
+        end
+        active[#active + 1] = b
+        return b
+      end,
+    }
+    W.menuItems = { { "Options" }, { "Shop" }, { "AddOns", 20 }, { "Macros" }, { "Log Out", 20 }, { "Return to Game", 20 } }
+    menu.InitButtons = function(self)
+      self.buttonPool:ReleaseAll()
+      for i, item in ipairs(W.menuItems) do
+        local b = self.buttonPool:Acquire()
+        b:SetText(item[1])
+        b.layoutIndex, b.topPadding = i, item[2]
+        b:Show()
+      end
+    end
+    menu.Layout = function() end
+    menu:SetScript("OnShow", function(self) self:InitButtons() self:Layout() end)
+
+    -- Polestar's button (Polestar/UI/GameMenu.lua): its own child from the menu's template, placed
+    -- after InitButtons, mirroring its neighbour's texture alphas on OnShow and Layout and adding a
+    -- flat inset (a child of textures) and a highlight when the neighbour looks skinned. It hooks at
+    -- login, before any skin.
+    local polestar
+    local function mirror()
+      if not polestar then return end
+      for _, r in ipairs({ polestar:GetRegions() }) do if r:GetObjectType() == "Texture" then r:SetAlpha(1) end end
+      if not polestar.look then
+        polestar.look = CreateFrame("Frame", nil, polestar)
+        polestar.look:CreateTexture(nil, "BACKGROUND"):SetColorTexture(0.1, 0.1, 0.1, 0.8)
+        polestar:CreateTexture(nil, "HIGHLIGHT"):SetColorTexture(1, 1, 1, 0.1)
+      end
+      polestar.look:SetAlpha(1)
+    end
+    hooksecurefunc(menu, "InitButtons", function(self)
+      if not polestar then
+        polestar = slice(CreateFrame("Button", "PolestarGameMenuButton", UIParent))
+        polestar:SetParent(self)
+        self.children[#self.children + 1] = polestar
+        polestar:SetText("Polestar")
+      end
+      polestar.layoutIndex, polestar.topPadding = 2.5, 20
+      polestar:Show()
+      mirror()
+    end)
+    menu:HookScript("OnShow", mirror)
+    hooksecurefunc(menu, "Layout", mirror)
+    menu:Show()
+    menu:Hide()
 
     for i = 1, 4 do
       local p = CreateFrame("Frame", "StaticPopup" .. i, UIParent)
@@ -220,6 +299,9 @@ return {
     equip.off = true
     equip.waiPaint()
     t.ok(same(equip.Text.textColor, C.subtle), "disabled button subtle")
+    t.eq(W.charSlice.waiSkin, "button", "three-slice button found by the walk")
+    t.eq(W.charSlice.Center.alpha, 0, "its Center slice hidden")
+    t.eq(W.charSlice:GetHighlightTexture().alpha, 0, "its highlight hidden")
 
     -- Scroll bar: thin track, gold thumb, arrows gone.
     local sb = char.ScrollBar
@@ -261,7 +343,55 @@ return {
     t.eq(menu.waiSkin, "frame", "game menu skinned")
     t.eq(menu.Border.alpha, 0, "dialog border hidden")
     t.ok(same(menu.Header.Text.textColor, C.gold), "menu title gold")
-    for b in menu.buttonPool:EnumerateActive() do t.eq(b.waiSkin, "button", "menu button skinned") end
+    -- Every button, pooled or an addon's, is a full-width outline button with no Blizzard art left.
+    local function bare(b, what)
+      t.eq(b.waiSkin, "button", what .. " skinned")
+      for _, r in ipairs({ b:GetRegions() }) do
+        if r:GetObjectType() == "Texture" then
+          if b.waiOwn[r] then
+            t.eq(r.alpha, 1, what .. ": wai's box shown")
+          else
+            t.eq(r.alpha, 0, what .. ": Blizzard art hidden (" .. tostring(r.atlas or r.layer) .. ")")
+          end
+        end
+      end
+      for _, c in ipairs({ b:GetChildren() }) do t.eq(c.alpha, 0, what .. ": an addon's backdrop hidden") end
+      local p1, p2 = b.waiBox.points[1], b.waiBox.points[2]
+      t.ok(p1[1] == "TOPLEFT" and p1[2] == b and p1[4] == 0 and p2[1] == "BOTTOMRIGHT" and p2[2] == b and p2[4] == 0,
+        what .. ": box spans the button's full width")
+      t.eq(b.waiBox.points[1][5], -3, what .. ": box inset from the top, so stacked buttons don't merge")
+      t.eq(b.normalFont, K.font("display", 12, C.text), what .. ": Friz")
+    end
+    local function check(when)
+      local n = 0
+      for b in menu.buttonPool:EnumerateActive() do
+        n = n + 1
+        bare(b, when .. " " .. b:GetText())
+      end
+      t.eq(n, #W.menuItems, when .. ": every pooled button")
+      bare(_G.PolestarGameMenuButton, when .. " Polestar")
+    end
+    menu:Show()
+    check("first open")
+    -- Sections: a faded divider in each gap (AddOns, Log Out, Return to Game, and Polestar's).
+    local shownDividers = 0
+    for _, d in ipairs(menu.waiDividers) do if d[1]:IsShown() then shownDividers = shownDividers + 1 end end
+    t.eq(shownDividers, 4, "a divider per section gap")
+    -- Hover: hairline gold, text gold; Blizzard re-atlasing on enable doesn't bring the art back.
+    local opt = menu.buttonPool:EnumerateActive()()
+    opt.scripts.OnEnter(opt)
+    t.ok(same(opt.waiBorder.edges[1].color, C.goldDim), "menu button hairline gold on hover")
+    opt.scripts.OnLeave(opt)
+    opt:UpdateButton()
+    t.eq(opt.Center.alpha, 0, "re-atlased Center stays hidden")
+    -- Reopen with one more button (an addon or a new client entry): the pool makes a new one.
+    menu:Hide()
+    local made = W.menuMade
+    table.insert(W.menuItems, 4, { "Edit Mode" })
+    menu:Show()
+    t.eq(W.menuMade, made + 1, "the pool made a new button")
+    check("reopen")
+    menu:Hide()
     t.eq(_G.StaticPopup1.button1.waiSkin, "button", "popup button skinned")
     t.eq(_G.StaticPopup4.Border.alpha, 0, "popup border hidden")
 

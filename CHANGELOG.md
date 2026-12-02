@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.7 (2026-12-02)
+
+- Fixed: the wai UI's Esc menu showed half-stripped red Blizzard buttons on slate rows, and addon
+  buttons (Polestar's) kept their full red art. Every menu button, pooled or added by an addon, is
+  now a clean wai outline button (slate, hairline, Friz text, gold on hover) with a faded gold line
+  between groups, and stays that way each time the menu opens.
+- Fixed: other Blizzard windows' three-slice buttons (the newer red button template) are skinned
+  fully too.
+
 ## 0.9.4-nightly.6 (2026-12-02)
 
 - Fixed: with the wai UI on, the keyboard stopped working (movement, chat, keybinds, window keys).

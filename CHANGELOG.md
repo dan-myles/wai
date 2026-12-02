@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.4-nightly.20 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files: `hud/skins/commerce_*.lua`).
+
+- **Commerce windows redone in wai's look** with the wai UI on (`/wui` → Skins). Buying, selling,
+  sending, bidding and training are still Blizzard's own buttons; nothing is bought or sold for you.
+  - **Merchant:** wares as slate cards with the icon in its quality border, the name in its
+    quality colour and the price in Geist. A red card marks what you can't use or afford. Buyback
+    names by quality, chevron page arrows, the repair and sell-junk buttons as icon squares, and the
+    gear advisor's upgrade arrows on the wares as before.
+  - **Mail:** the inbox as a list (unread senders gold, read mail muted), the send form with inset
+    fields over a recessed letter, a gold Send button, and open letters without stationery.
+  - **Trade:** both sides as cards with quality names; when a side accepts, a green hairline
+    replaces Blizzard's glow. Trade is the gold button.
+  - **Auction house:** category list and result tables as flat rows with gold washes and a gold
+    edge on the selection, bordered item icons, recessed buy and sell panes, gold Buy, Buyout and
+    Post buttons.
+  - **Trainer and professions:** skills and recipes as rows (unavailable skills washed red, recipe
+    categories as dim gold labels), the selected skill on a card, reagents in quality borders, gold
+    Train and Create buttons.
+  - **Guild bank** slots and tabs, and Blizzard's bank when the wai bags aren't running.
+
 ## 0.9.4-nightly.19 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files: `hud/skins/quest_*.lua`).

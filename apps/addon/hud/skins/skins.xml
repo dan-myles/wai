@@ -10,6 +10,9 @@
 	<Script file="quest_log.lua"/>
 	<Script file="quest_reading.lua"/>
 	<Script file="commerce.lua"/>
+	<Script file="commerce_mail.lua"/>
+	<Script file="commerce_auction.lua"/>
+	<Script file="commerce_craft.lua"/>
 	<Script file="social.lua"/>
 	<Script file="system.lua"/>
 </Ui>

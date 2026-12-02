@@ -403,8 +403,8 @@ return {
     E.set("bars.showGrid", true)
 
     -- Keybind mode -------------------------------------------------------------------------------------------------------
-    SlashCmdList.WAIUI("bind")
-    ok(M.binding, "/wui bind opens keybind mode")
+    E.tools.bind()
+    ok(M.binding, "/wai bind opens keybind mode")
     ok(WaiBindPanel:IsShown(), "hint panel shown")
     ActionButton3.scripts.OnEnter(ActionButton3)
     ok(WaiBindCatcher:IsShown(), "catcher covers the hovered button")
@@ -448,7 +448,7 @@ return {
     E.options("bars")
     ok(#W.texts("Show key bindings") == 1, "general options drawn")
     ok(#W.texts("Buttons per row") >= 2, "per-bar options drawn")
-    _G.WaiUIOptions:Hide()
+    _G.WaiSettings:Hide()
     ok(E.describe("bars"):find("bars.bar1.perRow"), "agent sees the layout options")
     E.resetProfile("bars")
     eq(WaiBar1:GetWidth(), CL.width, "reset restores the default layout")

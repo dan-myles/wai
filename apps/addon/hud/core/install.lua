@@ -44,7 +44,7 @@ function E.offer()
     local f = card("WaiUIOffer", 420, 214)
     f.title:SetText("Meet the wai UI")
     f.sub:SetText("A new interface, built around wai")
-    f.body:SetText("Unit frames, action bars, nameplates, bags, chat and the minimap, redrawn in wai's style. Tell wai how you want it (\"party frames on the left\") or drag things yourself.\n\nYou can switch back any time in /wui.")
+    f.body:SetText("Unit frames, action bars, nameplates, bags, chat and the minimap, redrawn in wai's style. Tell wai how you want it (\"party frames on the left\") or drag things yourself.\n\nYou can switch back any time: type /wai.")
     local on = T.button(f, "gold", "Turn it on", { height = 30, radius = 8, onClick = function()
         E.setEnabled(nil, true)
         char.offered = true
@@ -55,12 +55,12 @@ function E.offer()
     local later = T.button(f, "ghost", "Not now", { height = 30, onClick = function()
         char.offered = true
         f:Hide()
-        E.print("Turn it on any time with /wui.")
+        E.print("Turn it on any time: /wai, then Interface.")
     end })
     later:SetPoint("RIGHT", on, "LEFT", -8, 0)
 end
 
--- Setup after turning it on: pick a layout. Runs once, or again from /wui.
+-- Setup after turning it on: pick a layout. Runs once, or again from Settings or /wai setup.
 local setup
 function E.install()
     WaiCharDB.hud.setup = nil
@@ -75,7 +75,7 @@ function E.install()
             if p.layout ~= "" then E.applyLayout(p.layout) end
             E.set("general.preset", p.id)
             setup:Hide()
-            E.print(p.label .. " layout applied. /wui for options, /wui move to drag things.")
+            E.print(p.label .. " layout applied. /wai for options, /wai move to drag things.")
         end })
         b:SetPoint("TOPLEFT", 18, y)
         local name = T.label(b, "display", 13, C.gold)

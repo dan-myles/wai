@@ -1,6 +1,6 @@
 /*
  * Opt-in, anonymous error reports (docs/TELEMETRY.md). Nothing is recorded or sent unless the
- * player turned it on, in game (/settings) or with `wai telemetry on`. Events carry no chat text
+ * player turned it on, in game (/wai → Privacy & updates) or with `wai telemetry on`. Events carry no chat text
  * and no character names: details are scrubbed and capped. Reports queue in ~/.wai and go to
  * `telemetryUrl` (config) or WAI_TELEMETRY_URL; without an endpoint they stay queued locally.
  */

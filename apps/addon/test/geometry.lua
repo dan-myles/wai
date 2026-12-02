@@ -80,6 +80,14 @@ return function(W)
     local p = o.parent
     if p and p.kind == "StatusBar" and p.barTex == o then return fill(p) end
     local points = o.points or {}
+    -- A scroll child has no anchors: its scroll frame pins its top left, moved by the scroll offset.
+    if #points == 0 and p and p.scrollChild == o then
+      local pr = rect(p)
+      if not pr then return nil end
+      local s = scale(o)
+      local top = pr[4] + (p.scroll or 0) * s
+      return { pr[1], top - (o.h or 0) * s, pr[1] + (o.w or 0) * s, top }
+    end
     if #points == 0 then return nil end
     local s = scale(o)
     local byPoint, order = {}, {}

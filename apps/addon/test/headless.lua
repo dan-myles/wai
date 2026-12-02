@@ -179,6 +179,13 @@ local function texts(pattern)
   for _, f in ipairs(frames) do if f.kind == "FontString" and f.shown and f.text:find(pattern) then out[#out + 1] = f.text end end
   return out
 end
+-- Like texts, but only where every parent is shown too (what's really on screen).
+local function visible(f) while f do if not f.shown then return false end f = f.parent end return true end
+local function onScreen(pattern)
+  local out = {}
+  for _, f in ipairs(frames) do if f.kind == "FontString" and visible(f) and f.text:find(pattern) then out[#out + 1] = f.text end end
+  return out
+end
 
 local ns = {}
 _G.WaiData = { beat = 1, chats = { ["Backshot-Forever#main"] = { ackSeq = 0, messages = { { id = 1, role = "assistant", text = "Welcome back!", at = 1, done = true } } } } }
@@ -216,8 +223,8 @@ assert(helloKind == 6 and helloParts[1] == "main 1 13 1 assistant" and helloPart
 assert(not ns.core.view().offline, "the link is up")
 print("login ok")
 
-SlashCmdList.WAI("")
-assert(WaiFrame:IsShown())
+WaiToggle()
+assert(WaiFrame:IsShown(), "the Toggle wai key opens the chat")
 ns.commands.run("/help")
 assert(#texts("Ask from anywhere") == 1, "help card rendered")
 print("help ok")
@@ -451,7 +458,7 @@ end
 ns.commands.run("/fun")
 assert(#texts("Unknown command /fun") == 1, "/fun is gone")
 ns.settings.toggle("fun")
-assert(WaiSettings:IsShown() and ns.settings.tab() == "fun", "settings open on the Fun tab")
+assert(WaiSettings:IsShown() and ns.settings.page() == "fun", "settings open on the Fun page")
 local toggleRows = {}
 for _, f in ipairs(frames) do if f.kind == "Button" and f.label and (f.label.text == "TikTok mode" or f.label.text == "Killstreaks") then toggleRows[f.label.text] = f end end
 WaiCharDB.tiktok = nil
@@ -473,10 +480,9 @@ click("Stream chat"); tick(1.2, 8); assert(#texts("chat is this real") == 1, "fa
 click("Play a video")
 kind, text = lastPayload()
 assert(kind == 4 and text:find("^video:subway"), "requested a landscape video")
-ns.settings.toggle("about"); assert(WaiSettings:IsShown() and ns.settings.tab() == "about", "another tab switches instead of closing")
-ns.settings.toggle("about"); assert(not WaiSettings:IsShown(), "the same tab closes it")
-print("settings height: " .. WaiSettings:GetHeight())
-assert(WaiSettings:GetHeight() < 520, "tabs keep settings well under a 768-unit screen")
+ns.settings.toggle("about"); assert(WaiSettings:IsShown() and ns.settings.page() == "about", "another page switches instead of closing")
+ns.settings.toggle("about"); assert(not WaiSettings:IsShown(), "the same page closes it")
+assert(WaiSettings:GetHeight() <= 640, "settings fit a 768-unit screen")
 print("fun tab ok")
 
 -- Updates: a slot announces a newer release; the banner offers Update; /update sends kind 5 and
@@ -496,9 +502,10 @@ now = now + 2; poll(); tick(0.01)
 assert(#texts("Restart WoW to load the new addon") == 1 and not ns.core.view().update, "status lines shown, update notice cleared")
 print("update ok")
 
--- Settings: /settings opens the panel; typing speed, whispers, window reset, about, updates.
+-- Settings: /settings opens the window; typing speed, whispers, window reset, about, updates.
 ns.commands.run("/settings")
 assert(WaiSettings and WaiSettings:IsShown(), "settings opens")
+ns.settings.open("chat")
 tick(1.1, 1)
 assert(#texts("wai 9.9.9") == 1, "about shows the version")
 local function clickText(label)
@@ -535,10 +542,45 @@ assert(WaiDB.ui == nil and WaiFrame.w == 420, "positions reset")
 
 clickText("Check for updates")
 assert(lastPayload() == 5, "check for updates sends kind 5")
+assert(WaiFrame:IsShown(), "it opens the chat, where progress shows")
 
-assert(not WaiSettings:IsShown(), "settings closed with the chat window")
-ns.commands.run("/settings"); assert(WaiSettings:IsShown() and WaiFrame:IsShown(), "/settings reopens both")
+-- One window, on its own: closing the chat leaves it open, and /settings toggles it.
+WaiFrame:Hide()
+assert(WaiSettings:IsShown(), "settings stay open without the chat")
 ns.commands.run("/settings"); assert(not WaiSettings:IsShown(), "/settings toggles closed")
+ns.commands.run("/settings"); assert(WaiSettings:IsShown() and not WaiFrame:IsShown(), "/settings opens only settings")
+ns.settings.close()
+
+-- /wai opens settings; /wai <message> still talks to wai; /wui is gone.
+SlashCmdList.WAI("")
+assert(WaiSettings:IsShown() and not WaiFrame:IsShown(), "/wai opens settings")
+SlashCmdList.WAI("")
+assert(not WaiSettings:IsShown(), "/wai again closes them")
+local outboxBefore = #WaiDB.outbox
+SlashCmdList.WAI("hi")
+assert(#WaiDB.outbox == outboxBefore + 1 and WaiDB.outbox[#WaiDB.outbox].text == "hi" and WaiFrame:IsShown(), "/wai hi sends a message")
+SlashCmdList.WAI("move")
+assert(#texts("needs a full WoW restart") >= 1 and #WaiDB.outbox == outboxBefore + 1, "/wai move is a tool, not a message")
+assert(SlashCmdList.WAIUI == nil and _G.SLASH_WAIUI1 == nil, "/wui is gone")
+local leftovers = io.popen('grep -rln "/wui" "' .. addonDir .. '" --include=*.lua --exclude-dir=test'):read("*a")
+assert(leftovers == "", "nothing names /wui: " .. leftovers)
+
+-- Every setting is reachable, by search.
+ns.settings.open()
+for _, label in ipairs({ "Minimap button", "Agent", "Toggle wai", "Typing speed", "Whisper replies", "Reset window positions",
+  "Open the chat", "TikTok mode", "Fishing mode", "Quiet music while fishing", "Killstreaks", "Chopper Gunner", "Nuke", "+1 kill",
+  "Reset streak", "Play a video", "Stream chat", "Error reports", "See what's sent", "Updates", "Check for updates", "Help", "Dev mode" }) do
+  ns.settings.search(label)
+  local pattern = "^" .. label:gsub("%p", "%%%0") .. "$"
+  assert(#onScreen(pattern) >= 1, "search finds " .. label)
+end
+ns.settings.search("typing")
+assert(ns.settings.page() == "chat" and #onScreen("^Typing speed$") == 1 and #onScreen("^Whisper replies$") == 0 and #onScreen("^TikTok mode$") == 0, "search filters rows")
+ns.settings.search("qqqq")
+assert(#onScreen("Nothing matches") == 1, "nothing found says so")
+ns.settings.search("")
+assert(#onScreen("^Whisper replies$") == 1 and #onScreen("Nothing matches") == 0, "clearing the search shows everything")
+ns.settings.close()
 print("settings ok")
 
 -- Minimap button: built at login; clicks open chat, settings, fun; drag saves an angle; the status
@@ -548,9 +590,9 @@ assert(mm and mm:IsShown(), "minimap button shown")
 WaiFrame:Hide(); if WaiSettings then WaiSettings:Hide() end; 
 mm.scripts.OnClick(mm, "LeftButton"); assert(WaiFrame:IsShown(), "left-click opens chat")
 mm.scripts.OnClick(mm, "LeftButton"); assert(not WaiFrame:IsShown(), "left-click closes chat")
-mm.scripts.OnClick(mm, "RightButton"); assert(WaiSettings:IsShown(), "right-click opens settings")
+mm.scripts.OnClick(mm, "RightButton"); assert(WaiSettings:IsShown() and not WaiFrame:IsShown(), "right-click opens settings")
 _G.shift = true; mm.scripts.OnClick(mm, "RightButton"); _G.shift = false
-assert(WaiSettings:IsShown() and ns.settings.tab() == "fun", "shift-right-click switches settings to Fun")
+assert(WaiSettings:IsShown() and ns.settings.page() == "fun", "shift-right-click switches settings to Fun")
 -- Drag: cursor straight above the minimap centre (GetCenter is 500,500 in the stub) = 90 degrees.
 _G.cursorX, _G.cursorY = 500, 600
 mm.scripts.OnDragStart(mm); mm.scripts.OnUpdate(mm, 0.01); mm.scripts.OnDragStop(mm)
@@ -843,8 +885,8 @@ assert(ns.core.track() == "nightly", "bridge confirms")
 slotData.default = { who = "Backshot-Forever", beat = 121, track = "stable", chats = {} }
 now = now + 2; poll(); tick(1.1, 1)
 assert(ns.core.track() == "stable", "the bridge's answer wins")
-ns.settings.toggle(); ns.settings.toggle() -- reopen to refresh the About lines
-assert(#texts("^wai %d") == 1 and #texts("^Bridge: ") == 1 and #texts("·  bridge") == 0, "About: version and bridge on their own lines")
+ns.settings.close(); ns.settings.open() -- reopen to refresh the footer
+assert(#texts("^wai %d") == 1 and #texts("^Bridge: ") == 1, "footer: version and bridge")
 print("track ok")
 
 -- Context: the bridge remembers slow fields (epoch from its snapshot), so a full quest log, talents
@@ -936,35 +978,22 @@ local shopCtx = ns.context.collect(nil, nil, "where can i buy arrows")
 assert(shopCtx:find("Rough Arrow 10c") and not shopCtx:find("Light Shot"), "vendors matched by item: " .. shopCtx)
 print("game data ok")
 
--- Settings dock to the chat window: beside it (right, or left near the screen edge), opening it if
--- needed, following it when it moves and closing with it.
-if WaiSettings:IsShown() then ns.settings.toggle() end
+-- Settings and the chat are separate: the key opens the chat only; the gear in its header opens settings.
+ns.settings.close()
 WaiFrame:Hide()
-assert(not WaiSettings:IsShown(), "closes with the chat window")
-ns.settings.toggle()
-assert(WaiFrame:IsShown() and WaiSettings:IsShown(), "opening settings opens the chat window")
-local p = WaiSettings.points[#WaiSettings.points]
-assert(p[1] == "TOPLEFT" and p[2] == WaiFrame and p[3] == "TOPRIGHT", "docked on the right")
-function WaiFrame:GetRight() return 1900 end
-function UIParent:GetRight() return 2000 end
-WaiFrame:StopMovingOrSizing()
-p = WaiSettings.points[#WaiSettings.points]
-assert(p[1] == "TOPRIGHT" and p[2] == WaiFrame and p[3] == "TOPLEFT", "flips left near the screen edge")
-WaiFrame.GetRight, UIParent.GetRight = nil, nil
+WaiToggle()
+assert(WaiFrame:IsShown() and not WaiSettings:IsShown(), "the key opens the chat, not settings")
+WaiFrame.gear.scripts.OnClick(WaiFrame.gear, "LeftButton")
+assert(WaiSettings:IsShown(), "the gear opens settings")
 -- The key button only takes the keyboard while choosing a key.
 local kb
 for _, f in ipairs(frames) do if f.kind == "Button" and f.scripts.OnKeyDown and f.keyboard ~= nil then kb = f end end
 assert(kb and kb.keyboard == false, "settings don't swallow keys")
--- Closing the chat with settings open brings settings back next time; closed settings stay closed.
-assert(WaiSettings:IsShown())
+assert(not WaiSettingsSearch.keyboard, "nor does the search box")
 WaiToggle()
-assert(not WaiFrame:IsShown() and not WaiSettings:IsShown(), "the key closes both")
-WaiToggle()
-assert(WaiFrame:IsShown() and WaiSettings:IsShown(), "and reopens both")
-ns.settings.toggle()
-WaiToggle(); WaiToggle()
-assert(WaiFrame:IsShown() and not WaiSettings:IsShown(), "closed settings stay closed")
-print("settings dock ok")
+assert(not WaiFrame:IsShown() and WaiSettings:IsShown(), "the key closes the chat and leaves settings")
+ns.settings.close()
+print("settings window ok")
 
 -- Suggestions while typing.
 subjectInput:SetText("/re")
@@ -1108,7 +1137,7 @@ fishSkill.rank, fishSkill.max = 51, 75
 
 -- A slider the player moves while quiet stays theirs; the rest comes back when the mode ends.
 cvars.Sound_AmbienceVolume = "0.5"
-ns.settings.toggle("fun")
+ns.settings.open("fun")
 local fishRow
 for _, f in ipairs(frames) do if f.kind == "Button" and f.label and f.label.text == "Fishing mode" then fishRow = f end end
 fishRow.scripts.OnClick(fishRow)
@@ -1123,7 +1152,7 @@ assert(WaiFishing:IsShown() and cvars.Sound_MusicVolume == "0.10", "survives a r
 ns.fishing.newSession()
 assert(WaiCharDB.fishing.session.catches == 0 and WaiCharDB.fishing.zones.Teldrassil[6291] == 1, "new session keeps the all-time counts")
 ns.fishing.setMode(false)
-ns.settings.toggle("fun")
+ns.settings.close()
 
 -- Never automation: fishing.lua reads; it never casts, loots, targets, binds or clicks for the player.
 local src = assert(io.open(addonDir .. "/fishing.lua")):read("*a"):gsub("%-%-[^\n]*", "")
@@ -1161,9 +1190,9 @@ assert(ns.settings.get("dev") == nil, "dev mode is off by default")
 assert(devAsk({ dev = "reload" }) == "off" and devAsk({ dev = "shot" }) == "off" and devAsk({ dev = "open", window = "character" }) == "off", "off: refused")
 tick(2)
 assert(reloads == 0 and shots == 0 and #toggled == 0, "off: nothing happened")
-ns.settings.toggle("about")
-assert(#texts("^Dev mode$") == 1, "the toggle is in /settings > About")
-ns.settings.toggle("about")
+ns.settings.open("dev")
+assert(#texts("^Dev mode$") == 1, "the toggle is in settings > Developer")
+ns.settings.close()
 ns.settings.set("dev", true)
 
 _G.inCombat = true
@@ -1191,6 +1220,8 @@ assert(devAsk({ dev = "open", window = "RunScript" }) == "unknown", "only allowl
 assert(devAsk({ dev = "open", window = "achievements" }):find("^missing ToggleAchievementFrame"), "a window this client lacks says so")
 local before = closes
 assert(devAsk({ dev = "close" }) == "ok" and closes == before + 1, "close")
+assert(devAsk({ dev = "open", window = "waisettings" }) == "ok" and WaiSettings:IsShown() and ns.settings.page() == "chat", "wai's settings window opens by name")
+ns.settings.close()
 
 assert(devAsk({ dev = "open", window = "addons" }) == "addons-shot-only" and not AddonList:IsShown(), "the AddOns list pauses the link: shot only")
 id = devSend({ dev = "shot", window = "addons" })

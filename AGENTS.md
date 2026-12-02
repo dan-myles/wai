@@ -98,7 +98,7 @@ docs/DESIGN.md for the visual language.
 
 `wai dev` (`apps/cli/src/dev.ts`; `task dev:shot`, `task dev:reload`, `task dev:errors`) checks UI work
 in the running client. The bridge asks the addon over the link; the addon only acts while the player
-has **dev mode** on (`/settings` → About → Dev mode, off by default) and never in combat (wai waits).
+has **dev mode** on (`/wai` → Developer → Dev mode, off by default) and never in combat (wai waits).
 
 - `wai dev shot [--region bottom|top|left|right|center|top-left|...] [--crop x,y,w,h] [--scale f] [--max px]`
   takes the game's own `Screenshot()`, crops and downscales it, writes a PNG to `~/.wai/shots/`,
@@ -107,9 +107,10 @@ has **dev mode** on (`/settings` → About → Dev mode, off by default) and nev
 - `wai dev reload [--shot ...]` reloads the UI (`ReloadUI()` in the addon), waits for the link's
   hello, then optionally shoots. With dev mode off it waits for the player's own `/reload`. New files
   (Lua, XML, textures) need a full client restart, which only the player does; it says so.
-- `wai dev open <window> [--shot ...]` opens one Blizzard window from a fixed list (character,
+- `wai dev open <window> [--shot ...]` opens one window from a fixed list: Blizzard's (character,
   reputation, skills, spellbook, talents, questlog, friends, guild, lfg, pvp, macros, keybinds,
-  settings, addons, gamemenu, calendar, achievements, dressup, bags, map) with Blizzard's own
+  settings, addons, gamemenu, calendar, achievements, dressup, bags, map) and wai's settings
+  (`waisettings` on Chat & agent, `waiui` on Interface > General), with Blizzard's own
   toggles, closing other panels first; `wai dev close` closes them. NPC windows (merchant, mail,
   trainer, bank, auction) need the NPC, so they can't be opened this way. `addons` opens only with
   `--shot` and closes after (the link pauses while it's open). Opening panels from addon code can

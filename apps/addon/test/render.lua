@@ -7,6 +7,7 @@
 --
 -- Usage (from apps/addon):
 --   luajit test/render.lua . [--size 1920x1080] [--scale 0.71] [--out .render/hud] [--check] [--no-png]
+--     [--settings <page>] [--search <text>]   (wai's settings window open on a page, e.g. chat, ui, ui:units)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -21,6 +22,8 @@ do
     elseif a == "--check" then opt.check = true
     elseif a == "--no-png" then opt.nopng = true
     elseif a == "--hover" then opt.hover = true
+    elseif a == "--settings" then opt.settings = arg[i + 1]; i = i + 1
+    elseif a == "--search" then opt.search = arg[i + 1]; i = i + 1
     end
     i = i + 1
   end
@@ -112,6 +115,11 @@ if opt.hover then
   local bars = E.modules.bars
   for _, bar in ipairs(bars and bars.bars or {}) do bar.hover = true; bars.fade(bar) end
   if E.modules.bars.reveal then E.modules.bars.reveal(true) end
+end
+if opt.settings then
+  env.ns.settings.open(opt.settings)
+  if opt.search then env.ns.settings.search(opt.search) end
+  W.tick(0.1, 5) -- past the fade-in
 end
 local G = dofile(dir .. "/test/geometry.lua")(W)
 

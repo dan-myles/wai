@@ -1,15 +1,29 @@
--- The wai UI options window (/wui). Left: General (on/off, which parts run, profiles) and one page
--- per module; right: that module's option groups, drawn from its schema with the theme.lua rows.
--- It's deliberately small: the long tail of settings is what you ask wai for.
+-- The wai UI's pages in wai's settings window (settings.lua, /wai): Interface > General (on/off,
+-- edit layout, keybind mode, setup, which parts run, profiles) and one page per part, drawn from its
+-- option schema with the theme.lua rows. It's deliberately small: the long tail of settings is what
+-- you ask wai for. E.control turns one schema row into a control; edit mode's inspector uses it too.
 
 local _, ns = ...
 local E = ns.E
 local T, C = E.T, E.C
 
-local WIDTH, HEIGHT, NAV = 760, 560, 170
-local window, nav, body, scroll
-local pages = {}
-local current = "general"
+-- One line per part, under its title and in the nav's tooltip.
+local ABOUT = {
+    units = "Player, target, party and raid frames, and cast bars.",
+    bars = "Action bars, the stance and pet bars, and their keys.",
+    plates = "Nameplates over enemies and friends.",
+    auras = "Your buffs and debuffs.",
+    bags = "One bag window for everything you carry.",
+    chat = "The game's chat frames, restyled.",
+    info = "Small panels for gold, durability, latency and bag space.",
+    maps = "The round minimap and its buttons.",
+    worldmap = "wai's own world map.",
+    tooltip = "Where tooltips appear and what they show.",
+    skins = "Blizzard's windows in wai's look.",
+    gear = "Upgrade marks for your class, spec and level.",
+    quests = "wai's quest tracker.",
+    misc = "Loot, rolls, alerts, timers and smaller pieces.",
+}
 
 local function setter(path, row)
     return function(v)
@@ -44,35 +58,39 @@ end
 
 E.control = control
 
-local function sectionLabel(parent, text, y)
-    local label = T.label(parent, "display", 10, C.goldDim)
-    label:SetPoint("TOPLEFT", 0, y)
-    label:SetText(text:upper())
-    local line = T.fadedLine(parent, T.alpha(C.goldDim, 0.6))
-    line:SetPoint("LEFT", label, "RIGHT", 10, 0)
-    line:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-    return y - 24
+-- The way into each tool, for the General page and /wai move, /wai bind, /wai setup. Each closes the
+-- settings window first: they need the screen.
+local function needsUI(fn)
+    return function()
+        ns.settings.close()
+        if not E.enabled() then return E.print("Turn on the wai UI first: /wai, then Interface > General.") end
+        fn()
+    end
 end
+E.tools = {
+    move = needsUI(function() E.openEditMode() end),
+    bind = needsUI(function()
+        local bars = E.modules.bars
+        if not (bars and bars.bind) then return E.print("Keybind mode needs the wai action bars.") end
+        bars.bind(not bars.binding)
+    end),
+    setup = needsUI(function() if E.install then E.install() end end),
+}
 
-local function place(parent, row, y)
-    row:SetPoint("TOPLEFT", 0, y)
-    row:SetPoint("TOPRIGHT", 0, y)
-    return y - row:GetHeight() - 8
-end
-
--- A module's banner (its optional `banner()`: { text, button, onClick }): a status line over its
+-- A part's banner (its optional `banner()`: { text, button, onClick }): a status line over its
 -- options, with a button when there's something to do.
 local function banner(page, m)
-    local text = T.label(page, "regular", 11, C.muted)
-    text:SetPoint("TOPLEFT", 0, 0)
-    text:SetPoint("TOPRIGHT", 0, 0)
+    local row = CreateFrame("Frame", nil, page)
+    row:SetHeight(62)
+    local text = T.label(row, "regular", 12, C.muted)
+    text:SetPoint("TOPLEFT", 0, -2)
+    text:SetPoint("TOPRIGHT", 0, -2)
     text:SetJustifyH("LEFT")
     text:SetWordWrap(true)
+    text:SetSpacing(3)
     local action
-    local b = T.button(page, "outline", " ", { width = 230, height = 26, radius = 8, onClick = function() if action then action() end end })
-    b:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -8)
-    b:SetWidth(230)
-    local row = { height = 0 }
+    local b = T.button(row, "outline", " ", { width = 230, height = 26, radius = 8, onClick = function() if action then action() end end })
+    b:SetPoint("BOTTOMLEFT", 0, 0)
     function row:Refresh()
         local info = m.banner() or {}
         text:SetText(info.text or "")
@@ -81,42 +99,27 @@ local function banner(page, m)
         if info.button and b.label then b.label:SetText(info.button) end
     end
     row:Refresh()
-    return row, -64
+    return row
 end
 
-local function modulePage(m)
-    local page = CreateFrame("Frame", nil, scroll)
-    page:SetWidth(WIDTH - NAV - 56)
-    local y = 0
-    local rows = {}
+local function modulePage(page, m)
     if m.banner then
-        local row, used = banner(page, m)
-        rows[#rows + 1] = row
-        y = used
+        page:section("Status")
+        page:add(banner(page, m), "")
     end
     for _, group in ipairs(m.options or {}) do
-        y = sectionLabel(page, group.title, y)
+        page:section(group.title)
         for _, row in ipairs(group.rows or {}) do
             local r = control(page, m, row)
-            if r then
-                rows[#rows + 1] = r
-                y = place(page, r, y)
-            end
+            if r then page:add(r, (row.label or "") .. " " .. (row.hint or "")) end
         end
-        y = y - 10
     end
-    page:SetHeight(-y)
-    function page:Refresh() for _, r in ipairs(rows) do r:Refresh() end end
-    return page
 end
 
--- General: the master switch, which parts run, profiles.
-local function generalPage()
-    local page = CreateFrame("Frame", nil, scroll)
-    page:SetWidth(WIDTH - NAV - 56)
-    local rows = {}
-    local y = sectionLabel(page, "wai UI", 0)
-    local master = T.toggle(page, {
+-- General: the master switch, the tools, which parts run, profiles.
+local function generalPage(page)
+    page:section("wai UI")
+    page:add(T.toggle(page, {
         label = "Use the wai UI",
         hint = "Replaces the default unit frames, bars, plates, bags and more. Applies after /reload.",
         get = function() return E.enabled() end,
@@ -124,38 +127,28 @@ local function generalPage()
             E.setEnabled(nil, on)
             E.print("Type /reload to " .. (on and "turn on" or "turn off") .. " the wai UI.")
         end,
+    }), "use the wai ui on off replace interface")
+    page:buttons({
+        { "Edit layout", E.tools.move, "Drag every piece; click one for its options. Also /wai move or /editmode." },
+        { "Keybind mode", E.tools.bind, "Point at an action button and press a key. Also /wai bind." },
+        { "Run setup again", E.tools.setup, "Pick a starting layout. Also /wai setup." },
     })
-    rows[#rows + 1] = master
-    y = place(page, master, y)
-    local edit = T.button(page, "outline", "Edit mode", { height = 30, radius = 8, onClick = function()
-        window:Hide()
-        E.unlock(true)
-    end })
-    edit:SetPoint("TOPLEFT", 0, y)
-    edit:SetWidth(150)
-    local setup = T.button(page, "outline", "Run setup again", { height = 30, radius = 8, onClick = function()
-        window:Hide()
-        if E.install then E.install() end
-    end })
-    setup:SetPoint("LEFT", edit, "RIGHT", 8, 0)
-    setup:SetWidth(150)
-    y = y - 46
 
-    y = sectionLabel(page, "Parts", y)
+    page:section("Parts")
     for _, m in ipairs(E.list) do
-        local row = T.toggle(page, {
-            label = m.label,
-            get = function() return E.enabled(E.nameOf(m)) end,
-            set = function(on)
-                E.setEnabled(E.nameOf(m), on)
-                E.print(m.label .. " " .. (on and "turns on" or "turns off") .. " after /reload.")
-            end,
-        })
-        rows[#rows + 1] = row
-        y = place(page, row, y)
+        if m.options or m.Initialize then
+            page:add(T.toggle(page, {
+                label = m.label,
+                get = function() return E.enabled(E.nameOf(m)) end,
+                set = function(on)
+                    E.setEnabled(E.nameOf(m), on)
+                    E.print(m.label .. " " .. (on and "turns on" or "turns off") .. " after /reload.")
+                end,
+            }), m.label)
+        end
     end
 
-    y = sectionLabel(page, "Profiles", y - 6)
+    page:section("Profiles")
     local names = {}
     local profile = T.dropdown(page, {
         label = "Profile",
@@ -171,158 +164,42 @@ local function generalPage()
         for _, name in ipairs(E.profiles()) do names[#names + 1] = { name, name } end
         refresh(self)
     end
-    rows[#rows + 1] = profile
-    y = place(page, profile, y)
-    local buttons = {
+    page:add(profile, "profile profiles shared")
+    page:buttons({
         { "New", function()
-            local n = #E.profiles() + 1
-            E.setProfile("Profile " .. n, E.profileName())
-            window.refresh()
-        end },
-        { "Reset", function() E.resetProfile() window.refresh() end },
-        { "Export", function() if E.showExport then E.showExport() end end },
-        { "Import", function() if E.showImport then E.showImport() end end },
+            E.setProfile("Profile " .. (#E.profiles() + 1), E.profileName())
+            page:refresh()
+        end, "A copy of this profile." },
+        { "Reset", function()
+            E.resetProfile()
+            page:refresh()
+        end, "Back to the defaults." },
+        { "Export", function() if E.showExport then E.showExport() end end, "A string to share." },
+        { "Import", function() if E.showImport then E.showImport() end end, "Paste a profile string." },
+    })
+    page:note("Or just ask wai: \"healer layout, party frames on the left\", \"make my target frame bigger\", \"only show my debuffs on nameplates\".")
+end
+
+ns.settings.extend(function()
+    local list = {
+        { id = "ui", group = "interface", label = "General", title = "Interface",
+          about = "Turn the wai UI on, edit its layout, pick parts and profiles.", build = generalPage },
     }
-    local w = (page:GetWidth() - 24) / #buttons
-    for i, b in ipairs(buttons) do
-        local btn = T.button(page, "outline", b[1], { width = w, height = 28, radius = 8, size = 12, onClick = b[2] })
-        btn:SetPoint("TOPLEFT", (i - 1) * (w + 8), y)
-    end
-    y = y - 40
-    local tip = T.label(page, "regular", 12, C.muted)
-    tip:SetPoint("TOPLEFT", 0, y)
-    tip:SetPoint("RIGHT")
-    tip:SetSpacing(3)
-    tip:SetText("Or just ask wai: \"healer layout, party frames on the left\", \"make my target frame bigger\", \"only show my debuffs on nameplates\".")
-    y = y - 40
-    page:SetHeight(-y)
-    function page:Refresh() for _, r in ipairs(rows) do r:Refresh() end end
-    return page
-end
-
-local navButtons = {}
-local function paintNav()
-    for id, b in pairs(navButtons) do
-        local on = id == current
-        b.bg:SetFill(on and T.alpha(C.gold, 0.07) or C.clear)
-        local c = on and C.gold or (b:IsMouseOver() and C.text or C.muted)
-        b.label:SetTextColor(c[1], c[2], c[3])
-        b.mark:SetShown(on)
-    end
-end
-
-local function show(id)
-    current = id
-    for pid, p in pairs(pages) do p:SetShown(pid == id) end
-    if not pages[id] then
-        pages[id] = id == "general" and generalPage() or modulePage(E.modules[id])
-    end
-    local page = pages[id]
-    page:Show()
-    page:Refresh()
-    scroll:SetScrollChild(page)
-    scroll:SetVerticalScroll(0)
-    paintNav()
-end
-
-local function navButton(id, text, y)
-    local b = CreateFrame("Button", nil, nav)
-    b:SetHeight(28)
-    b:SetPoint("TOPLEFT", 0, y)
-    b:SetPoint("TOPRIGHT", 0, y)
-    b.bg = T.box(b, 6, C.clear)
-    b.label = T.label(b, "display", 12, C.muted)
-    b.label:SetPoint("LEFT", 12, 0)
-    b.label:SetText(text)
-    b.mark = T.solid(b, "OVERLAY", C.goldSoft)
-    b.mark:SetSize(2, 14)
-    b.mark:SetPoint("LEFT", 2, 0)
-    b:SetScript("OnClick", ns.core.guard(function() show(id) end))
-    b:SetScript("OnEnter", paintNav)
-    b:SetScript("OnLeave", paintNav)
-    navButtons[id] = b
-end
-
-local function build()
-    window = CreateFrame("Frame", "WaiUIOptions", UIParent)
-    window:SetSize(WIDTH, HEIGHT)
-    window:SetPoint("CENTER")
-    window:SetFrameStrata("DIALOG")
-    window:SetToplevel(true)
-    window:SetClampedToScreen(true)
-    window:EnableMouse(true)
-    window:SetMovable(true)
-    window:RegisterForDrag("LeftButton")
-    window:SetScript("OnDragStart", window.StartMoving)
-    window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    tinsert(UISpecialFrames, "WaiUIOptions")
-    T.panel(window, 10)
-
-    local avatar = T.portrait(window, 30, T.waiIcon)
-    avatar:SetPoint("TOPLEFT", 14, -14)
-    local title = T.label(window, "display", 15, C.gold)
-    title:SetPoint("TOPLEFT", avatar, "TOPRIGHT", 10, -1)
-    title:SetText("wai UI")
-    local sub = T.label(window, "regular", 11, C.muted)
-    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    sub:SetText("Your interface, your way")
-    local close = T.button(window, "ghost", nil, { width = 24, height = 24, radius = 12, onClick = function() window:Hide() end })
-    close:SetPoint("TOPRIGHT", -10, -12)
-    close.label = T.label(close, "regular", 16, C.goldSoft)
-    close.label:SetPoint("CENTER", 0, 1)
-    close.label:SetText("×")
-    close.Paint(false)
-    local rule = T.fadedLine(window, T.alpha(C.goldDim, 0.7))
-    rule:SetPoint("TOPLEFT", 12, -58)
-    rule:SetPoint("TOPRIGHT", -12, -58)
-
-    nav = CreateFrame("Frame", nil, window)
-    nav:SetPoint("TOPLEFT", 12, -70)
-    nav:SetPoint("BOTTOMLEFT", 12, 12)
-    nav:SetWidth(NAV)
-    navButton("general", "General", 0)
-    local y = -32
     for _, m in ipairs(E.list) do
         if m.options then
-            navButton(E.nameOf(m), m.label, y)
-            y = y - 30
+            list[#list + 1] = {
+                id = "ui:" .. E.nameOf(m), group = "interface", label = m.label,
+                about = ABOUT[E.nameOf(m)] or ("Options for " .. m.label:lower() .. "; or ask wai."),
+                build = function(page) modulePage(page, m) end,
+            }
         end
     end
-
-    body = CreateFrame("Frame", nil, window)
-    body:SetPoint("TOPLEFT", NAV + 28, -74)
-    body:SetPoint("BOTTOMRIGHT", -16, 14)
-    T.box(body, 8, T.alpha(C.inset, 0.4))
-    scroll = CreateFrame("ScrollFrame", nil, body)
-    scroll:SetPoint("TOPLEFT", 14, -12)
-    scroll:SetPoint("BOTTOMRIGHT", -14, 12)
-    scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local child = self:GetScrollChild()
-        local max = math.max(0, (child and child:GetHeight() or 0) - self:GetHeight())
-        self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 40)))
-    end)
-    function window.refresh()
-        local page = pages[current]
-        if page then page:Refresh() end
-    end
-    window:SetScript("OnShow", function() window.refresh() end)
-    window:Hide()
-end
-
-function E.options(page)
-    if not window then build() end
-    if window:IsShown() and not page then return window:Hide() end
-    window:Show()
-    show(page or current)
-end
-
-SLASH_WAIUI1 = "/wui"
-SlashCmdList.WAIUI = ns.core.guard(function(msg)
-    msg = strtrim(msg or ""):lower()
-    if msg == "move" or msg == "edit" then return E.unlock(not E.unlocked()) end
-    if msg == "undo" then return E.undo() end
-    if msg == "install" or msg == "setup" then return E.install and E.install() end
-    if msg == "reset" then return E.resetProfile() end
-    E.options(E.modules[msg] and msg or nil)
+    return list
 end)
+
+-- Opens wai's settings on the wai UI's General page, or on one part's page. With no part, a second
+-- call closes it.
+function E.options(part)
+    if not part then return ns.settings.toggle("ui") end
+    ns.settings.open((part == "general" or not E.modules[part]) and "ui" or ("ui:" .. part))
+end

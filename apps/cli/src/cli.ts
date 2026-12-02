@@ -39,15 +39,15 @@ Usage: wai <command>
   update                   update wai to the latest release (alias: upgrade)
   status                   check that everything wai needs is in place (alias: doctor)
   logs [-f]                show the bridge log, or follow it
-  agent [claude|codex]     show or choose which agent answers (also /settings in game)
-  track [stable|nightly]   show or choose the update track (also /settings in game)
+  agent [claude|codex]     show or choose which agent answers (also /wai in game)
+  track [stable|nightly]   show or choose the update track (also /wai in game)
   proxy [on|off|<url>] [--key <key>] [--model <model>]
                            send both agents through an API gateway like CLIProxyAPI (on: ${DEFAULT_PROXY})
   uninstall [--purge]      remove wai from WoW and login items (--purge also deletes chats and settings)
   telemetry [on|off|show|url <url>]
                            anonymous error reports: off until you turn them on (see docs/TELEMETRY.md)
   dev <shot|reload|open|close|errors>
-                           let a coding agent check wai's UI in the running game (needs dev mode in /settings)
+                           let a coding agent check wai's UI in the running game (needs dev mode: /wai → Developer)
   version                  print the version
 
 In game, type /wai to open the chat, /help for commands, /update to update from inside WoW.`

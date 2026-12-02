@@ -1,6 +1,6 @@
 -- How wai (the agent) reads and changes the UI. It asks the game for the layout (the `layout` game
 -- query, describe() below) and changes it with a [[layout:...]] token in a finished reply, applied
--- here through the same E.set() the options window uses, so it can't set anything a player couldn't.
+-- here through the same E.set() the settings window uses, so it can't set anything a player couldn't.
 --
 --   [[layout:unitframes.party.width=180; movers.Party=LEFT,LEFT,24,0; plates.debuffs.onlyMine=true]]
 --   [[layout:profile=Healer from Default]]   switch to a profile, creating it as a copy

@@ -288,6 +288,6 @@ return {
     -- Options page
     E.options("misc")
     t.eq(#W.texts("Quiet errors in combat"), 1, "options page")
-    _G.WaiUIOptions:Hide()
+    _G.WaiSettings:Hide()
   end,
 }

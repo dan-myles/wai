@@ -16,7 +16,7 @@ export function assetName(platform = process.platform, arch = process.arch) {
 }
 
 // Stable gets GitHub's latest release; nightly gets the newest one, prereleases included
-// (tags like v0.9.3-nightly.1). Chosen in /settings or with `wai track`.
+// (tags like v0.9.3-nightly.1). Chosen in game (/wai) or with `wai track`.
 export const TRACKS = ["stable", "nightly"] as const
 export type Track = (typeof TRACKS)[number]
 export const isTrack = (value: unknown): value is Track =>

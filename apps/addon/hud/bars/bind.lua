@@ -1,4 +1,4 @@
--- Keybind mode (/wui bind or /waibind): point at any action, stance or pet button and press a key
+-- Keybind mode (/wai bind, /waibind, or the button in Settings > Interface): point at any action, stance or pet button and press a key
 -- (with modifiers, a mouse button or the wheel) to bind it; Esc clears its keys. A plain frame
 -- follows the pointer over the hovered button and takes the key, so nothing secure is touched.
 -- Bindings save to the current set as you go. Out of combat only: the client locks bindings then.
@@ -135,13 +135,3 @@ end)
 
 SLASH_WAIBIND1 = "/waibind"
 SlashCmdList.WAIBIND = guard(function() M.bind(not M.binding) end)
-
--- "/wui bind" too: wrap the options command, which would otherwise open the options window.
-local wui = SlashCmdList.WAIUI
-if wui then
-    SlashCmdList.WAIUI = function(msg)
-        local word = strtrim(msg or ""):lower()
-        if word == "bind" or word == "kb" or word == "keybind" then return guard(function() M.bind(not M.binding) end)() end
-        return wui(msg)
-    end
-end

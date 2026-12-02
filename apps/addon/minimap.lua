@@ -1,6 +1,6 @@
 -- Minimap button: wai's portrait on the minimap ring. Left-click toggles the chat, right-click
--- opens Settings, shift-right-click Settings on the Fun tab; drag it around the ring. A small dot shows when
--- wai is working (pulsing blue) or a reply is waiting (gold). Hidden from Settings.
+-- opens Settings, shift-right-click Settings on the Fun page; drag it around the ring. A small dot
+-- shows when wai is working (pulsing blue) or a reply is waiting (gold). Hidden from Settings.
 
 local _, ns = ...
 local T = ns.theme
@@ -65,7 +65,7 @@ local function build()
     button:SetScript("OnEnter", function(self)
         halo:SetVertexColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3], 0.18)
         portrait.ring:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
-        T.tooltip(self, "wai", "Click to open the chat.", "Right-click for settings, shift-right-click for fun stuff.", "Drag to move around the minimap.")
+        T.tooltip(self, "wai", "Click to open the chat.", "Right-click for settings (or type /wai), shift-right-click for fun stuff.", "Drag to move around the minimap.")
     end)
     button:SetScript("OnLeave", function()
         halo:SetVertexColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3], 0)
@@ -100,9 +100,9 @@ function minimap.refresh()
     button:SetShown(ns.settings.get("minimap") and true or false)
 end
 
--- Settings: a switch in General, on by default.
+-- Settings: a switch on Chat & agent, on by default.
 ns.settings.DEFAULTS.minimap = true
-table.insert(ns.settings.TABS[1].sections[1].items, 1, {
+table.insert(ns.settings.PAGES[1].sections[1].items, 1, {
     kind = "toggle", key = "minimap", label = "Minimap button", hint = "wai's portrait on the minimap ring",
     set = function(on)
         ns.settings.set("minimap", on)

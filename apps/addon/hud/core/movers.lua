@@ -1,5 +1,5 @@
 -- Movers and edit mode. Every piece of the wai UI sits on a mover, an invisible frame at a saved
--- position. In edit mode (/wui move, the options window, or Blizzard's own Edit Mode entry points,
+-- position. In edit mode (/wai move, the settings window, or Blizzard's own Edit Mode entry points,
 -- which editmode.lua sends here) each one shows as a gold outline: drag it, nudge it with the arrow
 -- keys, or click it for the inspector, a small panel with that part's options from its module's
 -- schema. Drops snap to a grid and to other pieces' edges. Positions live in the profile
@@ -291,8 +291,8 @@ end
 
 -- Inspector ----------------------------------------------------------------------------------------
 -- The selected piece's own options, Blizzard's per-system panel done wai's way: drawn from the
--- module's option schema with the same controls as the /wui window, so whatever the inspector can
--- set, the options window and the agent can too.
+-- module's option schema with the same controls as the settings window, so whatever the inspector can
+-- set, the settings window and the agent can too.
 
 -- Which of a module's option rows belong to a mover: its own `keys`, else the rows under a key that
 -- names it ("player.width" for the Player mover, "stance.size" for StanceBar), else all of them.

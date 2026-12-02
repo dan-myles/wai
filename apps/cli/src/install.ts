@@ -178,7 +178,7 @@ export async function install(args: string[]) {
     )
   } else {
     console.log(
-      `agent ${NAMES[currentAgent()]} (change it in /settings or with wai agent)`,
+      `agent ${NAMES[currentAgent()]} (change it with /wai in game or with wai agent)`,
     )
   }
   console.log("Done. Restart WoW, then type /wai in game.")

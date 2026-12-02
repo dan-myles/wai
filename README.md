@@ -35,7 +35,7 @@
   <img src="docs/assets/hud-concept.jpg" alt="The wai UI concept: a round minimap at bottom centre inside a health and power ring, action bars either side, the target at top centre, party on the left, chat bottom left and wai bottom right" width="100%">
 </p>
 
-**The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels, reskinned Blizzard windows and a world map of its own (eased zoom about the cursor, drag to pan, your waypoint, quests, flight paths and your group on it; the map key opens it), plus a gear advisor that marks upgrades for your class, spec and level in bags, tooltips, loot, quest rewards and vendors. wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wui move`) or open `/wui`. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).
+**The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels, reskinned Blizzard windows and a world map of its own (eased zoom about the cursor, drag to pan, your waypoint, quests, flight paths and your group on it; the map key opens it), plus a gear advisor that marks upgrades for your class, spec and level in bags, tooltips, loot, quest rewards and vendors. wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wai move`) or open `/wai` → Interface. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).
 
 <table>
   <tr>
@@ -77,7 +77,7 @@
   <tr>
     <td valign="top">
       <h4>🤝 Claude or Codex</h4>
-      Pick who answers in <code>/settings</code>. Switch mid-chat and the conversation comes
+      Pick who answers in <code>/wai</code>. Switch mid-chat and the conversation comes
       along: the new agent gets the recent messages.
     </td>
     <td valign="top">
@@ -91,7 +91,7 @@
       <h4>📺 Video, TikTok and fishing modes, killstreaks</h4>
       Pixel-art guide clips, a vertical TikTok dock with stream chat, a calm fishing panel
       (skill, lure timer, catches, no automation), and a Chopper Gunner at 11 kills and a Nuke
-      at 25. All in <code>/settings</code> → Fun.
+      at 25. All in <code>/wai</code> → Fun.
     </td>
     <td valign="top">
       <h4>🔄 Updates itself</h4>
@@ -104,7 +104,7 @@
 ## Install
 
 You need **WoW: Forever** and an agent CLI, signed in once:
-[Claude Code](https://claude.ai/install) (`claude`) or [Codex](https://github.com/openai/codex) (`npm install -g @openai/codex`, then `codex`). Have both? Pick in `/settings`.
+[Claude Code](https://claude.ai/install) (`claude`) or [Codex](https://github.com/openai/codex) (`npm install -g @openai/codex`, then `codex`). Have both? Pick in `/wai`.
 Running [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)? `wai proxy on --key <key>` sends both agents through it.
 
 **macOS**
@@ -143,13 +143,16 @@ gh api repos/dan-myles/wai/contents/install.sh -H "Accept: application/vnd.githu
 
 ## In game
 
-`/wai` opens the window. You can also set a key in `/settings` → Toggle wai (it opens and closes the window), or click the minimap button.
+Open the chat with the minimap button, or set a key in `/wai` → Chat & agent → Toggle wai (it opens and closes the chat). `/wai <message>` asks from normal chat.
+
+`/wai` opens Settings: one window for wai (Chat & agent, Fun, Privacy & updates, Developer) and the wai UI (Interface: on or off, edit layout, keybind mode, profiles, then every part), with a search box. Also the ⚙ in the chat header, or right-click the minimap button.
 
 | Command | |
 |---|---|
 | `/help` | what wai can do |
 | `/new` | start a fresh conversation in this tab |
-| `/settings` | General (agent, your wai key, typing speed, whisper replies, window positions), Fun (TikTok mode, fishing mode, killstreaks, try-it buttons), About (privacy, stable or nightly updates). Also the ⚙ in the header |
+| `/wai` | Settings (`/settings` in the wai chat too) |
+| `/wai move` · `/wai bind` · `/wai setup` | the wai UI's edit mode, keybind mode and setup |
 | `/update` | update wai without leaving the game |
 | `/reload` | reload the UI |
 
@@ -195,7 +198,7 @@ flowchart LR
 - **The game answers questions too:** the agent's `game` tool asks the running client over the link. It knows Forever's class trainer table (every ability and rank by level and cost, from [WhatsTraining](https://github.com/fusionpit/WhatsTraining)'s Forever data, MIT) and, if you have Questie, its Forever database: NPC and object spawns, quest givers and turn-ins, class trainers and town services like bankers and flight masters.
 - **Everloot:** `everloot_search` and `everloot` read [Everloot](https://everloot.app)'s player-observed Forever data (what vendors sell, drops, what's near a spot, talent builds, realm prices, official hotfix notes). Only its Forever tools are allowed, with the version pinned to Forever.
 - **Accuracy:** agents can only read wowhead.com and curseforge.com (Claude's permission rules, Codex's search domains), plus Everloot through wai's own tools. The game's own data (talent trees, spellbook, and every trainer and vendor you open) goes with messages about them and beats any website. After each reply the bridge checks the NPCs, items, spells, quests and NPC waypoints it names against Wowhead's Forever database and flags mismatches under the reply.
-- **The wai UI** (`apps/addon/hud/`): an engine with profiles, movers, an options window and a combat queue, plus one module per part of the screen. Every setting is a path in a profile. The agent reads it with the `game` tool's `layout` query and changes it with `[[layout:…]]`, through the same checks the options window uses. Built on Blizzard's own secure action buttons and secret-safe widget APIs (see [docs/FOREVER-API.md](docs/FOREVER-API.md)).
+- **The wai UI** (`apps/addon/hud/`): an engine with profiles, movers, its pages in wai's settings window and a combat queue, plus one module per part of the screen. Every setting is a path in a profile. The agent reads it with the `game` tool's `layout` query and changes it with `[[layout:…]]`, through the same checks the settings window uses. Built on Blizzard's own secure action buttons and secret-safe widget APIs (see [docs/FOREVER-API.md](docs/FOREVER-API.md)).
 - **Gear advisor** (`apps/addon/hud/gear/`): scores every item from its stats with weights for your class, spec and level, and marks upgrades in bags, tooltips, the character sheet, loot, rolls, quest rewards and vendors. The agent's `game` tool asks the same scores (`gear`). It only marks; you equip, pick and roll yourself.
 - **Fishing mode** (`apps/addon/fishing.lua`): a panel and context that only read the Fishing channel, fishing loot as it opens, skill, pole and lure. Zone skill ranges, lures and the levelling route are bundled from Wowhead's public Forever guide (`fishingdata.lua`). You cast, hook and loot every fish yourself.
 - **Addons:** `[[addon:ProjectID:Name]]` renders an Install link. Clicking it asks the bridge, which downloads the project's newest Forever build from CurseForge and unpacks it into `Interface/AddOns`. CurseForge is the only source, and wai's own folders are never replaced.
@@ -215,12 +218,12 @@ flowchart LR
 | `wai track [stable\|nightly]` | show or choose the update track |
 | `wai proxy [on\|off\|<url>] [--key k] [--model m]` | send both agents through [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) or another gateway |
 | `wai telemetry [on\|off\|show\|url <url>]` | anonymous error reports |
-| `wai dev <shot\|reload\|open\|close\|errors>` | for coding agents working on wai: screenshot, reload, open windows, read errors (needs dev mode in `/settings` → About) |
+| `wai dev <shot\|reload\|open\|close\|errors>` | for coding agents working on wai: screenshot, reload, open windows, read errors (needs dev mode in `/wai` → Developer) |
 | `wai uninstall [--purge]` | remove wai from WoW and login items |
 
 ### Privacy
 
-Telemetry is **off** until you opt in, through the banner, `/settings` → Privacy, or `wai telemetry on`. Reports carry scrubbed errors and versions only, never chat text or character names. `wai telemetry show` prints exactly what was sent. Details are in [docs/TELEMETRY.md](docs/TELEMETRY.md).
+Telemetry is **off** until you opt in, through the banner, `/wai` → Privacy & updates, or `wai telemetry on`. Reports carry scrubbed errors and versions only, never chat text or character names. `wai telemetry show` prints exactly what was sent. Details are in [docs/TELEMETRY.md](docs/TELEMETRY.md).
 
 ## Development
 

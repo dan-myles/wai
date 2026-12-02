@@ -7,7 +7,7 @@
 -- bars.lua: the module, its options and the layout. buttons.lua: the button look, tints, proc glow,
 -- empty slots and key labels. pet.lua: the pet and stance bars' look. blizzard.lua: retiring
 -- Blizzard's bars and the vehicle exit. menu.lua: wai's own micro menu and bag bar. bind.lua:
--- keybind mode (/wui bind).
+-- keybind mode (/wai bind).
 
 local _, ns = ...
 local E = ns.E
@@ -93,7 +93,7 @@ end
 
 local options = {
     { title = "General", rows = {
-        { key = "hotkeys", type = "toggle", label = "Show key bindings", hint = "Small key labels in each button's corner. Type /wui bind to change keys by pointing at a button." },
+        { key = "hotkeys", type = "toggle", label = "Show key bindings", hint = "Small key labels in each button's corner. Type /wai bind to change keys by pointing at a button." },
         { key = "macros", type = "toggle", label = "Show macro names", hint = "The macro's name along the bottom of its button." },
         { key = "cooldownText", type = "toggle", label = "Cooldown numbers", hint = "Seconds left on a cooldown, over the icon." },
         { key = "procGlow", type = "toggle", label = "Gold proc glow", hint = "A gold pulse round a spell when it procs, in place of Blizzard's sparkles." },

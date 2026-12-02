@@ -3,7 +3,7 @@
 wai's replacement for the default interface: unit frames, action bars, nameplates, auras, bags, chat,
 minimap, tooltips, info panels and skins, in wai's design language (DESIGN.md), and changeable by
 asking wai. Structured like ElvUI: one engine, one module per part of the screen, every setting a
-path in a profile. It's off until the player turns it on (the login offer or `/wui`).
+path in a profile. It's off until the player turns it on (the login offer, or `/wai` → Interface).
 
 Read first: `docs/DESIGN.md` (look and feel), `docs/FOREVER-API.md` (what the client allows; secret
 values!), then `hud/core/*.lua`.
@@ -14,7 +14,7 @@ values!), then `hud/core/*.lua`.
 hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, kill)
                style.lua (E.border/panel/bar/icon/text/strip/skin/buttonStates/shadow)
                movers.lua (E.mover, edit mode, the inspector), editmode.lua (Blizzard's Edit Mode taken over)
-               options.lua (/wui window), layout.lua (agent + profile strings)
+               options.lua (its pages in wai's settings window, E.control, E.tools), layout.lua (agent + profile strings)
                install.lua (login offer, setup, the "general" module)
 hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
@@ -31,7 +31,7 @@ local E = ns.E
 local T, C = E.T, E.C
 
 local M = E.module("plates", {
-    label = "Nameplates",     -- shown in /wui
+    label = "Nameplates",     -- its page in /wai > Interface
     order = 40,               -- init order (maps 20 < units 30 < everything else)
     secure = false,           -- true if Update touches protected frames (then it waits for combat to end)
     defaults = { width = 140, health = { height = 10 }, onlyMine = true },
@@ -58,7 +58,7 @@ end
 ```
 
 - Reserved module fields: `db`, `running`, `name`, `label`, `options`, `order`, `secure`, `Initialize`,
-  `Update`, `banner` (optional: `function() -> { text, button, onClick }`, a status line the options
+  `Update`, `banner` (optional: `function() -> { text, button, onClick }`, a status line the settings
   window draws over the part's page). Keep your own state on other fields (or a local table); the engine reads its own name for a
   module through `E.nameOf(m)`.
 - `M.db` is this module's table in the live profile. Read it in `Update`; never cache sub-tables
@@ -100,8 +100,8 @@ methods are no-ops, so stub only what you assert on.
 
 ## Edit mode (core/movers.lua, core/editmode.lua)
 
-wai's edit mode replaces Blizzard's HUD Edit Mode while the wai UI is on. Open it with `/wui move`,
-the options window, `[[layout:edit=on]]`, or any of Blizzard's ways in: the Esc menu's Edit Mode
+wai's edit mode replaces Blizzard's HUD Edit Mode while the wai UI is on. Open it with `/wai move`,
+the settings window, `[[layout:edit=on]]`, or any of Blizzard's ways in: the Esc menu's Edit Mode
 button, `/editmode`, or a key bound to Edit Mode. Every mover shows as a gold outline: drag (snaps to
 the grid and other pieces' edges; Shift skips), arrow keys nudge the selected one (Shift: 10), right-
 click resets it, click opens the **inspector** beside it (the piece's options from its module's
@@ -189,7 +189,7 @@ Always-on frames outside Edit Mode:
 
 ## Verifying in game
 
-The stub can't show layout. When the player has WoW open with dev mode on (`/settings` → About), check
+The stub can't show layout. When the player has WoW open with dev mode on (`/wai` → Developer), check
 a change for real: `wai dev reload --shot --region bottom` reloads, waits for the UI and writes a
 PNG to Read; `wai dev open character --shot` shows a skinned Blizzard window; `wai dev errors` lists
 wai's Lua errors and blocked actions since the client started. New files need the player to restart

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.4-nightly.28 (2026-12-02)
+
+`/reload` is enough.
+
+- **One settings window, opened by `/wai`.** Everything in one place: wai's own settings (Chat &
+  agent, Fun, Privacy & updates, Developer) and the wai UI's (Interface: on or off, edit layout,
+  keybind mode, setup, parts, profiles, then a page for every part). A search box at the top filters
+  every setting by name, the nav keeps only pages with matches, and the footer shows the version and
+  whether the bridge is in touch. Pages are slate cards under gold section labels and fade in as you
+  switch.
+- `/wai <message>` still asks wai. `/wai move`, `/wai bind` and `/wai setup` open the wai UI's edit
+  mode, keybind mode and setup; `/editmode` still opens edit mode.
+- The chat opens with your Toggle wai key or the minimap button. Right-clicking the minimap button,
+  the ⚙ in the chat header and `/settings` in the chat open the settings window.
+- `/wui` and the panel docked beside the chat are gone; everything they had is in the new window.
+- Dev mode moved to `/wai` → Developer. `wai dev open waisettings` and `waiui` show the settings
+  window to a coding agent.
+
 ## 0.9.4-nightly.27 (2026-12-02)
 
 `/reload` is enough.

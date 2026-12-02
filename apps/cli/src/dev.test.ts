@@ -136,7 +136,7 @@ test("the dev-mode gate: only ok goes ahead; combat waits; off says how to turn 
   expect(explain("ok")).toBeUndefined()
   expect(explain("combat")).toBe("retry")
   expect(explain("busy")).toBe("retry")
-  expect(explain("off")).toContain("/settings → About → Dev mode")
+  expect(explain("off")).toContain("/wai → Developer → Dev mode")
   expect(explain("offline")).toContain("never launches")
   expect(explain("missing ToggleAchievementFrame is missing")).toContain(
     "no such window",

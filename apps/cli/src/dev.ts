@@ -3,7 +3,7 @@ import type { Image, Rect } from "./image"
 // `wai dev`: lets a coding agent check wai's UI in the running game. Screenshots come from the game's
 // own Screenshot(), reloads from the addon's ReloadUI(), windows from Blizzard's own toggles, all
 // asked over the live link through the bridge (index.ts `devAction`) and only while the player has
-// dev mode on in /settings. Nothing here launches WoW, sends it input or touches the desktop.
+// dev mode on in wai's settings (/wai → Developer). Nothing here launches WoW, sends it input or touches the desktop.
 import { realpathSync } from "node:fs"
 import {
   mkdir,
@@ -38,6 +38,8 @@ export const WINDOWS = [
   "settings",
   "addons",
   "gamemenu",
+  "waisettings",
+  "waiui",
   "editmode",
   "blizzeditmode",
   "calendar",
@@ -71,7 +73,7 @@ const USAGE = `Usage: wai dev <command>
 
   shot [shot options]              screenshot the game and print the PNG's path
   reload [--shot] [shot options]   reload the UI, wait until it's back (and screenshot it)
-  open <window> [--shot] [...]     open a Blizzard window: ${WINDOWS.join(", ")}
+  open <window> [--shot] [...]     open a window (waisettings, waiui: wai's settings): ${WINDOWS.join(", ")}
   close                            close open windows
   errors [--all]                   Lua errors and blocked actions this session (--all: every addon)
   run -- <command...>              run a sequence holding the dev lock: run -- sh -c "wai dev open character && wai dev reload --shot"
@@ -86,7 +88,7 @@ Shot options:
   --out <path>        where to write the PNG (default ~/.wai/shots/<time>.png)
   --wait <seconds>    how long to wait out combat or a missing reload (default 120)
 
-Needs dev mode in game: /settings → About → Dev mode. Never in combat; wai waits for it to end.`
+Needs dev mode in game: /wai → Developer → Dev mode. Never in combat; wai waits for it to end.`
 
 // --- Pure helpers (tested) -----------------------------------------------------------------------
 
@@ -270,7 +272,7 @@ export function explain(status: string): string | undefined {
       return "retry"
     }
     case "off": {
-      return "Dev mode is off. In game: /settings → About → Dev mode (the player turns it on; agents can't)."
+      return "Dev mode is off. In game: /wai → Developer → Dev mode (the player turns it on; agents can't)."
     }
     case "offline": {
       return "The game isn't connected to the bridge. Is WoW running and logged in to a character? wai never launches it."
@@ -508,7 +510,7 @@ async function reload(opts: ReturnType<typeof options>) {
   if (status === "off") {
     // Fallback: the player reloads; the link's hello says when the UI is back.
     console.error(
-      "Dev mode is off, so wai can't reload for you. Type /reload in game (or turn on /settings → About → Dev mode). Waiting…",
+      "Dev mode is off, so wai can't reload for you. Type /reload in game (or turn on /wai → Developer → Dev mode). Waiting…",
     )
     check(await call({ action: "hello", timeout: opts.waitMs }))
   } else {

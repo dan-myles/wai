@@ -404,7 +404,7 @@ answer = function(id, ask)
 end
 
 -- Dev mode ----------------------------------------------------------------------------------------
--- Off unless the player turns it on (/settings > About). Lets a coding agent on this machine check
+-- Off unless the player turns it on (/wai > Developer). Lets a coding agent on this machine check
 -- wai's UI (`wai dev`, apps/cli/src/dev.ts): reload, take the game's own screenshot, open a
 -- Blizzard window by name. Only these fixed actions and windows (never Lua from the bridge), never
 -- in combat. Answers go back like game questions (kind 7, keyed by id): "ok" or why not.
@@ -444,6 +444,9 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     settings = { function() SettingsPanel:Open() end, panel("SettingsPanel"), panel("InterfaceOptionsFrame") },
     addons = { panel("AddonList") },
     gamemenu = { panel("GameMenuFrame") },
+    -- wai's own settings window (/wai), on its first page and on the wai UI's General page.
+    waisettings = { function() ns.settings.open("chat") end },
+    waiui = { function() ns.settings.open("ui") end },
     -- The Esc menu's Edit Mode button, clicked as the player would (wai's edit mode with the UI on).
     editmode = { function()
         ShowUIPanel(GameMenuFrame)
@@ -569,7 +572,7 @@ function core.agent()
     return agent or "claude"
 end
 
--- /settings choices the bridge owns go out on a ping; it confirms with a note in this chat.
+-- Settings choices the bridge owns go out on a ping; it confirms with a note in this chat.
 local function askBridge(fields)
     fields.kind = "ping"
     notice = nil
@@ -787,10 +790,19 @@ end
 BINDING_HEADER_WAI = "wai"
 BINDING_NAME_WAI_TOGGLE = "Toggle wai"
 
+-- /wai opens settings; /wai move, bind and setup open the wai UI's tools; anything else goes to wai
+-- as a message ("/wai help" runs a chat command). The chat itself opens with the Toggle wai key or
+-- the minimap button.
+local TOOLS = { move = "move", edit = "move", bind = "bind", keybind = "bind", setup = "setup", install = "setup" }
 SLASH_WAI1 = "/wai"
 SlashCmdList.WAI = guard(function(msg)
     msg = strtrim(msg or "")
-    if msg == "" then return ns.ui.toggle() end
+    if msg == "" then return ns.settings.toggle() end
+    local tool = TOOLS[msg:lower()]
+    if tool then
+        if not (ns.E and ns.E.tools) then return core.note("The wai UI needs a full WoW restart after updating.") end
+        return ns.E.tools[tool]()
+    end
     ns.ui.show()
     -- "/wai help" runs a command; anything else is a message.
     if ns.commands.exists(msg:match("^(%S+)")) then ns.commands.run("/" .. msg) else core.send(msg) end

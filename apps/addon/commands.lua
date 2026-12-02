@@ -12,9 +12,9 @@ local HELP = table.concat({
     "/help  " .. MUTED .. "this guide" .. END,
     "/new  " .. MUTED .. "open a new chat tab" .. END .. "   " .. MUTED .. "(double-click a tab to rename, right-click to rename or delete)" .. END,
     "/reload  " .. MUTED .. "refresh the live session" .. END,
-    "/settings  " .. MUTED .. "agent, your wai key, typing speed, TikTok and fishing modes, killstreaks, updates" .. END,
+    "/settings  " .. MUTED .. "every setting: agent, your wai key, typing, Fun modes, updates and the wai UI (also /wai)" .. END,
     "/update  " .. MUTED .. "update wai to the latest release" .. END,
-    "/ui  " .. MUTED .. "the wai UI: options and profiles (or just ask: \"party frames on the left\")" .. END,
+    "/wai move · /wai bind · /wai setup  " .. MUTED .. "the wai UI's edit mode, keybind mode and setup (or just ask: \"party frames on the left\")" .. END,
     "",
     GOLD .. "Just ask" .. END,
     MUTED .. "\"Remember I'm saving for a mount.\"  \"What do you remember?\"  \"Forget that.\"" .. END,
@@ -36,12 +36,8 @@ local LIST = {
     { name = "help", hint = "Show what wai can do", run = function() ns.core.note(HELP) end },
     { name = "new", hint = "Open a new chat tab", run = function() ns.core.newTab() end },
     { name = "reload", hint = "Refresh the live session", run = function() ns.core.reload() end },
-    { name = "settings", hint = "Preferences", run = function() ns.settings.toggle() end },
+    { name = "settings", hint = "Every setting, and the wai UI", run = function() ns.settings.toggle() end },
     { name = "update", hint = "Update wai to the latest release", run = function() ns.core.requestUpdate() end },
-    { name = "ui", hint = "The wai UI: options, layout, profiles", run = function()
-        if not ns.E then return ns.core.note("The wai UI needs a full WoW restart after updating.") end
-        ns.E.options()
-    end },
 }
 
 -- Commands whose name starts with what's typed after "/", for the suggestion list.

@@ -6,7 +6,7 @@ It's **off until you turn it on**, and it never includes your chats.
 ## Turning it on or off
 
 - **In game:** wai asks once ("Help improve wai with anonymous error reports?"): Turn on or No thanks.
-  Change it any time in `/settings` → Privacy → Error reports.
+  Change it any time in `/wai` → Privacy & updates → Error reports.
 - **Terminal:** `wai telemetry on`, `wai telemetry off`, `wai telemetry` (status).
 
 The in-game choice travels with every message to the bridge, which stores it in `~/.wai/config.json`.
@@ -32,7 +32,7 @@ account names, file contents.
 
 ## Seeing what's sent
 
-- In game: `/settings` → Privacy → **See what's sent** explains the format and lists what's waiting.
+- In game: `/wai` → Privacy & updates → **See what's sent** explains the format and lists what's waiting.
 - Terminal: `wai telemetry show` lists everything queued and the last reports sent.
 
 ## Where reports go

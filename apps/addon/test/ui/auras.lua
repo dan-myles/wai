@@ -184,6 +184,6 @@ return {
     -- Options page
     E.options("auras")
     t.ok(#W.texts("Right%-click cancels a buff") == 1, "options page")
-    _G.WaiUIOptions:Hide()
+    _G.WaiSettings:Hide()
   end,
 }

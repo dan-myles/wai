@@ -528,7 +528,7 @@ function recap(c: Chat, from: Agent, before = Infinity) {
     : ""
 }
 
-// The player picked an agent in /settings. Returns a note for the chat they picked it from.
+// The player picked an agent in settings. Returns a note for the chat they picked it from.
 function chooseAgent(name: string) {
   if (!isAgent(name)) {
     return `wai doesn't know an agent called "${name}".`
@@ -544,7 +544,7 @@ function chooseAgent(name: string) {
   return `${NAMES[name]} answers from now on. Each chat continues in a new ${NAMES[name]} session with its recent messages.`
 }
 
-// The player picked an update track in /settings; the update notice follows right away.
+// The player picked an update track in settings; the update notice follows right away.
 function chooseTrack(name: string) {
   if (!isTrack(name)) {
     return `wai doesn't know an update track called "${name}".`
@@ -696,7 +696,7 @@ async function runUpdate(who: string, tab: string) {
 }
 // Every message carries the player's telemetry choice ("t=1"/"t=0"), the client build ("c=…")
 // and, if they opted in, the addon's own error reports, one "event<TAB>detail" per line. A switch
-// in /settings adds the agent ("a=codex") or the update track ("u=nightly"); the returned note
+// in settings adds the agent ("a=codex") or the update track ("u=nightly"); the returned note
 // goes to the chat it came from.
 function applyFlags(flags: string, who: string, reports: string) {
   const values = new Map(

@@ -96,7 +96,7 @@ function G.describe(a)
     local spec = class and G.spec(class)
     if not spec then return "wai can't score gear for this character's class." end
     local db = G.module.db or {}
-    local how = (db.specs and db.specs[class] == "auto") and "from their talents" or "picked in /wui Gear"
+    local how = (db.specs and db.specs[class] == "auto") and "from their talents" or "picked in /wai > Gear"
     local out = { ("wai scores gear for %s %s (%s) at level %d: stat weights per class, spec and level, compared with what they wear. Change the spec with [[layout:gear.specs.%s=<spec>]] (%s, or auto)."):format(
         label(spec), class, how, G.level(), class, table.concat(G.SPECS[class], ", ")) }
     local ask = a.name and strtrim(tostring(a.name)):lower() or nil

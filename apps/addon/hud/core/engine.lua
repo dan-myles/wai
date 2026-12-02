@@ -218,7 +218,7 @@ end
 -- Options -----------------------------------------------------------------------------------------
 -- A path names one setting: "unitframes.player.width", or "movers.Player" for a position. Every
 -- module's `options` is a list of groups { title, rows = { { key, type, label, hint, ... } } } with
--- keys relative to the module; the options window draws them and set() checks values against them.
+-- keys relative to the module; the settings window draws them and set() checks values against them.
 
 -- The option row for a full path, if the module describes it.
 function E.option(path)

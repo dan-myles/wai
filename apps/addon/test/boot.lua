@@ -1,5 +1,5 @@
 -- Boots the wai UI headless: the client stub (test/wow.lua), every suite's stubs (the client is one
--- world), wai's theme and every hud/ file in TOC order, then a login with the UI on. Shared by the
+-- world), wai's theme, its settings window and every hud/ file in TOC order, then a login with the UI on. Shared by the
 -- test runner (test/ui.lua) and the layout renderer (test/render.lua).
 -- Usage: local boot = dofile(dir .. "/test/boot.lua"); local env = boot(dir, { before = fn(W) })
 return function(dir, opts)
@@ -18,14 +18,21 @@ return function(dir, opts)
   for _, s in ipairs(suites) do if s.def.stubs then s.def.stubs(W) end end
   if opts.before then opts.before(W) end
 
-  -- The UI only needs wai's theme and guard; the chat plumbing has its own suite (headless.lua).
+  -- The UI needs wai's theme, guard and settings window (its Interface pages live there); the chat
+  -- plumbing has its own suite (headless.lua), so the chat-side calls wai's own pages make are stubs.
   local ns = {}
   W.errors = {}
   ns.core = {
     guard = function(fn) return function(...) local ok, err = xpcall(fn, debug.traceback, ...); if not ok then table.insert(W.errors, err) end end end,
     report = function(err) table.insert(W.errors, tostring(err)) end,
     note = function(text) W.notes = W.notes or {}; table.insert(W.notes, text) end,
+    agent = function() return "claude" end, setAgent = function() end,
+    track = function() return "stable" end, setTrack = function() end,
+    lastContact = function() return nil end, pendingReports = function() return {} end,
+    requestUpdate = function() end,
   }
+  ns.ui = { show = function() end, isShown = function() return false end }
+  ns.fishing = { on = function() return false end, quiet = function() return false end, setMode = function() end, setQuiet = function() end }
   _G.WaiDB = opts.db or { settings = {} }
   _G.WaiCharDB = { hud = { enabled = true, offered = true } }
 
@@ -36,7 +43,7 @@ return function(dir, opts)
     if ok then ok, err = pcall(chunk, "wai", ns) end
     if not ok then
       failed[#failed + 1] = file .. ": " .. tostring(err)
-      if file:match("^hud/core/") or file == "theme.lua" then error("core failed to load: " .. file .. ": " .. tostring(err)) end
+      if file:match("^hud/core/") or file == "theme.lua" or file == "settings.lua" then error("core failed to load: " .. file .. ": " .. tostring(err)) end
     end
   end
   -- Like the client: <Script file> runs a Lua file, <Include file> another XML, both relative.
@@ -52,7 +59,7 @@ return function(dir, opts)
   end
   for line in io.lines(dir .. "/wai.toc") do
     local file = line:gsub("\\", "/")
-    if file == "theme.lua" then loadLua(file) elseif file:match("^hud/.*%.xml$") then loadXml(file) end
+    if file == "theme.lua" or file == "settings.lua" then loadLua(file) elseif file:match("^hud/.*%.xml$") then loadXml(file) end
   end
 
   W.fire("ADDON_LOADED", "wai")

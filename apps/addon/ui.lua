@@ -811,8 +811,9 @@ local function buildHeader()
     gear.icon:SetSize(15, 15)
     gear.icon:SetPoint("CENTER")
     gear.Paint(false)
-    gear:HookScript("OnEnter", function(self) T.tooltip(self, "Settings", "Typing speed, whispers, window positions.") end)
+    gear:HookScript("OnEnter", function(self) T.tooltip(self, "Settings", "Agent, your wai key, Fun modes, updates and the wai UI. Also /wai.") end)
     gear:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.gear = gear
 
     local divider = T.fadedLine(header, C.goldDim)
     divider:SetPoint("BOTTOMLEFT", 0, 0)

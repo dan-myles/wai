@@ -44,16 +44,19 @@ end
 
 -- Key labels -------------------------------------------------------------------------------------------
 
-local MODS = { ALT = "A", CTRL = "C", SHIFT = "S", META = "Cm" }
+-- Modifiers as capitals, then the key: "S1", "C=", "A-". Keys get short, readable names; the wheel and
+-- arrows use Geist's arrow glyphs ("CW↑" is Ctrl + wheel up), never cryptic letter pairs.
+local MODS = { ALT = "A", CTRL = "C", SHIFT = "S", META = "Cmd" }
 local KEYS = {
-    MOUSEWHEELUP = "WU", MOUSEWHEELDOWN = "WD", MIDDLEMOUSE = "M3", SPACE = "Sp", BACKSPACE = "Bs",
-    ESCAPE = "Esc", INSERT = "Ins", DELETE = "Del", HOME = "Hm", END = "End", PAGEUP = "PU",
-    PAGEDOWN = "PD", CAPSLOCK = "Cap", TAB = "Tab", ENTER = "Ent", MINUS = "-", EQUALS = "=",
-    PLUS = "+", UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt", BACKQUOTE = "`",
-    NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADMULTIPLY = "N*", NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.",
+    MOUSEWHEELUP = "W↑", MOUSEWHEELDOWN = "W↓", MIDDLEMOUSE = "M3", SPACE = "Spc", BACKSPACE = "Bks",
+    ESCAPE = "Esc", INSERT = "Ins", DELETE = "Del", HOME = "Home", END = "End", PAGEUP = "PgUp",
+    PAGEDOWN = "PgDn", CAPSLOCK = "Caps", TAB = "Tab", ENTER = "Ent", MINUS = "-", EQUALS = "=",
+    PLUS = "+", UP = "↑", DOWN = "↓", LEFT = "←", RIGHT = "→", BACKQUOTE = "`", NUMLOCK = "NmLk",
+    PRINTSCREEN = "PrSc", NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADMULTIPLY = "N*",
+    NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.",
 }
 
--- "SHIFT-1" -> "S1", "ALT-CTRL-BUTTON4" -> "ACM4", "NUMPAD3" -> "N3": the concept's tiny labels.
+-- "SHIFT-1" -> "S1", "CTRL-MOUSEWHEELUP" -> "CW↑", "ALT-BUTTON4" -> "AM4", "NUMPAD3" -> "N3".
 function M.shortKey(key)
     if type(key) ~= "string" or key == "" then return "" end
     local mods, rest = "", key
@@ -189,7 +192,8 @@ end
 
 -- Skin -----------------------------------------------------------------------------------------------------
 
--- Restyles a button once and keeps it styled through Blizzard's art refreshes.
+-- Restyles a button once and keeps it styled through Blizzard's art refreshes: a cropped icon in a
+-- hairline square with an inner shadow and a faint top sheen, a gold hairline on hover.
 function M.skin(b, bar, index)
     if state[b] then return state[b] end
     local s = { bar = bar, index = index, kind = bar.def.id, action = bar.def.action }
@@ -207,8 +211,11 @@ function M.skin(b, bar, index)
         s.icon:SetPoint("TOPLEFT", px, -px)
         s.icon:SetPoint("BOTTOMRIGHT", -px, px)
     end
-    s.border = E.border(b, C.line, C.inset)
+    E.shadow(b, 0.55)
+    s.border = E.border(b, C.lineStrong, C.inset)
+    s.depth = E.depth(b, px, 4, 0.5)
     E.buttonStates(b)
+    E.hover(b)
     -- Blizzard's auto-attack flash, kept (it says you're swinging) but as a flat red wash.
     local flash = part(b, "Flash")
     if flash and flash.SetTexture then
@@ -223,8 +230,11 @@ function M.skin(b, bar, index)
     s.overlay = CreateFrame("Frame", nil, b)
     s.overlay:SetAllPoints()
     s.overlay:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
-    s.key = E.text(s.overlay, "display", 9, C.muted, { outline = true, layer = "OVERLAY" })
-    s.key:SetPoint("TOPRIGHT", -2, -2)
+    -- Key labels in Geist Medium: crisp at 9px where Friz smears, and it has the arrow glyphs.
+    s.key = E.text(s.overlay, "medium", 9, C.text, { layer = "OVERLAY" })
+    s.key:SetShadowOffset(1, -1)
+    s.key:SetShadowColor(0, 0, 0, 1)
+    s.key:SetPoint("TOPRIGHT", -3, -3)
     s.key:SetJustifyH("RIGHT")
     glowFrame(s)
 
@@ -245,8 +255,39 @@ function M.skin(b, bar, index)
         if type(b[method]) == "function" then hooksecurefunc(b, method, guard(restrip)) end
     end
     if s.action and type(b.UpdateUsable) == "function" then hooksecurefunc(b, "UpdateUsable", guard(M.tint)) end
+    if s.action and type(b.Update) == "function" then hooksecurefunc(b, "Update", guard(function(self) M.empty(self) end)) end
+    if M.skinSmall then M.skinSmall(b, s) end
     b:HookScript("OnEnter", guard(function() if M.hovered then M.hovered(b) end end))
     return s
+end
+
+-- Empty slots ------------------------------------------------------------------------------------------------
+
+-- An empty slot is a faint outline, not a dark square; while you drag a spell it lights up gold so
+-- you can see where it can go.
+function M.empty(b)
+    local s = state[b]
+    if not (s and s.action and M.db) then return end
+    local has = b.action and HasAction and HasAction(b.action)
+    if secret(has) then has = true end
+    s.isEmpty = not has
+    local on = not s.isEmpty
+    if on then
+        s.border:SetBorder(C.lineStrong)
+        s.border:SetFill(C.inset)
+    elseif M.dragging then
+        s.border:SetBorder(T.alpha(C.goldDim, 0.8))
+        s.border:SetFill(T.alpha(C.goldSoft, 0.06))
+    else
+        s.border:SetBorder(T.alpha(C.lineStrong, 0.45))
+        s.border:SetFill(T.alpha(C.inset, 0.3))
+    end
+    for _, t in ipairs(s.depth) do t:SetShown(on) end
+    s.key:SetAlpha(on and 0.9 or 0.4)
+end
+
+function M.empties()
+    for b in pairs(state) do M.empty(b) end
 end
 
 -- Size-dependent pieces and option-driven ones; runs in Update (out of combat).
@@ -254,21 +295,21 @@ function M.restyle(b, size)
     local s = state[b]
     if not s then return end
     local db = M.db
-    s.key:SetFont(E.media.font, math.max(8, math.floor(size * 0.3)), "OUTLINE")
+    s.key:SetFontObject(T.font("medium", math.max(8, math.floor(size * 0.28 + 0.5))))
     if s.count and s.count.SetFont then
         s.count:SetFont(E.media.font, math.max(9, math.floor(size * 0.36)), "OUTLINE")
         s.count:SetShadowOffset(0, 0)
         s.count:SetTextColor(C.text[1], C.text[2], C.text[3])
         s.count:ClearAllPoints()
-        s.count:SetPoint("BOTTOMRIGHT", -1, 2)
+        s.count:SetPoint("BOTTOMRIGHT", -2, 3)
         s.count:SetJustifyH("RIGHT")
     end
     if s.name and s.name.SetFont then
         s.name:SetFont(E.media.font, math.max(7, math.floor(size * 0.26)), "OUTLINE")
         s.name:SetShadowOffset(0, 0)
         s.name:ClearAllPoints()
-        s.name:SetPoint("BOTTOMLEFT", 1, 2)
-        s.name:SetPoint("BOTTOMRIGHT", -1, 2)
+        s.name:SetPoint("BOTTOMLEFT", 2, 3)
+        s.name:SetPoint("BOTTOMRIGHT", -2, 3)
         s.name:SetAlpha(db.macros and 1 or 0)
     end
     if s.cooldown then
@@ -285,6 +326,7 @@ function M.restyle(b, size)
     if s.action then
         grid(b, db.showGrid)
         M.tint(b)
+        M.empty(b)
     end
 end
 

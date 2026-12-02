@@ -238,3 +238,76 @@ function E.snap(v)
     local p = px()
     return math.floor(v / p + 0.5) * p
 end
+
+-- The bottom-centre cluster's grid (HUD.md, "Design"): the minimap in its ring, the player's and
+-- the pet's blocks hugging the ring, and two rows of action bars either side. Every default
+-- position there derives from these numbers, so the parts line up and can't collide.
+E.cluster = {
+    margin = 14,  -- screen bottom to the lower bar row and the ring
+    button = 32,  -- action buttons
+    gap = 4,      -- between buttons and rows
+    map = 140,    -- minimap diameter
+    ring = 180,   -- the ring's outer diameter
+    side = 104,   -- screen centre to the inner edge of everything beside the ring
+}
+local CL = E.cluster
+CL.row2 = CL.margin                         -- bars 3 and 4
+CL.row1 = CL.margin + CL.button + CL.gap    -- bars 1 and 2
+CL.info = CL.row1 + CL.button + 8           -- the player's and pet's blocks
+CL.centre = CL.margin + CL.ring / 2         -- the ring's (and minimap's) centre, from the bottom
+CL.width = 12 * CL.button + 11 * CL.gap     -- a 12-button row
+CL.outer = CL.side + CL.width               -- centre to the outer edge of the bars
+
+-- Depth for a square icon: an inner shadow a few pixels deep along each edge and a faint sheen on
+-- the top half, drawn over the art (under any text). Returns the textures so a caller can hide them.
+function E.depth(frame, inset, size, strength)
+    inset = inset or px()
+    size = size or 4
+    strength = strength or 0.55
+    local dark, clear = { 0, 0, 0, strength }, { 0, 0, 0, 0 }
+    local parts = {}
+    local function edge(a1, a2, w, h, orientation, from, to)
+        local t = frame:CreateTexture(nil, "OVERLAY", nil, -2)
+        t:SetTexture(T.SOLID)
+        t:SetPoint(a1, inset * (a1:find("LEFT") and 1 or -1), inset * (a1:find("TOP") and -1 or 1))
+        t:SetPoint(a2, inset * (a2:find("LEFT") and 1 or -1), inset * (a2:find("TOP") and -1 or 1))
+        if w then t:SetWidth(w) else t:SetHeight(h) end
+        T.gradient(t, orientation, from, to)
+        parts[#parts + 1] = t
+    end
+    -- VERTICAL gradients run bottom to top; HORIZONTAL left to right.
+    edge("TOPLEFT", "TOPRIGHT", nil, size, "VERTICAL", clear, dark)
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, size, "VERTICAL", dark, clear)
+    edge("TOPLEFT", "BOTTOMLEFT", size, nil, "HORIZONTAL", dark, clear)
+    edge("TOPRIGHT", "BOTTOMRIGHT", size, nil, "HORIZONTAL", clear, dark)
+    local sheen = frame:CreateTexture(nil, "OVERLAY", nil, -3)
+    sheen:SetTexture(T.SOLID)
+    sheen:SetPoint("TOPLEFT", inset, -inset)
+    sheen:SetPoint("BOTTOMRIGHT", frame, "RIGHT", -inset, 0)
+    T.gradient(sheen, "VERTICAL", { 1, 1, 1, 0 }, { 1, 1, 1, 0.07 })
+    parts[#parts + 1] = sheen
+    return parts
+end
+
+-- A gold hairline and a faint wash that show while the pointer is over a button (the HIGHLIGHT
+-- layer shows by itself), in place of Blizzard's highlight.
+function E.hover(b, color)
+    color = color or C.gold
+    local p = px()
+    local wash = b:CreateTexture(nil, "HIGHLIGHT")
+    wash:SetTexture(T.SOLID)
+    wash:SetVertexColor(color[1], color[2], color[3], 0.08)
+    wash:SetPoint("TOPLEFT", p, -p)
+    wash:SetPoint("BOTTOMRIGHT", -p, p)
+    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, p }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, p }, { "TOPLEFT", "BOTTOMLEFT", p }, { "TOPRIGHT", "BOTTOMRIGHT", p } }) do
+        local t = b:CreateTexture(nil, "HIGHLIGHT")
+        t:SetTexture(T.SOLID)
+        t:SetVertexColor(color[1], color[2], color[3], 0.9)
+        t:SetPoint(e[1])
+        t:SetPoint(e[2])
+        if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
+    end
+    -- Blizzard's (or buttonStates') highlight texture stays the button's, just clear.
+    local old = b.GetHighlightTexture and b:GetHighlightTexture()
+    if old and old.SetVertexColor then old:SetVertexColor(0, 0, 0, 0) end
+end

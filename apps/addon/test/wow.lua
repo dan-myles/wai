@@ -51,9 +51,9 @@ function Obj:RegisterUnitEvent(e, ...) self.unitEvents = self.unitEvents or {}; 
 function Obj:UnregisterEvent(e) if W.events[e] then W.events[e][self] = nil end end
 function Obj:UnregisterAllEvents() for _, set in pairs(W.events) do set[self] = nil end end
 function Obj:IsEventRegistered(e) return W.events[e] and W.events[e][self] or false end
-function Obj:CreateTexture(name, layer) local t = new("Texture", self, name); t.layer = layer; return t end
+function Obj:CreateTexture(name, layer, _, sublevel) local t = new("Texture", self, name); t.layer = layer; t.sublevel = sublevel; return t end
 function Obj:CreateMaskTexture() return new("Mask", self) end
-function Obj:CreateFontString(name, layer) local t = new("FontString", self, name); t.layer = layer; return t end
+function Obj:CreateFontString(name, layer, _, sublevel) local t = new("FontString", self, name); t.layer = layer; return t end
 function Obj:CreateAnimationGroup() local g = new("AnimationGroup", self); g.CreateAnimation = function(grp) return new("Animation", grp) end; return g end
 function Obj:GetRegions() return unpack(self.regions) end
 function Obj:GetChildren() return unpack(self.children) end
@@ -67,8 +67,15 @@ function Obj:SetHeight(h) self.h = h end
 function Obj:GetWidth() return self.w end
 function Obj:GetHeight() return self.h end
 function Obj:GetSize() return self.w, self.h end
-function Obj:GetStringWidth() return #tostring(self.text) * 6 end
-function Obj:GetUnboundedStringWidth() return #tostring(self.text) * 6 end
+-- Roughly Friz Quadrata's advance: about half the font size per character.
+local function fontSize(fs) return fs.fontSize or (fs.font and fs.font.fontSize) or 12 end
+local function textWidth(fs)
+  local t = W.reveal(fs.text)
+  t = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or tostring(t)
+  return #t * fontSize(fs) * 0.5
+end
+function Obj:GetStringWidth() return textWidth(self) end
+function Obj:GetUnboundedStringWidth() return textWidth(self) end
 function Obj:GetStringHeight() return 14 end
 function Obj:Show() local was = self.shown; self.shown = true; if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
 function Obj:Hide() local was = self.shown; self.shown = false; if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
@@ -93,19 +100,37 @@ function Obj:GetRight() return (self.left or 100) + self.w end
 function Obj:GetBottom() return self.bottom or 100 end
 function Obj:GetTop() return (self.bottom or 100) + self.h end
 function Obj:GetCenter() return (self.left or 100) + self.w / 2, (self.bottom or 100) + self.h / 2 end
-function Obj:GetFrameLevel() return self.level or 1 end
-function Obj:SetFrameLevel(l) self.level = l end
-function Obj:GetFrameStrata() return self.strata or "MEDIUM" end
-function Obj:SetFrameStrata(s) self.strata = s end
-function Obj:SetFont() return true end
-function Obj:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
-function Obj:SetFontObject(f) self.font = f end
+function Obj:GetFrameLevel() return self.frameLevel or 1 end
+function Obj:SetFrameLevel(l) self.frameLevel = l end
+function Obj:GetFrameStrata() return self.frameStrata or "MEDIUM" end
+function Obj:SetFrameStrata(s) self.frameStrata = s end
+-- Fonts, texture coordinates, gradients and fills are recorded for the layout renderer (render.lua).
+function Obj:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size, flags; return true end
+function Obj:GetFont() return self.fontPath or "Fonts\\FRIZQT__.TTF", self.fontSize or 12, self.fontFlags or "" end
+function Obj:SetFontObject(f) self.font = f; self.fontPath, self.fontSize, self.fontFlags = nil, nil, nil end
+function Obj:SetJustifyH(j) self.justifyH = j end
+function Obj:SetJustifyV(j) self.justifyV = j end
+function Obj:SetShadowOffset(x, y) self.shadow = { x, y } end
+function Obj:SetTexCoord(...) self.texCoord = { ... } end
+function Obj:SetGradient(orientation, from, to) self.gradient = { orientation, from, to } end
+function Obj:SetOrientation(o) self.orientation = o end
+function Obj:SetReverseFill(r) self.reverseFill = r end
+function Obj:SetDesaturated(d) self.desaturated = d end
+function Obj:SetBlendMode(m) self.blend = m end
+function Obj:SetRotation(r) self.rotation = r end
+-- Button state textures only show on hover, press or check; the renderer leaves them out.
+function Obj:SetHighlightTexture(t) self.highlight = t end
+function Obj:GetHighlightTexture() return self.highlight end
+function Obj:SetPushedTexture(t) self.pushed = t end
+function Obj:SetCheckedTexture(t) self.checked = t end
+function Obj:GetCheckedTexture() return self.checked end
+function Obj:AddMaskTexture(m) self.masks = self.masks or {}; self.masks[#self.masks + 1] = m end
 function Obj:SetTexture(t) self.texture = t end
 function Obj:GetTexture() return self.texture end
 function Obj:SetAtlas(a) self.atlas = a end
 function Obj:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
 function Obj:GetVertexColor() local c = self.color or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
-function Obj:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+function Obj:SetColorTexture(r, g, b, a) self.color = { r, g, b, a }; self.colorTexture = true end
 function Obj:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
 function Obj:GetTextColor() local c = self.textColor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
 function Obj:SetDrawLayer(l, s) self.layer = l; self.sublevel = s end

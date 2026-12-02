@@ -322,12 +322,38 @@ E.on("PLAYER_LOGOUT", function() E.save() end)
 -- Blizzard frames ---------------------------------------------------------------------------------
 
 -- Removes a Blizzard frame for good. Unit frames also stop listening, so they can't re-show.
+-- Killed frames stay killed: Blizzard's own code re-parents and re-shows some of them (the pet frame
+-- on UNIT_PET and its unit watch, Edit Mode re-anchoring unit frames), so SetParent, Show and
+-- SetShown are hooked to put them back, out of combat when the frame is protected.
+local killed = setmetatable({}, { __mode = "k" })
+E.killed = killed
+local function rekill(frame)
+    if not killed[frame] then return end
+    local function park()
+        if frame:GetParent() ~= E.hidden then frame:SetParent(E.hidden) end
+        if frame:IsShown() then frame:Hide() end
+    end
+    if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
+        return E.afterCombat("kill:" .. tostring(frame), park)
+    end
+    park()
+end
+
 function E.kill(frame, keepEvents)
     if type(frame) == "string" then frame = _G[frame] end
     if not frame then return end
     if frame.UnregisterAllEvents and not keepEvents then frame:UnregisterAllEvents() end
+    -- A secure unit watch shows the frame whenever its unit exists, whatever its events say.
+    if UnregisterUnitWatch and frame.GetAttribute and not keepEvents then pcall(UnregisterUnitWatch, frame) end
     if frame.SetParent then frame:SetParent(E.hidden) end
     if frame.Hide then frame:Hide() end
+    if killed[frame] == nil and frame.SetParent and frame.Show then
+        killed[frame] = true
+        local again = guard(rekill)
+        hooksecurefunc(frame, "SetParent", again)
+        hooksecurefunc(frame, "Show", again)
+        if frame.SetShown then hooksecurefunc(frame, "SetShown", again) end
+    end
 end
 
 -- Colours -----------------------------------------------------------------------------------------

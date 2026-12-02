@@ -54,6 +54,14 @@ B.BANK = BANK_CONTAINER or BagIndex.Bank or -1
 B.NUMBAGS = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
 B.BAGSLOTS = NUM_BAG_SLOTS or 4
 
+-- The inventory slot an equipped bag sits in (the bag strip and the bars' bag bar use it).
+function B.invSlot(bag)
+    local f = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
+    if not f then return nil end
+    local ok, id = pcall(f, bag)
+    if ok then return id end
+end
+
 -- Secret values (FOREVER-API.md) can't be compared; item fields shouldn't be, but a nil is safe.
 local function plain(v)
     if issecretvalue and issecretvalue(v) then return nil end

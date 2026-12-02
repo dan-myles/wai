@@ -11,8 +11,12 @@ local SIZE = 512
 local OUT = (arg and arg[1]) or "hud/units/media/"
 
 -- Radii as a fraction of the ring's outer radius. Angles in degrees, clockwise from 12 o'clock.
-local ARC = { inner = 0.90, outer = 0.99, from = 192, to = 342 } -- health (left) and power (right, mirrored)
-local XP = { inner = 0.80, outer = 0.85, from = 180, to = 360 } -- the thin inner ring, no gaps
+-- The ring is 180 units across round a 140 minimap (map edge at 0.778): XP hugs the map, the arcs sit
+-- outside it, and the bezel (a dark band with a hairline rim) holds them as one instrument.
+local ARC = { inner = 0.862, outer = 0.950, from = 200, to = 340 } -- health (left) and power (right, mirrored)
+local XP = { inner = 0.797, outer = 0.832, from = 180, to = 360 } -- the thin inner ring, no gaps
+local BEZEL = { inner = 0.772, outer = 0.985 } -- dark band behind XP and the arcs
+local RIM = { inner = 0.978, outer = 0.992 } -- gold hairline round the outside
 
 local function byte(n) return string.char(n % 256) end
 local function short(n) return byte(n) .. byte(math.floor(n / 256)) end
@@ -62,6 +66,34 @@ local function band(spec, mirror)
   end
 end
 
+-- A full annulus, softened over one pixel at both edges.
+local function annulus(spec)
+  local r = SIZE / 2
+  return function(px, py)
+    local x, y = px + 0.5 - r, r - (py + 0.5)
+    local d = math.sqrt(x * x + y * y)
+    local c = math.min(d - spec.inner * r, spec.outer * r - d) + 0.5
+    if c <= 0 then return 0 end
+    if c >= 1 then return 255 end
+    return math.floor(c * 255 + 0.5)
+  end
+end
+
+local function writeFull(path, alpha)
+  local f = assert(io.open(path, "wb"))
+  f:write(byte(0), byte(0), byte(2), string.rep(byte(0), 5), short(0), short(0), short(SIZE), short(SIZE), byte(32), byte(0x28))
+  local rows = {}
+  for y = 0, SIZE - 1 do
+    local row = {}
+    for x = 0, SIZE - 1 do row[#row + 1] = "\255\255\255" .. byte(alpha(x, y)) end
+    rows[#rows + 1] = table.concat(row)
+  end
+  f:write(table.concat(rows))
+  f:close()
+end
+
+writeFull(OUT .. "bezel.tga", annulus(BEZEL))
+writeFull(OUT .. "rim.tga", annulus(RIM))
 write(OUT .. "arc_left.tga", SIZE / 2, SIZE, band(ARC, false))
 write(OUT .. "arc_right.tga", SIZE / 2, SIZE, band(ARC, true))
 write(OUT .. "xp_left.tga", SIZE / 2, SIZE, band(XP, false))

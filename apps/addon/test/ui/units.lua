@@ -79,6 +79,18 @@ return {
       t.eq(_G[n]:GetParent(), E.hidden, n .. " killed")
       t.ok(not _G[n]:IsShown(), n .. " hidden")
     end
+    -- Blizzard's code re-parents and re-shows some of them (the pet frame on UNIT_PET, Edit Mode
+    -- re-anchoring unit frames): they go straight back.
+    for _, n in ipairs({ "PlayerFrame", "PetFrame", "TargetFrame", "FocusFrame", "TargetFrameToT", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" }) do
+      local f = _G[n]
+      f:SetParent(UIParent)
+      f:Show()
+      t.eq(f:GetParent(), E.hidden, n .. " re-parented by Blizzard goes back")
+      t.ok(not f:IsShown(), n .. " re-shown by Blizzard hides again")
+      f:SetShown(true)
+      t.ok(not f:IsShown(), n .. " SetShown(true) hides again")
+    end
+    t.ok(PetFrame.unitWatch == nil, "the pet frame's unit watch is off")
     t.eq(W.raidManager and W.raidManager[2], "0", "raid manager setting off")
 
     -- Movers --------------------------------------------------------------------------------------------
@@ -86,7 +98,7 @@ return {
       t.ok(E.movers[n], "mover " .. n)
     end
     t.eq(select(4, E.movers.Player:GetPoint(1)), -199, "player default x")
-    t.eq(select(5, E.movers.Target:GetPoint(1)), -62, "target default y")
+    t.eq(select(5, E.movers.Target:GetPoint(1)), -50, "target default y")
     t.eq(E.movers.PlayerCastbar.frame, M.playerCast, "player cast bar on its mover")
 
     -- Health and power with secrets -----------------------------------------------------------------------

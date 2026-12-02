@@ -58,6 +58,13 @@ return {
     _G.ActionButton_UpdateRangeIndicator = function(b, checks, inRange) b.HotKey:SetVertexColor(inRange == false and 1 or 0.6, 0, 0) end
     _G.ActionButton_ShowOverlayGlow = function(b) b.SpellActivationAlert = rawget(b, "SpellActivationAlert") or W.new("Frame", b) end
     _G.ActionButton_HideOverlayGlow = function() end
+    -- Pet actions: 1 is the active command, 4 autocasts, 5 could autocast but doesn't.
+    _G.GetPetActionInfo = function(i)
+      if i == 1 then return "PET_ACTION_ATTACK", "PET_ATTACK_TEXTURE", true, true, false, false end
+      if i == 4 then return "Growl", 132270, false, false, true, true end
+      if i == 5 then return "Claw", 132140, false, false, true, false end
+      return nil
+    end
     _G.MainMenuBarVehicleLeaveButton = CreateFrame("Button", "MainMenuBarVehicleLeaveButton", UIParent)
 
     -- Retail bars: the main bar's Edit Mode re-layout re-anchors its buttons to itself.
@@ -122,8 +129,8 @@ return {
     eq(MultiBar5Button1:GetParent(), WaiBar6, "MultiBar5 in Bar 6 when it exists")
     eq(StanceButton1:GetParent(), WaiStanceBar, "stance buttons in the stance bar")
     eq(PetActionButton1:GetParent(), WaiPetBar, "pet buttons in the pet bar")
-    eq(MicroMenu:GetParent(), WaiMicroBar, "micro menu adopted")
-    eq(BagsBar:GetParent(), WaiBagBar, "bag bar adopted")
+    eq(MicroMenu:GetParent(), E.hidden, "Blizzard's micro menu parked")
+    eq(BagsBar:GetParent(), E.hidden, "Blizzard's bag bar parked")
     eq(MainMenuBarVehicleLeaveButton:GetParent(), WaiVehicleExit, "vehicle exit adopted")
     ok(not E.defaults.bars.bar7, "bars that don't exist get no options")
 
@@ -146,7 +153,7 @@ return {
     eq(ActionButton1.NormalTexture:GetAlpha(), 0, "art re-stripped after Blizzard redraws it")
     ActionButton1:UpdateHotkeys()
     eq(ActionButton1.HotKey:GetAlpha(), 0, "hotkey hidden again after Blizzard rewrites it")
-    eq(ActionButton1:GetWidth(), 31, "buttons resized")
+    eq(ActionButton1:GetWidth(), 32, "buttons resized")
     eq(s.command, "ACTIONBUTTON1", "binding command")
     eq(M.state[MultiBarBottomLeftButton2].command, "MULTIACTIONBAR1BUTTON2", "bar 2 command")
     eq(M.state[StanceButton3].command, "SHAPESHIFTBUTTON3", "stance command")
@@ -156,7 +163,13 @@ return {
     eq(M.shortKey("SHIFT-1"), "S1", "shift")
     eq(M.shortKey("CTRL-SHIFT-Q"), "CSQ", "two modifiers")
     eq(M.shortKey("ALT-BUTTON4"), "AM4", "mouse button")
-    eq(M.shortKey("MOUSEWHEELUP"), "WU", "wheel")
+    eq(M.shortKey("MOUSEWHEELUP"), "W↑", "wheel up")
+    eq(M.shortKey("CTRL-MOUSEWHEELDOWN"), "CW↓", "ctrl wheel down")
+    eq(M.shortKey("META-MOUSEWHEELUP"), "CmdW↑", "command, never Cm")
+    eq(M.shortKey("MINUS"), "-", "minus key")
+    eq(M.shortKey("SHIFT-EQUALS"), "S=", "shift equals")
+    eq(M.shortKey("PAGEDOWN"), "PgDn", "page down")
+    eq(M.shortKey("UP"), "↑", "arrow key")
     eq(M.shortKey("NUMPAD3"), "N3", "numpad")
     eq(M.shortKey("SHIFT--"), "S-", "shift minus")
     eq(M.shortKey("="), "=", "equals")
@@ -182,79 +195,102 @@ return {
     E.set("bars.hotkeys", true)
 
     -- Layout maths -------------------------------------------------------------------------------------------------
-    local points, w, h = M.grid(12, 12, 31, 3, 198)
-    eq(w, 600, "split row width")
-    eq(h, 31, "one row")
-    eq(points[6][1], 170, "button 6 left of the gap")
-    eq(points[7][1] - (points[6][1] + 31), 198, "split gap between 6 and 7")
-    points, w, h = M.grid(12, 6, 31, 3, 0)
-    eq(w, 6 * 31 + 5 * 3, "two rows of six")
-    eq(h, 65, "two rows high")
-    eq(points[7][2], -34, "button 7 starts row two")
-    points, w, h = M.grid(12, 1, 31, 3, 198)
-    eq(w, 31, "split ignored on a column")
-    eq(h, 405, "column of twelve")
-    eq(WaiBar1:GetWidth(), 600, "Bar 1 split around the ring")
-    eq(select(4, ActionButton7:GetPoint(1)), 399, "button 7 right of the ring")
-    -- Four bars round the ring, none on the screen's edges: each a split row, stacked 34 apart,
-    -- bar 1 on top; on each row buttons 1-6 sit left of the ring and 7-12 right, in order.
-    local ys = {}
-    for i = 1, 4 do
-      local bar = _G["WaiBar" .. i]
-      ok(bar:IsShown(), "bar " .. i .. " shown by default")
-      eq(bar:GetWidth(), 600, "bar " .. i .. " split around the ring")
-      local point, _, rel, x, y = E.movers["Bar" .. i]:GetPoint(1)
-      eq(point .. rel, "BOTTOMBOTTOM", "bar " .. i .. " at the bottom")
-      eq(x, 0, "bar " .. i .. " centred")
-      ys[i] = y
+    local points, w, h = M.grid(12, 12, 32, 4)
+    eq(w, 12 * 32 + 11 * 4, "one row of twelve")
+    eq(h, 32, "one row high")
+    eq(points[12][1], 11 * 36, "button 12 last")
+    points, w, h = M.grid(12, 6, 32, 4)
+    eq(w, 6 * 32 + 5 * 4, "two rows of six")
+    eq(h, 68, "two rows high")
+    eq(points[7][2], -36, "button 7 starts row two")
+    eq(points[7][1], 0, "under button 1")
+    points, w, h = M.grid(12, 1, 32, 4)
+    eq(w, 32, "a column")
+    eq(h, 12 * 32 + 11 * 4, "column of twelve")
+
+    -- Each 12-button bar is one whole row on one side of the ring, reading 1 to 12 left to right:
+    -- bar 1 left and bar 2 right on the upper row, bar 3 under bar 1 and bar 4 under bar 2.
+    local CL = E.cluster
+    local sides = { Bar1 = { "BOTTOMRIGHT", -CL.side, CL.row1 }, Bar2 = { "BOTTOMLEFT", CL.side, CL.row1 }, Bar3 = { "BOTTOMRIGHT", -CL.side, CL.row2 }, Bar4 = { "BOTTOMLEFT", CL.side, CL.row2 } }
+    for name, want in pairs(sides) do
+      local point, _, rel, x, y = E.movers[name]:GetPoint(1)
+      eq(point, want[1], name .. " beside the ring")
+      eq(rel, "BOTTOM", name .. " at the bottom")
+      eq(x, want[2], name .. " clear of the ring")
+      eq(y, want[3], name .. " row")
+      eq(_G["Wai" .. name]:GetWidth(), CL.width, name .. " one whole row")
+      ok(_G["Wai" .. name]:IsShown(), name .. " shown")
     end
-    ok(ys[1] - ys[2] == 34 and ys[2] - ys[3] == 34 and ys[3] - ys[4] == 34, "rows stacked 34 apart, bar 1 on top")
-    for _, m in pairs(E.movers) do
-      local point = m:GetPoint(1)
-      if m.frame and m.frame.GetName and tostring(m.frame:GetName()):match("^WaiBar") then
-        ok(not tostring(point):find("RIGHT") and not tostring(point):find("LEFT"), m.name .. " not on a screen edge")
-      end
-    end
+    ok(CL.row1 - CL.row2 == CL.button + CL.gap, "rows one button and a gap apart")
     for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton" }) do
-      local last = -1
       for i = 1, 12 do
-        local x = select(4, _G[prefix .. i]:GetPoint(1))
-        ok(x > last, prefix .. i .. " right of " .. prefix .. (i - 1))
-        last = x
-        if i <= 6 then ok(x + 31 <= 201, prefix .. i .. " left of the ring") else ok(x >= 399, prefix .. i .. " right of the ring") end
+        local _, rel, _, x, y = _G[prefix .. i]:GetPoint(1)
+        eq(x, (i - 1) * 36, prefix .. i .. " in order, 1 to 12 left to right")
+        eq(y, 0, prefix .. i .. " on the bar's one row")
+        ok(rel and rel:GetName():match("^WaiBar"), prefix .. i .. " on its wai bar")
       end
     end
+    -- Bars 5 and 6: columns on the right edge, shown on mouseover.
+    for _, name in ipairs({ "Bar5", "Bar6" }) do
+      local point, _, rel = E.movers[name]:GetPoint(1)
+      eq(point .. rel, "TOPRIGHTTOPRIGHT", name .. " on the right edge")
+      eq(_G["Wai" .. name]:GetWidth(), 32, name .. " a column")
+      eq(E.get("bars." .. name:lower() .. ".visibility"), "mouseover", name .. " hover only")
+      eq(_G["Wai" .. name]:GetAlpha(), 0, name .. " invisible at rest")
+    end
+    eq(select(4, E.movers.Bar6:GetPoint(1)), -48, "bar 6 beside bar 5")
+    eq(_G.MultiBarLeftButton12:GetPoint(1), "TOPLEFT", "bar 5's buttons placed")
+    eq(select(5, _G.MultiBarLeftButton12:GetPoint(1)), -11 * 36, "bar 5 reads top to bottom")
     -- Bars 3 and 4 keep their own pages and bindings.
     eq(MultiBarRightButton1:GetAttribute("actionpage"), 3, "bar 4 keeps its page")
     eq(M.state[MultiBarBottomRightButton1].command, "MULTIACTIONBAR2BUTTON1", "bar 3 binds as MULTIACTIONBAR2")
     eq(M.state[MultiBarRightButton1].command, "MULTIACTIONBAR3BUTTON1", "bar 4 binds as MULTIACTIONBAR3")
     eq(WaiStanceBar:GetWidth(), 3 * 24 + 2 * 3, "stance bar sized to known forms")
-    eq(WaiPetBar:GetWidth(), 5 * 24 + 4 * 3, "pet bar two rows of five, inside the gap over the ring")
+    eq(WaiPetBar:GetWidth(), 5 * 24 + 4 * 3, "pet bar two rows of five")
     eq(StanceButton4:GetParent(), E.hidden, "unused stance slots parked")
-    ok(E.set("bars.bar1.split", 0), "split off")
-    eq(WaiBar1:GetWidth(), 12 * 31 + 11 * 3, "no split")
+    ok(E.set("bars.bar1.perRow", 6), "two rows of six")
+    eq(select(5, ActionButton7:GetPoint(1)), -36, "button 7 under button 1")
+    E.set("bars.bar1.perRow", 12)
     ok(E.set("bars.bar1.buttons", 10), "fewer buttons")
     eq(ActionButton11:GetParent(), E.hidden, "extra buttons parked")
     E.set("bars.bar1.buttons", 12)
-    E.set("bars.bar1.split", 198)
     eq(ActionButton11:GetParent(), MainActionBar, "buttons come back")
+    -- One bar each side: bars 3 and 4 off.
+    E.set("bars.bar3.enabled", false)
+    ok(not WaiBar3:IsShown(), "bar 3 off")
+    E.set("bars.bar3.enabled", true)
+
+    -- Whatever re-anchors a button (Blizzard's grid layout in its Edit Mode row order, a re-parent),
+    -- the next frame puts it back.
+    ActionButton1:ClearAllPoints()
+    ActionButton1:SetPoint("BOTTOMLEFT", MainActionBar, "BOTTOMLEFT", 6 * 36, 36)
+    W.tick(0.01)
+    eq(select(2, ActionButton1:GetPoint(1)), WaiBar1, "foreign anchor undone")
+    eq(select(4, ActionButton1:GetPoint(1)), 0, "button 1 back first")
+    MultiBarBottomLeftButton9:SetParent(MultiBarBottomLeft)
+    W.tick(0.01)
+    eq(MultiBarBottomLeftButton9:GetParent(), WaiBar2, "foreign parent undone")
+    eq(MainActionBar:GetPoint(1), "ALL", "main bar pinned over Bar 1")
 
     -- Blizzard re-laying out a parked bar is undone --------------------------------------------------------------
     MultiBarBottomLeft:UpdateGridLayout()
+    W.tick(0.01)
     eq(select(2, MultiBarBottomLeftButton3:GetPoint(1)), WaiBar2, "grid layout hook restores our anchor")
     EditModeManagerFrame:ExitEditMode()
+    W.tick(0.01)
     eq(select(2, MultiBarBottomLeftButton3:GetPoint(1)), WaiBar2, "Edit Mode exit restores our anchor")
 
     -- Options wait for combat ---------------------------------------------------------------------------------------
     W.combat(true)
     ok(E.set("bars.bar2.size", 36), "set in combat")
-    eq(MultiBarBottomLeftButton1:GetWidth(), 31, "not applied in combat")
+    eq(MultiBarBottomLeftButton1:GetWidth(), 32, "not applied in combat")
     MultiBarBottomLeft:UpdateGridLayout()
+    W.tick(0.01)
     eq(select(2, MultiBarBottomLeftButton3:GetPoint(1)), MultiBarBottomLeft, "Blizzard's combat layout waits too")
     W.combat(false)
     eq(MultiBarBottomLeftButton1:GetWidth(), 36, "applied after combat")
     eq(select(2, MultiBarBottomLeftButton3:GetPoint(1)), WaiBar2, "layout restored after combat")
-    E.set("bars.bar2.size", 31)
+    E.set("bars.bar2.size", 32)
 
     -- Visibility -------------------------------------------------------------------------------------------------------
     E.set("bars.bar2.visibility", "hidden")
@@ -264,15 +300,23 @@ return {
     eq(WaiPetBar.drivers.visibility, "[pet] show; hide", "pet bar follows the pet")
     E.set("bars.pet.visibility", "combat")
     eq(WaiPetBar.drivers.visibility, "[combat,pet] show; hide", "pet in combat")
-    E.set("bars.pet.visibility", "always")
+    E.set("bars.pet.visibility", "mouseover")
+    W.tick(0.1, 3)
+    eq(WaiPetBar:GetAlpha(), 0, "pet bar hidden until pointed at")
+    WaiUnitPet.scripts.OnEnter(WaiUnitPet)
+    eq(WaiPetBar:GetAlpha(), 1, "pointing at the pet shows its bar")
+    WaiUnitPet.scripts.OnLeave(WaiUnitPet)
+    W.tick(0.1, 3)
+    eq(WaiPetBar:GetAlpha(), 0, "and it fades once the pointer leaves")
     E.set("bars.bar2.visibility", "mouseover")
     eq(WaiBar2.drivers.visibility, nil, "driver dropped")
     ok(WaiBar2:IsShown(), "shown for mouseover")
-    eq(WaiBar2:GetAlpha(), 0, "invisible until pointed at")
+    W.tick(0.1, 3)
+    eq(WaiBar2:GetAlpha(), 0, "invisible until pointed at, after a short fade")
     MultiBarBottomLeftButton4.scripts.OnEnter(MultiBarBottomLeftButton4)
     eq(WaiBar2:GetAlpha(), 1, "appears on mouseover")
     MultiBarBottomLeftButton4.scripts.OnLeave(MultiBarBottomLeftButton4)
-    W.tick(0.1)
+    W.tick(0.1, 3)
     eq(WaiBar2:GetAlpha(), 0, "gone once the pointer leaves")
     W.fire("ACTIONBAR_SHOWGRID")
     eq(WaiBar2:GetAlpha(), 1, "shown while dragging a spell")
@@ -281,19 +325,54 @@ return {
     E.set("bars.bar5.enabled", false)
     ok(not WaiBar5:IsShown(), "disabled bar hidden")
     E.set("bars.fade", true)
+    W.tick(0.1, 3)
     eq(WaiBar1:GetAlpha(), 0.35, "faded out of combat")
     W.combat(true)
     eq(WaiBar1:GetAlpha(), 1, "full in combat")
     W.combat(false)
     E.set("bars.fade", false)
+    W.tick(0.1, 3)
     eq(WaiBar1:GetAlpha(), 1, "fade off")
     W.forms = 0
     W.fire("UPDATE_SHAPESHIFT_FORMS")
+    W.tick(0.01)
     ok(not WaiStanceBar:IsShown(), "no forms, no stance bar")
     W.forms = 3
     W.fire("UPDATE_SHAPESHIFT_FORMS")
+    W.tick(0.01)
     ok(WaiStanceBar:IsShown(), "stance bar back")
     eq(WaiMicroBar:GetAlpha(), 0, "micro menu hidden until mouseover")
+    eq(WaiBagBar:GetAlpha(), 0, "bag bar hidden until mouseover")
+
+    -- wai's own micro menu and bag bar ----------------------------------------------------------------------------
+    local micro = M.menus.micro
+    eq(#micro.buttons, #M.MICRO, "a button per panel")
+    local char = micro.buttons[1]
+    ok(char.template:find("SecureActionButtonTemplate"), "character opens through a secure click")
+    eq(char:GetAttribute("type"), "click", "clicks Blizzard's button")
+    eq(char:GetAttribute("clickbutton"), CharacterMicroButton, "the character button")
+    local map
+    for _, b in ipairs(micro.buttons) do if b.item.key == "map" then map = b end end
+    ok(map and map:GetScript("OnClick"), "the map button opens wai's map")
+    eq(#M.menus.bags.slots, 4, "four bag slots")
+    ok(M.menus.bags.backpack, "and the backpack")
+
+    -- Pet bar: no Blizzard art, wai's own states -----------------------------------------------------------------
+    M.smallStates()
+    local p1, p4, p5 = M.state[PetActionButton1], M.state[PetActionButton4], M.state[PetActionButton5]
+    ok(p1.active.edges[1]:IsShown(), "the active command has a gold line")
+    ok(p4.auto:IsShown(), "autocast dot")
+    eq(p4.auto.color[1], E.C.gold[1], "gold while autocasting")
+    ok(p5.auto:IsShown() and p5.auto.color[4] < 1, "a dim dot when it could autocast")
+    ok(not p1.auto:IsShown(), "no dot on commands")
+    local checked = PetActionButton1:GetCheckedTexture()
+    ok(not checked or checked:GetAlpha() == 0, "no gold checked square")
+
+    -- Empty slots are faint outlines --------------------------------------------------------------------------------
+    M.empties()
+    ok(M.state[ActionButton12].isEmpty, "slot 12 is empty")
+    ok(M.state[ActionButton12].border.edges[1].color[4] < 0.6, "faint outline")
+    ok(not M.state[ActionButton1].isEmpty, "slot 1 has an action")
 
     -- Range, power and proc tints -----------------------------------------------------------------------------------
     local red, blue = E.get("bars.rangeColor"), E.get("bars.manaColor")
@@ -357,15 +436,10 @@ return {
     for _, name in ipairs({ "Bar1", "Bar2", "Bar3", "Bar4", "Bar5", "Bar6", "StanceBar", "PetBar", "MicroBar", "BagBar", "VehicleExit" }) do
       ok(E.movers[name], "mover " .. name)
     end
-    local m = E.movers.Bar1
-    eq(m.default[1], "BOTTOM", "Bar1 point")
-    eq(m.default[4], 110, "Bar1 height")
-    eq(E.movers.Bar2.default[4], 76, "Bar2 under it")
-    eq(E.movers.Bar3.default[4], 42, "Bar3 under bar 2")
-    eq(E.movers.Bar4.default[4], 8, "Bar4 at the bottom")
-    eq(E.movers.PetBar.default[4], 218, "pet bar above the cast bar")
-    eq(E.movers.PetBar.default[3], 0, "pet bar centred, clear of the pet's plate")
-    eq(E.movers.StanceBar.default[4], 276, "stance bar above the pet bar")
+    eq(E.movers.PetBar.default[1], "BOTTOMRIGHT", "pet bar at the outer end of the right side")
+    eq(E.movers.PetBar.default[3], CL.outer, "pet bar flush with bar 2's outer edge")
+    eq(E.movers.StanceBar.default[3], -CL.outer, "stance bar flush with bar 1's outer edge")
+    eq(E.movers.MicroBar.default[1], "TOPRIGHT", "micro menu top right")
     ok(E.set("movers.Bar1", { "BOTTOM", "BOTTOM", 0, 100 }), "agent moves Bar1")
     eq(WaiBar1:GetPoint(1), "BOTTOM", "Bar1 follows its mover")
     E.set("movers.Bar1", false)
@@ -373,10 +447,10 @@ return {
     -- The options page and what the agent reads ----------------------------------------------------------------------
     E.options("bars")
     ok(#W.texts("Show key bindings") == 1, "general options drawn")
-    ok(#W.texts("Middle gap") >= 2, "per-bar options drawn")
+    ok(#W.texts("Buttons per row") >= 2, "per-bar options drawn")
     _G.WaiUIOptions:Hide()
-    ok(E.describe("bars"):find("bars.bar1.split"), "agent sees the split option")
+    ok(E.describe("bars"):find("bars.bar1.perRow"), "agent sees the layout options")
     E.resetProfile("bars")
-    eq(WaiBar1:GetWidth(), 600, "reset restores the default layout")
+    eq(WaiBar1:GetWidth(), CL.width, "reset restores the default layout")
   end,
 }

@@ -18,3 +18,4 @@ apps/cli/dist/
 .turbo/
 .cache/
 *.pid
+apps/addon/.render/

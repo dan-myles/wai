@@ -129,7 +129,10 @@ return {
     test:SetPoint("CENTER", Minimap, "CENTER", 80, 0) -- LibDBIcon re-placing it
     t.eq(select(2, test:GetPoint(1)), M.flyout, "stays in the flyout")
     local late = CreateFrame("Button", "LibDBIcon10_Late", Minimap)
+    -- The login re-scans are timers; earlier suites may already have ticked past them, so run the
+    -- scan they'd run.
     W.tick(1, 6)
+    M.collect()
     t.eq(late:GetParent(), M.flyout, "late buttons gathered")
     E.set("maps.buttons", "orbit")
     t.eq(test:GetParent(), Minimap, "orbit hands it back to the map")

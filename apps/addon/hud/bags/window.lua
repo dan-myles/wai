@@ -26,12 +26,7 @@ local function relabel(b, text)
     b:SetWidth(math.ceil(b.label:GetStringWidth()) + 24)
 end
 
-local function invSlot(bag)
-    local f = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
-    if not f then return nil end
-    local ok, id = pcall(f, bag)
-    if ok then return id end
-end
+local invSlot = B.invSlot
 
 -- One equipped-bag slot: drop a bag on it to equip, drag it off, hover to light up its items.
 local function bagSlot(w, parent, bag, index)

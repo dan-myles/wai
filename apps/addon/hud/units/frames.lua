@@ -335,7 +335,7 @@ local function buildTarget()
     addAuras(b)
     b:on("PLAYER_TARGET_CHANGED", function(self) self:Refresh() end)
     M.target = b
-    E.mover(b, "Target", "Target", { "TOP", "TOP", 0, -62 })
+    E.mover(b, "Target", "Target", { "TOP", "TOP", 0, -50 })
 
     M.targetCast = M.castbar("target", UIParent, castConf("target"))
     E.mover(M.targetCast, "TargetCastbar", "Target cast bar", { "TOP", "TOP", 0, -130 })
@@ -477,7 +477,7 @@ local function buildBoss()
         holder.frames[i] = b
     end
     M.boss = holder
-    E.mover(holder, "Boss", "Boss", { "RIGHT", "RIGHT", -60, 120 })
+    E.mover(holder, "Boss", "Boss", { "RIGHT", "RIGHT", -280, 120 })
 end
 
 local function applyBoss(db)

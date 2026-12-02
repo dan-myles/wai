@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.4-nightly.26 (2026-12-02)
+
+**Restart the game client fully** (not just `/reload`): this adds new addon files (the pet bar's look,
+wai's own micro menu and bag bar) and textures. Until you restart, the micro menu and bag bar are
+missing.
+
+- Action bars are in order and stay that way. Each bar is one whole row on one side of the minimap
+  ring, reading 1 to 12 left to right: bar 1 (1 to =) left, bar 2 (Shift) right, bar 3 under bar 1,
+  bar 4 under bar 2. Bars are no longer split down the middle round the ring. Whatever re-anchors a
+  button (Blizzard's grid layout, which laid them out in its Edit Mode row order, filled bottom-up),
+  wai puts it back on the next frame.
+- Bars 5 and 6 are columns on the screen's right edge, hidden until you point at them.
+- Key labels read cleanly: `-` and `=`, `S1`, `C=`, `CW↑` for Ctrl + wheel up, `M4`; never `CmWU`.
+- Buttons have a hairline edge, an inner shadow and a gold hairline on hover; empty slots are faint
+  outlines that light up while you drag a spell.
+- The pet bar has no gold squares or corner brackets: the active command gets a gold line and
+  autocast a gold dot. It stays hidden until you point at it or your pet; its keys always work.
+- wai's own micro menu (character, spellbook, talents, quests, social, map, menu) and bag bar
+  (backpack with free slots, bag slots) sit top right, shown on mouseover.
+- Blizzard's pet frame (and the other unit frames wai replaces) can't come back: when the game
+  re-parents or re-shows one, wai hides it again.
+- Bar positions saved by older versions are reset once to the new layout.
+
 ## 0.9.4-nightly.25 (2026-12-02)
 
 `/reload` is enough.

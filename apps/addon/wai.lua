@@ -444,6 +444,15 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     settings = { function() SettingsPanel:Open() end, panel("SettingsPanel"), panel("InterfaceOptionsFrame") },
     addons = { panel("AddonList") },
     gamemenu = { panel("GameMenuFrame") },
+    -- The Esc menu's Edit Mode button, clicked as the player would (wai's edit mode with the UI on).
+    editmode = { function()
+        ShowUIPanel(GameMenuFrame)
+        local cover = _G.WaiEditModeMenuCover
+        if not (cover and cover:IsShown()) then error("no wai cover on the Edit Mode button", 0) end
+        cover:Click()
+    end },
+    -- Blizzard's Edit Mode opened directly: with the wai UI on, wai closes it and opens its own.
+    blizzeditmode = { panel("EditModeManagerFrame") },
     calendar = { call("ToggleCalendar") },
     achievements = { call("ToggleAchievementFrame") },
     dressup = { panel("DressUpFrame") },

@@ -37,6 +37,8 @@ export const WINDOWS = [
   "settings",
   "addons",
   "gamemenu",
+  "editmode",
+  "blizzeditmode",
   "calendar",
   "achievements",
   "dressup",

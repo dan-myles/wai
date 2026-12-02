@@ -280,6 +280,10 @@ local function stubLog(W)
   local search = CreateFrame("EditBox", nil, list)
   for _, k in ipairs({ "Left", "Middle", "Right" }) do tex(search, k) end
   list.SearchBox = search
+  -- The quest count: a backdrop box.
+  local count = CreateFrame("Frame", nil, list)
+  list.QuestCountFrame = count
+  for _, k in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "Center" }) do tex(count, k) end
   local function header(s)
     local b = CreateFrame("Button", nil, list)
     tex(b)
@@ -598,6 +602,7 @@ return {
     t.eq(d.ShareButton.waiSkin, "button", "share skinned")
     t.ok(d.CompleteQuestFrame.CompleteButton.waiPrimary, "complete from the log is the call to action")
     t.eq(QuestScrollFrame.SearchBox.waiSkin, "edit", "search is an inset field")
+    t.eq(QuestScrollFrame.QuestCountFrame.waiSkin, "plate", "quest count's bronze box is a hairline inset")
     clean(log, "quest log")
 
     local pop = _G.QuestLogPopupDetailFrame

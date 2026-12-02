@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4-nightly.30 (2026-12-02)
+
+`/reload` is enough.
+
+- Quest log: the quest count above the list loses its bronze frame for a hairline box.
+
 ## 0.9.4-nightly.29 (2026-12-02)
 
 Needs the full client restart nightly.26 asked for (the ring's new textures); after that, `/reload`.

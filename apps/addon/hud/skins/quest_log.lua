@@ -100,6 +100,25 @@ local function details(d)
     K.walk(d)
 end
 
+-- Boxes drawn with a NineSlice or a backdrop (the quest count): the bronze frame goes, a hairline over
+-- a faint inset takes its place.
+local BACKDROP = { "Center", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "TopLeftCorner", "TopRightCorner",
+    "BottomLeftCorner", "BottomRightCorner" }
+local function plates(f, depth)
+    if not f or not f.GetChildren or depth > 4 then return end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not (c.waiSkin or c.waiSkip or (c.IsForbidden and c:IsForbidden()) or K.secure(c)) then
+            if K.key(c, "NineSlice") or K.key(c, "TopLeftCorner") then
+                c.waiSkin = "plate"
+                K.hide(K.key(c, "NineSlice"))
+                for _, k in ipairs(BACKDROP) do K.hide(K.key(c, k)) end
+                c.waiBorder = K.border(c, nil, C.line, alpha(C.inset, 0.6))
+            end
+            plates(c, depth + 1)
+        end
+    end
+end
+
 local function questMap(f)
     K.hide(K.key(f, "Background"))
     K.hide(K.key(f, "VerticalSeparator"))
@@ -120,6 +139,7 @@ local function questMap(f)
         K.scroll(K.key(list, "ScrollBar"))
         K.edit(K.key(list, "SearchBox"))
     end
+    plates(list, 0)
     for _, k in ipairs({ "QuestsTab", "EventsTab", "MapLegendTab" }) do sideTab(K.key(f, k)) end
     details(K.key(f, "DetailsFrame"))
     K.hook("QuestLogQuests_Update", rows)
@@ -145,6 +165,9 @@ local function popup(f)
     end
     K.walk(f)
 end
+
+-- Dev mode: Forever's real layout of the log, for checking this skin against (WaiDB.devFrames).
+K.devDump({ "QuestMapFrame", "QuestLogPopupDetailFrame" })
 
 M.add("questlog", {
     label = "Quest log",

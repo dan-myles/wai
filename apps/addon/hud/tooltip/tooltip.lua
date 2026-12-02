@@ -39,7 +39,7 @@ local M = E.module("tooltip", {
     },
     options = {
         { title = "Position", rows = {
-            { key = "anchor", type = "select", values = { { "mover", "Bottom right" }, { "cursor", "At the cursor" } }, label = "Anchor", hint = "Where tooltips for the world and unit frames appear. Move the bottom-right spot in Edit layout." },
+            { key = "anchor", type = "select", values = { { "mover", "Bottom right" }, { "cursor", "At the cursor" } }, label = "Anchor", hint = "Where tooltips for the world and unit frames appear. Move the bottom-right spot in edit mode." },
             { key = "cursorOOC", type = "toggle", label = "Cursor only out of combat", hint = "In combat, cursor tooltips go back to their fixed spot so they don't cover the fight." },
             { key = "hideCombat", type = "select", values = { { "none", "Never" }, { "units", "Unit tooltips" }, { "all", "All tooltips" } }, label = "Hide in combat" },
         } },

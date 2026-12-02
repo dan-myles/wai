@@ -19,10 +19,12 @@ local function setter(path, row)
     end
 end
 
--- One schema row as a theme.lua control.
-local function control(parent, m, row)
+-- One schema row as a theme.lua control. `wrap(path, set)` lets edit mode's inspector see each change
+-- (for undo) before it goes through.
+local function control(parent, m, row, wrap)
     local path = E.nameOf(m) .. "." .. row.key
     local o = { label = row.label, hint = row.hint, get = function() return E.get(path) end, set = setter(path, row) }
+    if wrap then o.set = wrap(path, o.set) end
     if row.type == "toggle" then return T.toggle(parent, o) end
     if row.type == "range" then
         o.min, o.max, o.step = row.min, row.max, row.step
@@ -39,6 +41,8 @@ local function control(parent, m, row)
         return T.dropdown(parent, o)
     end
 end
+
+E.control = control
 
 local function sectionLabel(parent, text, y)
     local label = T.label(parent, "display", 10, C.goldDim)
@@ -123,7 +127,7 @@ local function generalPage()
     })
     rows[#rows + 1] = master
     y = place(page, master, y)
-    local edit = T.button(page, "outline", "Edit layout", { height = 30, radius = 8, onClick = function()
+    local edit = T.button(page, "outline", "Edit mode", { height = 30, radius = 8, onClick = function()
         window:Hide()
         E.unlock(true)
     end })
@@ -317,6 +321,7 @@ SLASH_WAIUI1 = "/wui"
 SlashCmdList.WAIUI = ns.core.guard(function(msg)
     msg = strtrim(msg or ""):lower()
     if msg == "move" or msg == "edit" then return E.unlock(not E.unlocked()) end
+    if msg == "undo" then return E.undo() end
     if msg == "install" or msg == "setup" then return E.install and E.install() end
     if msg == "reset" then return E.resetProfile() end
     E.options(E.modules[msg] and msg or nil)

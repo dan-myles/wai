@@ -2,6 +2,7 @@
 	<Script file="engine.lua"/>
 	<Script file="style.lua"/>
 	<Script file="movers.lua"/>
+	<Script file="editmode.lua"/>
 	<Script file="options.lua"/>
 	<Script file="layout.lua"/>
 	<Script file="install.lua"/>

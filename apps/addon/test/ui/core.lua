@@ -56,7 +56,7 @@ return {
     t.ok(not E.set("movers.Nope", { "LEFT", "LEFT", 0, 0 }), "unknown mover refused")
     E.unlock(true)
     t.eq(m:GetAlpha(), 1, "edit mode shows movers")
-    t.ok(#W.texts("Edit layout") == 1, "toolbar shown")
+    t.ok(#W.texts("^Edit mode$") == 1, "toolbar shown")
     W.combat(true)
     t.ok(not E.unlocked(), "combat locks movers")
     W.combat(false)

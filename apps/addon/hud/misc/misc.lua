@@ -22,7 +22,7 @@ local M = E.module("misc", {
     options = {
         { title = "Loot", rows = {
             { key = "loot", type = "toggle", reload = true, label = "wai loot window", hint = "Replaces the default loot window. Click an item to take it." },
-            { key = "lootCursor", type = "toggle", label = "Open at the cursor", hint = "Off: it opens where you put it in Edit layout." },
+            { key = "lootCursor", type = "toggle", label = "Open at the cursor", hint = "Off: it opens where you put it in edit mode." },
             { key = "rolls", type = "toggle", reload = true, label = "wai loot rolls", hint = "Need, Greed and Pass on group loot, in wai's style." },
         } },
         { title = "Away", rows = {

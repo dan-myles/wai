@@ -384,9 +384,13 @@ E.on("PLAYER_LOGIN", function()
     for _, m in ipairs(E.list) do
         local name = names[m]
         if E.enabled(name) and m.Initialize then
+            -- Movers made while a part starts belong to it: edit mode's inspector shows its options.
+            E.initializing = name
             local ok, err = pcall(m.Initialize, m)
+            E.initializing = nil
             if ok then m.running = true else ns.core.report("ui " .. name .. ": " .. tostring(err)) end
         end
     end
     if E.placeMovers then E.placeMovers() end
+    if E.takeOverEditMode then guard(E.takeOverEditMode)() end
 end)

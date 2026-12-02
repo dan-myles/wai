@@ -56,8 +56,21 @@ local function inboxPaint()
 end
 
 -- Letters are written on stationery: it goes, and their text turns off-white on a recessed panel.
+-- OpenMailBodyText is a SimpleHTML: colour and font are per text type, and Forever's SetTextColor is
+-- (textType, color[, a]) with a Color (a FontString's r, g, b throws). Older clients take r, g, b.
+local function body(html)
+    if not html then return end
+    if not (html.GetObjectType and html:GetObjectType() == "SimpleHTML") then return K.paint(html, C.text) end
+    local c = C.text
+    if not (CreateColor and pcall(html.SetTextColor, html, "P", CreateColor(c[1], c[2], c[3], 1))) then
+        pcall(html.SetTextColor, html, "P", c[1], c[2], c[3])
+    end
+    pcall(html.SetFontObject, html, "P", T.font("regular", 13))
+end
+
 local function letters()
-    K.ink({ "OpenMailBodyText", "SendMailBodyEditBox", "OpenMailInvoiceItemLabel", "OpenMailSubject" }, C.text)
+    body(_G.OpenMailBodyText)
+    K.ink({ "SendMailBodyEditBox", "OpenMailInvoiceItemLabel", "OpenMailSubject" }, C.text)
     K.ink({ "OpenMailSender.Name" }, C.gold)
     for _, n in ipairs({ "OpenStationeryBackgroundLeft", "OpenStationeryBackgroundRight", "SendStationeryBackgroundLeft",
         "SendStationeryBackgroundRight" }) do K.hide(_G[n]) end

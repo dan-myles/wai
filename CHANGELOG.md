@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.23 (2026-12-02)
+
+`/reload` is enough.
+
+- Opening a letter no longer throws a wai error: the letter's text is a SimpleHTML, which takes a
+  Color per text type on Forever, so its off-white now applies.
+
 ## 0.9.4-nightly.22 (2026-12-02)
 
 `/reload` is enough (after the restart nightly.19 asked for).

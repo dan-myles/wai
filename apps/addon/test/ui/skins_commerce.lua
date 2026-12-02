@@ -350,7 +350,14 @@ return {
     local letter = window("OpenMailFrame", "Letter", 0)
     local scroll = CreateFrame("ScrollFrame", "OpenMailScrollFrame", letter)
     art(scroll)
-    fs(scroll, nil, "OpenMailBodyText", "Well met.")
+    -- The letter body is a SimpleHTML: like Forever's, SetTextColor is (textType, color[, a]) and
+    -- throws on anything else (a FontString's r, g, b).
+    local html = CreateFrame("SimpleHTML", "OpenMailBodyText", scroll)
+    html.colors = {}
+    html.SetTextColor = function(self, kind, c)
+      if type(kind) ~= "string" or type(c) ~= "table" then error("Usage: self:SetTextColor(textType, color [, a])") end
+      self.colors[kind] = { c.r, c.g, c.b }
+    end
     art(letter, nil, "BACKGROUND", "OpenStationeryBackgroundLeft")
     letter.OpenMailSender = CreateFrame("Frame", "OpenMailSender", letter)
     fs(letter.OpenMailSender, "Name", nil, "Brannoc")
@@ -384,7 +391,7 @@ return {
     t.eq(radio.waiSkin, "check", "send money / COD radio skinned")
     primary(_G.SendMailMailButton, "Send")
     t.eq(_G.SendMailCancelButton.waiSkin, "button", "Cancel is an outline button")
-    t.ok(same(_G.OpenMailBodyText.textColor, C.text), "letter text off-white")
+    t.ok(same(html.colors.P, C.text), "letter text off-white (SimpleHTML P)")
     t.ok(same(letter.OpenMailSender.Name.textColor, C.gold), "sender gold")
     t.eq(_G.OpenMailAttachmentButton1.waiSkin, "item", "letter attachments skinned")
     noArt(mail, "mail")

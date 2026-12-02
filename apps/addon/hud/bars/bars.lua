@@ -172,13 +172,28 @@ end
 
 -- Puts one button on its spot. Idempotent: the spot is remembered, so a Blizzard re-anchor can be
 -- told apart from ours and undone (M.pin).
+local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.05 end
+
+-- Whether a button already sits where we want it. Every call below only happens when something
+-- differs: touching a button Blizzard watches (its parent, anchor, size) can make its bar lay itself
+-- out again, and an unconditional re-place would then fight it forever.
+function M.at(b, frame, x, y)
+    if (b:GetNumPoints() or 0) ~= 1 then return false end
+    local point, rel, relPoint, px, py = b:GetPoint(1)
+    return point == "TOPLEFT" and rel == frame and relPoint == "TOPLEFT" and near(px, x) and near(py, y)
+end
+
 local function put(bar, b, x, y, size)
     M.spot[b] = { bar.frame, x, y }
-    b:SetParent(bar.parent or bar.frame)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", x, y)
-    b:SetScale(1)
-    b:SetSize(size, size)
+    local parent = bar.parent or bar.frame
+    if b:GetParent() ~= parent then b:SetParent(parent) end
+    if not M.at(b, bar.frame, x, y) then
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", x, y)
+    end
+    if b:GetScale() ~= 1 then b:SetScale(1) end
+    local w, h = b:GetSize()
+    if not (near(w, size) and near(h, size)) then b:SetSize(size, size) end
 end
 
 local function place(bar)
@@ -190,9 +205,12 @@ local function place(bar)
     if bar.parent then
         -- Bar 1's buttons stay children of Blizzard's main bar (they page through it). Pin that bar
         -- over ours at scale 1, so anything its own layout does stays inside our frame.
-        bar.parent:ClearAllPoints()
-        bar.parent:SetAllPoints(bar.frame)
-        bar.parent:SetScale(1)
+        local _, rel = bar.parent:GetPoint(1)
+        if rel ~= bar.frame or (bar.parent:GetNumPoints() or 0) ~= 2 then
+            bar.parent:ClearAllPoints()
+            bar.parent:SetAllPoints(bar.frame)
+        end
+        if bar.parent:GetScale() ~= 1 then bar.parent:SetScale(1) end
     end
     for i, b in ipairs(bar.buttons) do
         local p = i <= n and points[i]
@@ -353,6 +371,7 @@ function M:Update()
     -- Blizzard laid something out while we were placing (showing a button can run its bar's
     -- layout): go again, once, next frame.
     if self.dirty then M.relayout() end
+    if C_Timer then C_Timer.After(2, ns.core.guard(M.snapshot)) end
 end
 
 -- Blizzard re-laid out something (Edit Mode, a bar's grid layout, a button shown or hidden): put it
@@ -381,9 +400,8 @@ function M.pin(b)
     local function check(self)
         if M.placing then return end
         local spot = M.spot[self]
-        if not spot then return end
-        local _, rel, _, x, y = self:GetPoint(1)
-        if rel == spot[1] and x == spot[2] and y == spot[3] and (self:GetNumPoints() or 1) == 1 then return end
+        if not spot or M.at(self, spot[1], spot[2], spot[3]) then return end
+        M.trace(self, "SetPoint")
         M.relayout()
     end
     hooksecurefunc(b, "SetPoint", ns.core.guard(check))
@@ -391,8 +409,51 @@ function M.pin(b)
         if M.placing or not M.spot[self] then return end
         local bar = M.spot[self][1]
         local want = M.native[parent] and parent or bar
-        if parent ~= want then M.relayout() end
+        if parent ~= want then
+            M.trace(self, "SetParent")
+            M.relayout()
+        end
     end))
+end
+
+-- Dev mode only (wai settings → Developer): who moves our buttons. Each foreign re-anchor is logged
+-- with the button, where it went and the calling code, and two seconds after each layout pass the
+-- buttons' real anchors are snapshotted, all into WaiDB.devBars (saved on the next reload), so an
+-- agent can read Forever's own layout code at work. Off, this does nothing.
+local function dev()
+    return ns.settings and ns.settings.get and ns.settings.get("dev") == true and WaiDB ~= nil
+end
+
+local function anchorOf(b)
+    local point, rel, relPoint, x, y = b:GetPoint(1)
+    local name = type(rel) == "table" and rel.GetName and rel:GetName() or tostring(rel)
+    return ("%s %s %s %.1f %.1f (%d points)"):format(tostring(point), tostring(name), tostring(relPoint), tonumber(x) or 0, tonumber(y) or 0, b:GetNumPoints() or 0)
+end
+
+function M.trace(b, what)
+    if not dev() then return end
+    WaiDB.devBars = WaiDB.devBars or {}
+    local log = WaiDB.devBars.moves or {}
+    WaiDB.devBars.moves = log
+    if #log >= 60 then return end
+    log[#log + 1] = { at = GetTime(), button = b:GetName(), what = what, anchor = anchorOf(b),
+        stack = debugstack and debugstack(4, 8, 0) or nil }
+end
+
+function M.snapshot()
+    if not dev() then return end
+    local snap = {}
+    for _, bar in ipairs(M.bars) do
+        if bar.def.id == "bar1" or bar.def.id == "bar2" then
+            for i, b in ipairs(bar.buttons) do
+                local parent = b:GetParent()
+                snap[#snap + 1] = ("%s #%d parent=%s %s"):format(b:GetName() or "?", i, parent and parent.GetName and parent:GetName() or "?", anchorOf(b))
+            end
+        end
+    end
+    WaiDB.devBars = WaiDB.devBars or {}
+    WaiDB.devBars.snapshot = snap
+    WaiDB.devBars.at = GetTime()
 end
 
 -- Profiles saved before the 2026-12 layout put these bars elsewhere; their old spots would scatter

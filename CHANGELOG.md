@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.35 (2026-12-02)
+
+`/reload` is enough (the restart nightly.34 asked for still applies for its minimap texture).
+
+- Action bars only touch a button when it isn't where it belongs, so wai never sets Blizzard's bar
+  layout off itself; any layout Blizzard runs on its own is still undone.
+- Dev mode records what moves the action buttons (`WaiDB.devBars`), to pin down the bar order bug
+  still seen in game.
+
 ## 0.9.4-nightly.34 (2026-12-02)
 
 **Restart the game client fully** (one restart covers nightly.26 to here): this adds a minimap

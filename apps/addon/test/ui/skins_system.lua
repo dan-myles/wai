@@ -479,6 +479,11 @@ return {
     scrollbar(pop.IconSelector)
     local icons = scrollbox(pop.IconSelector)
     local icell = icons:add(cell)
+    -- An old-style numbered macro button, outside any ScrollBox.
+    local legacy = CreateFrame("CheckButton", "MacroButton1", mf)
+    _G.MacroButton1Icon = tex(legacy, nil, "ARTWORK")
+    tex(legacy, "Stone", "BACKGROUND")
+    states(legacy)
     W.addons = W.addons or {}
     W.addons.Blizzard_MacroUI = true
     W.fire("ADDON_LOADED", "Blizzard_MacroUI")
@@ -504,6 +509,14 @@ return {
     t.eq(bb.IconSelectorEditBox.waiSkin, "edit", "macro name field")
     t.ok(same(bb.OkayButton.waiBorder.fill.color, C.goldSoft), "picker Okay gold")
     t.eq(icell.waiSkin, "item", "icon grid cell")
+    t.eq(legacy.waiSkin, "item", "numbered macro button found outside a ScrollBox")
+    t.eq(legacy.Stone.alpha, 0, "its slot art hidden")
+    t.eq(_G.MacroButton1Icon.alpha, 1, "its icon kept")
+    local later = CreateFrame("Button", nil, mf.MacroSelector)
+    cell(later)
+    mf:Hide()
+    mf:Show()
+    t.eq(later.waiSkin, "item", "a cell made later skinned when the window shows")
     t.eq(pop.IconSelector.ScrollBar.waiSkin, "scroll", "icon grid scroll bar")
 
     -- Nothing protected was reached.

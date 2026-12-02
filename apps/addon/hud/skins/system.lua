@@ -285,6 +285,23 @@ local function iconCell(b)
     K.wash(b, 0.14)
 end
 
+-- Every icon cell under a window, however its grid is built (ScrollBox selector, MacroButton1..n):
+-- buttons with an icon and a selection texture, or the old numbered macro buttons. Re-run as the grid
+-- fills, since cells are made lazily.
+local function cells(f, depth)
+    depth = depth or 0
+    if not f or not f.GetChildren or depth > 8 then return end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not c.waiSkip and not (c.IsForbidden and c:IsForbidden()) and not K.secure(c) then
+            local t = c.GetObjectType and c:GetObjectType()
+            local n = c.GetName and c:GetName() or ""
+            local isCell = (t == "Button" or t == "CheckButton") and K.icon(c)
+                and (key(c, "SelectedTexture") or tostring(n):find("MacroButton%d+$"))
+            if isCell then iconCell(c) else cells(c, depth + 1) end
+        end
+    end
+end
+
 M.add("macro", {
     label = "Macros",
     frames = { "MacroFrame", "MacroPopupFrame" },
@@ -313,11 +330,15 @@ M.add("macro", {
                 K.scroll(key(selector, "ScrollBar"))
                 K.list(key(selector, "ScrollBox"), iconCell)
             end
+            f:HookScript("OnShow", guard(function() cells(f) end))
+            cells(f)
             K.walk(f)
             return
         end
         K.frame(f)
         K.tabs(f)
+        f:HookScript("OnShow", guard(function() cells(f) end))
+        K.hook("MacroFrame_Update", function() cells(f) end)
         K.item(_G.MacroFrameSelectedMacroButton)
         K.text(_G.MacroFrameSelectedMacroName, "display", 13, C.gold)
         K.text(_G.MacroFrameCharLimitText, "regular", 11, C.muted)
@@ -338,6 +359,7 @@ M.add("macro", {
             K.border(back, nil, C.line, C.inset)
         end
         K.paint(_G.MacroFrameText, C.text)
+        cells(f)
         K.walk(f)
     end,
 })

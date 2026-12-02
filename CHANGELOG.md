@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.32 (2026-12-02)
+
+`/reload` is enough.
+
+- The macro window finds its icon cells however the client builds the grid, and skins new ones each
+  time it opens: no stone slots behind macro icons.
+
 ## 0.9.4-nightly.31 (2026-12-02)
 
 `/reload` is enough.

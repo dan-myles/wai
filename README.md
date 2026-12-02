@@ -32,7 +32,7 @@
 ## Highlights
 
 <p align="center">
-  <img src="docs/assets/hud-concept.jpg" alt="The wai UI concept: a round minimap at bottom centre inside a health and power ring, action bars either side, the target at top centre under a compass, party on the left, chat bottom left and wai bottom right" width="100%">
+  <img src="docs/assets/hud-concept.jpg" alt="The wai UI concept: a round minimap at bottom centre inside a health and power ring, action bars either side, the target at top centre, party on the left, chat bottom left and wai bottom right" width="100%">
 </p>
 
 **The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels and reskinned Blizzard windows. wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wui move`) or open `/wui`. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).

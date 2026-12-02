@@ -102,20 +102,38 @@ local function paint(m)
     m.border:SetFill(T.alpha(C.goldSoft, on and 0.26 or 0.14))
 end
 
+local NUDGE = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+
+-- Arrow keys nudge the selected mover; every other key goes on to the game.
+local function nudge(self, key)
+    local d = NUDGE[key]
+    if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not d) end
+    if not d or InCombatLockdown() then return end
+    local p = anchorFor(self)
+    p[3], p[4] = p[3] + d[1], p[4] + d[2]
+    E.db.movers[self.name] = p
+    E.save()
+    place(self)
+end
+
+-- Only the selected mover listens to the keyboard. A key handler can switch keyboard input on by
+-- itself in this client, and a shown frame that takes keys without passing them on swallows every
+-- key (movement, chat, binds), so the handler exists only while a mover is selected.
 local function select(m)
     local old = selected
     selected = m
     if old then
+        old:SetScript("OnKeyDown", nil)
         old:EnableKeyboard(false)
         paint(old)
     end
     if m then
+        m:SetScript("OnKeyDown", nudge)
         m:EnableKeyboard(true)
+        if m.SetPropagateKeyboardInput then m:SetPropagateKeyboardInput(true) end
         paint(m)
     end
 end
-
-local NUDGE = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
 
 -- Puts `frame` on a mover called `name`. default: { point, relativePoint, x, y } against UIParent.
 function E.mover(frame, name, label, default)
@@ -132,8 +150,9 @@ function E.mover(frame, name, label, default)
     m.text = E.text(m, "display", 11, C.gold, { layer = "OVERLAY" })
     m.text:SetPoint("CENTER")
     m.text:SetText(label)
-    m:SetAlpha(0)
     m:EnableMouse(false)
+    m:EnableKeyboard(false)
+    m:Hide()
     m:SetScript("OnDragStart", function(self)
         if InCombatLockdown() then return end
         select(self)
@@ -160,16 +179,6 @@ function E.mover(frame, name, label, default)
     m:SetScript("OnLeave", function(self)
         paint(self)
         GameTooltip:Hide()
-    end)
-    m:SetScript("OnKeyDown", function(self, key)
-        local d = NUDGE[key]
-        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not d) end
-        if not d or InCombatLockdown() then return end
-        local p = anchorFor(self)
-        p[3], p[4] = p[3] + d[1], p[4] + d[2]
-        E.db.movers[self.name] = p
-        E.save()
-        place(self)
     end)
     E.movers[name] = m
     if E.db then place(m) end
@@ -242,7 +251,7 @@ function E.unlock(on)
     if grid then grid:SetShown(unlocked) end
     if not unlocked then select(nil) end
     for _, m in pairs(E.movers) do
-        m:SetAlpha(unlocked and 1 or 0)
+        m:SetShown(unlocked)
         m:EnableMouse(unlocked)
         if unlocked then paint(m) end
     end

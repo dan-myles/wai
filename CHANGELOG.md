@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.6 (2026-12-02)
+
+- Fixed: with the wai UI on, the keyboard stopped working (movement, chat, keybinds, window keys).
+  Its invisible edit-mode handles were catching every key. They now stay hidden outside edit mode,
+  and only the one you select listens for arrow keys. The tests now fail if anything visible
+  swallows keys.
+- The compass strip at the top of the wai UI is gone; wai's waypoint arrow is back on its own.
+
 ## 0.9.4-nightly.5 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files and textures).

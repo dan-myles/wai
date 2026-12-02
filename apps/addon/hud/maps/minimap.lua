@@ -2,7 +2,7 @@
 -- MinimapCluster into a wai holder on a mover, masked round with a hairline ring, a zone + clock chip
 -- inside its top edge, and the mail, tracking and queue indicators on badges just inside the rim.
 -- The units module draws its health/power ring around this holder, so nothing here reaches more than
--- a pixel past the map's edge. buttons.lua (addon buttons) and compass.lua extend the same module.
+-- a pixel past the map's edge. buttons.lua (addon buttons) extends the same module.
 
 local _, ns = ...
 local E = ns.E
@@ -14,7 +14,7 @@ local MASK = MEDIA .. "mask.tga"
 local FALLBACK_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local M = E.module("maps", {
-    label = "Minimap & compass",
+    label = "Minimap",
     order = 20,
     defaults = {
         size = 137,
@@ -25,7 +25,6 @@ local M = E.module("maps", {
         tracking = false,
         buttons = "flyout",
         waiTop = true,
-        compass = { enabled = true, width = 420, span = 300, waypoint = true, hideArrow = true },
     },
     options = {
         { title = "Minimap", rows = {
@@ -39,13 +38,6 @@ local M = E.module("maps", {
         { title = "Buttons", rows = {
             { key = "buttons", type = "select", values = { { "flyout", "In a flyout" }, { "orbit", "Around the map" } }, label = "Addon buttons", hint = "Gather other addons' minimap buttons behind one button on the ring, or leave them circling the map." },
             { key = "waiTop", type = "toggle", label = "wai on top", hint = "Keep wai's portrait at the top of the ring." },
-        } },
-        { title = "Compass", rows = {
-            { key = "compass.enabled", type = "toggle", label = "Compass", hint = "A heading strip across the top of the screen." },
-            { key = "compass.width", type = "range", min = 240, max = 900, step = 10, label = "Compass width" },
-            { key = "compass.span", type = "range", min = 90, max = 360, step = 15, label = "Degrees shown", hint = "How much of the horizon fits on the strip." },
-            { key = "compass.waypoint", type = "toggle", label = "Waypoint on the compass", hint = "Mark wai's waypoint on the strip, with its name and distance underneath." },
-            { key = "compass.hideArrow", type = "toggle", label = "Hide the waypoint arrow", hint = "Use the compass instead of wai's arrow badge while the compass shows waypoints." },
         } },
     },
 })
@@ -372,12 +364,10 @@ end
 function M:Initialize()
     self:BuildMinimap()
     self:BuildButtons()
-    self:BuildCompass()
     self:Update()
 end
 
 function M:Update()
     self:UpdateMinimap()
     self:UpdateButtons()
-    self:UpdateCompass()
 end

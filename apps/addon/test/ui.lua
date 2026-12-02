@@ -85,6 +85,12 @@ for path in scan:lines() do
   end
 end
 scan:close()
+-- Nothing may take the keyboard at login: it would block movement, chat and keybinds.
+local eaters = W.keyEaters()
+if #eaters > 0 then
+  say("FAIL keyboard: visible frames swallow every key at login: " .. table.concat(eaters, ", "))
+  failures = failures + 1
+end
 -- Running one suite (named like its hud/ folder) only fails on that folder's files.
 for _, f in ipairs(failedFiles) do
   if not only or f:match("^hud/" .. only .. "/") then
@@ -98,7 +104,11 @@ for _, s in ipairs(suites) do
     function t.ok(cond, msg) if not cond then error(msg or "assertion failed", 2) end end
     function t.eq(a, b, msg) if a ~= b then error(("%s: expected %s, got %s"):format(msg or "values differ", tostring(b), tostring(a)), 2) end end
     local before = #W.errors
-    local ok, err = xpcall(function() s.def.run(t) end, debug.traceback)
+    local ok, err = xpcall(function()
+      s.def.run(t)
+      local eaters = W.keyEaters()
+      if #eaters > 0 then error("frames left swallowing the keyboard: " .. table.concat(eaters, ", ")) end
+    end, debug.traceback)
     if ok and #W.errors > before then ok, err = false, "a guarded handler threw:\n" .. table.concat(W.errors, "\n", before + 1) end
     if ok then
       say("ok   " .. s.name)

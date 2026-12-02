@@ -112,7 +112,7 @@ Reference screen 1365x768 UI units (bottom-centre cluster):
 - Target at top centre: round portrait, gold name + ELITE chip, "Level 35 · Furbolg · targeting
   you", a ~310 wide health bar with values and %, thin power bar, target-of-target chip to the
   right, cast bar and the player's debuffs on it below.
-- Compass strip at the very top with the waypoint ("Astranaar · 212 yd") under it.
+- No compass strip (the concept had one; it was removed). wai's own waypoint arrow sits at the top.
 - Party list on the left (PARTY label, round role/class rings, name, %, thin bar, debuff marker).
 - Chat bottom-left, boxless with tabs; wai's chat window bottom-right; info strip (gold,
   durability, fps · ms, free bag slots) under it.

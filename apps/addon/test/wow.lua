@@ -38,7 +38,12 @@ W.new = new
 function Obj:GetObjectType() return self.kind end
 function Obj:IsObjectType(k) return self.kind == k end
 function Obj:GetName() return self.name end
-function Obj:SetScript(name, fn) self.scripts[name] = fn; if name == "OnUpdate" then W.updaters[self] = fn end end
+-- A key handler switches keyboard input on, as in the client.
+function Obj:SetScript(name, fn) self.scripts[name] = fn; if name == "OnUpdate" then W.updaters[self] = fn end; if fn and (name == "OnKeyDown" or name == "OnKeyUp") then self.keyboard = true end end
+function Obj:EnableKeyboard(on) self.keyboard = on and true or false end
+function Obj:IsKeyboardEnabled() return self.keyboard == true end
+function Obj:SetPropagateKeyboardInput(on) self.propagate = on and true or false end
+function Obj:GetPropagateKeyboardInput() return self.propagate == true end
 function Obj:HookScript(name, fn) local old = self.scripts[name]; self.scripts[name] = function(...) if old then old(...) end fn(...) end; if name == "OnUpdate" then W.updaters[self] = self.scripts[name] end end
 function Obj:GetScript(name) return self.scripts[name] end
 function Obj:RegisterEvent(e) W.events[e] = W.events[e] or {}; W.events[e][self] = true end
@@ -185,6 +190,14 @@ function W.texts(pattern)
   return out
 end
 function W.named(name) return _G[name] end
+-- Visible frames that take the keyboard without passing keys on: they'd eat movement, chat, binds.
+function W.keyEaters()
+  local out = {}
+  for _, f in ipairs(W.frames) do
+    if f.keyboard and not f.propagate and f:IsVisible() then out[#out + 1] = f.name or tostring(f.kind) end
+  end
+  return out
+end
 
 _G.GetTime = function() return W.now end
 _G.time = os.time

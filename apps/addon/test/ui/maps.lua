@@ -1,4 +1,4 @@
--- The round minimap, its chip and indicators, the addon-button flyout, and the compass strip.
+-- The round minimap, its chip and indicators, and the addon-button flyout.
 return {
   stubs = function(W)
     W.maps = {}
@@ -158,84 +158,10 @@ return {
     E.set("maps.waiTop", true)
     ns.minimap = nil
 
-    -- Compass maths
-    t.eq(M.heading(0), 0, "facing north")
-    t.ok(near(M.heading(math.pi / 2), 270), "facing west reads 270")
-    t.eq(M.offset(0, 0, 420, 300), 0, "N at the centre")
-    t.ok(M.offset(90, 0, 420, 300) > 0, "E to the right")
-    t.ok(M.offset(270, 0, 420, 300) < 0, "W to the left")
-    t.ok(near(M.offset(350, 0, 420, 300), -14), "wraps: 350 just left of north")
-    t.ok(near(M.offset(10, 350, 420, 300), 28), "wraps: 10 right of 350")
-    t.eq(M.offset(0, 180, 420, 300), nil, "behind you is off the tape")
-
-    local facing = 0
-    local old = GetPlayerFacing
-    _G.GetPlayerFacing = function() return facing end
-    W.tick(0.06)
-    local c = M.compass
-    local x = function(r) return select(4, r:GetPoint(1)) end
-    t.ok(c.tape:IsShown(), "tape shown")
-    t.eq(x(c.N), 0, "N centred when facing north")
-    t.ok(x(c.E) > 0 and x(c.W) < 0, "E right, W left")
-    t.ok(not c.S:IsShown(), "S behind, off the tape")
-    facing = math.pi / 2
-    W.tick(0.06)
-    t.ok(near(x(c.W), 0), "W centred when facing west")
-    t.ok(x(c.N) > 0, "N to the right when facing west")
-    facing = nil
-    W.tick(0.06)
-    t.ok(not c.tape:IsShown(), "no facing (instance): tape hidden")
-    facing = W.secret(1)
-    W.tick(0.06)
-    t.ok(not c.tape:IsShown(), "secret facing: tape hidden")
-    facing = 0
-
-    -- Waypoint on the compass
-    WaiCharDB.way = nil
-    W.tick(0.06)
-    t.ok(not c.marker:IsShown() and not c.way:IsShown(), "no waypoint, no marker")
-    local target = { map = 1440, x = 0.46, y = 0.49, title = "Astranaar" }
-    ns.way = { target = function() return target end }
-    W.tick(0.06)
-    t.ok(c.marker:IsShown(), "marker shown")
-    t.ok(x(c.marker) > 0, "waypoint east: marker right of centre")
-    t.eq(c.wayText:GetText(), "Astranaar · 100 yd", "waypoint text")
-    facing = math.pi -- facing south: east is now on the left
-    W.tick(0.06)
-    t.ok(x(c.marker) < 0, "marker follows the heading")
-    facing = 0
-    target = nil
-    W.tick(0.06)
-    t.ok(not c.marker:IsShown() and not c.way:IsShown(), "cleared waypoint hides the marker")
-    ns.way = nil
-    WaiCharDB.way = { map = 1440, x = 0.36, y = 0.29, title = "Ashenvale" }
-    W.tick(0.06)
-    t.ok(c.marker:IsShown(), "saved waypoint (WaiCharDB.way) works too")
-    t.ok(near(x(c.marker), 0), "due north: centred")
-    E.set("maps.compass.waypoint", false)
-    t.ok(not c.marker:IsShown() and not c.way:IsShown(), "waypoint option off")
-    E.set("maps.compass.waypoint", true)
-    WaiCharDB.way = nil
-
-    -- Compass options
-    E.set("maps.compass.width", 600)
-    t.eq(c:GetWidth(), 600, "compass width")
-    E.set("maps.compass.enabled", false)
-    t.ok(not c:IsShown(), "compass off")
-    t.eq(W.updaters[c], nil, "no OnUpdate while off")
-    E.set("maps.compass.enabled", true)
-    t.ok(c:IsShown() and W.updaters[c], "compass back on")
-    reset()
-    _G.GetPlayerFacing = old
-
     -- Movers
     t.ok(E.movers.Minimap, "Minimap mover")
-    t.ok(E.movers.Compass, "Compass mover")
     t.eq(E.movers.Minimap:GetPoint(1), "BOTTOM", "minimap at the bottom")
     t.eq(select(5, E.movers.Minimap:GetPoint(1)), 28, "minimap 28 up")
-    t.eq(E.movers.Compass:GetPoint(1), "TOP", "compass at the top")
-    t.ok(E.set("movers.Compass", { "TOP", "TOP", 0, -40 }), "agent moves the compass")
-    t.eq(select(5, E.movers.Compass:GetPoint(1)), -40, "compass moved")
-    E.set("movers.Compass", false)
+    t.ok(not E.movers.Compass, "no compass")
   end,
 }

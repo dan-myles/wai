@@ -189,6 +189,50 @@ function E.skin(frame, kind)
     E.panel(frame, kind or "panel")
 end
 
+-- The inset input (ui.lua's composer, smaller): recessed field, gold border and glow on focus.
+-- onChange gets the trimmed, lower-cased text; onEnter (optional) runs before Enter drops the focus.
+-- It only takes the keyboard while focused: Escape clears it and gives the keys back.
+function E.searchBox(parent, placeholder, onChange, onEnter)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetHeight(24)
+    local halo = T.shape(box, "BACKGROUND", 0, -2, 8)
+    halo:SetColor(C.clear)
+    box.bg = T.box(box, 6, C.inset, C.line, "BORDER")
+    local edit = CreateFrame("EditBox", nil, box)
+    edit:SetPoint("TOPLEFT", 8, 0)
+    edit:SetPoint("BOTTOMRIGHT", -8, 0)
+    edit:SetFontObject(T.font("regular", 12))
+    edit:SetTextColor(C.text[1], C.text[2], C.text[3])
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(60)
+    local hint = T.label(edit, "regular", 12, C.subtle)
+    hint:SetPoint("LEFT", 0, 0)
+    hint:SetText(placeholder)
+    edit:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEnterPressed", ns.core.guard(function(self)
+        if onEnter then onEnter(strtrim(self:GetText() or ""):lower()) end
+        self:ClearFocus()
+    end))
+    edit:SetScript("OnEditFocusGained", function()
+        box.bg:SetBorder(C.goldSoft)
+        halo:SetColor(T.alpha(C.goldSoft, 0.14))
+    end)
+    edit:SetScript("OnEditFocusLost", function()
+        box.bg:SetBorder(C.line)
+        halo:SetColor(C.clear)
+    end)
+    edit:SetScript("OnTextChanged", ns.core.guard(function(self)
+        local text = self:GetText() or ""
+        hint:SetShown(text == "")
+        onChange(strtrim(text):lower())
+    end))
+    box.edit = edit
+    return box
+end
+
 -- Pixel offsets that land on whole physical pixels, so 1px lines never blur.
 function E.snap(v)
     local p = px()

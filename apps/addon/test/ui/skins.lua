@@ -425,7 +425,7 @@ return {
     -- turning one off needs).
     local row = E.option("skins.blizzard.trade")
     t.ok(row and row.type == "toggle" and row.reload, "trade toggle, needs a reload")
-    t.ok(E.option("skins.addons.openmap"), "OpenMap toggle")
+    t.ok(E.option("skins.addons.flbis"), "Forever Leveling BiS toggle")
     t.eq(E.get("skins.addons.flbis"), false, "addon skins off by default")
     t.eq(E.get("skins.blizzard.merchant"), true, "Blizzard skins on by default")
     t.ok(E.set("skins.blizzard.trade", false), "turn trade off")
@@ -451,22 +451,26 @@ return {
 
     -- Addon skins: off by default, skipped when the addon isn't there, found by the poll when its
     -- window is built lazily.
-    t.eq(M.try("openmap"), "off", "OpenMap skin off by default")
-    E.set("skins.addons.openmap", true)
-    t.eq(M.try("openmap"), "skipped", "skipped without OpenMap")
-    W.addons.OpenMap = true
+    t.eq(M.try("flbis"), "off", "addon skin off by default")
+    E.set("skins.addons.flbis", true)
+    t.eq(M.try("flbis"), "skipped", "skipped without the addon")
+    W.addons.ForeverLevelingBiS = true
     M.applyAll()
-    t.eq(M.try("openmap"), "waiting", "waits for its menu")
+    t.eq(M.try("flbis"), "waiting", "waits for its windows")
     local ticker = W.tickers and W.tickers[#W.tickers]
     t.ok(ticker and not ticker.cancelled, "polling")
-    local om = CreateFrame("Frame", "OpenMapMenu", UIParent)
-    om:Hide()
-    local nine = CreateFrame("Frame", nil, om)
-    nine.TopLeftCorner, nine.TopRightCorner = tex(nine), tex(nine)
+    local edges = {}
+    for _, name in ipairs({ "ForeverLevelingBiSFrame", "ForeverLevelingBiSQuestPanel" }) do
+      local f = CreateFrame("Frame", name, UIParent)
+      f:Hide()
+      f.SetBackdropBorderColor = function(_, r, g, b, a) edges[name] = { r, g, b, a } end
+    end
     ticker.fn()
-    t.eq(nine.alpha, 0, "OpenMap's nine-slice hidden")
+    t.ok(edges.ForeverLevelingBiSFrame and edges.ForeverLevelingBiSFrame[4] == 0.85, "gold hairline on its window")
+    t.ok(edges.ForeverLevelingBiSQuestPanel, "and on its quest panel")
     t.ok(ticker.cancelled, "poll stops once found")
-    E.set("skins.addons.openmap", false)
+    E.set("skins.addons.flbis", false)
+    W.addons.ForeverLevelingBiS = nil
 
     -- Hovering, selecting and skinning everything never reached a protected function.
     t.eq(#W.protected, 0, "protected calls: " .. table.concat(W.protected, ", "))

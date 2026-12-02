@@ -26,45 +26,6 @@ local function relabel(b, text)
     b:SetWidth(math.ceil(b.label:GetStringWidth()) + 24)
 end
 
--- The inset input (ui.lua's composer, smaller): recessed field, gold border and glow on focus.
-local function searchBox(parent, onChange)
-    local box = CreateFrame("Frame", nil, parent)
-    box:SetHeight(24)
-    local halo = T.shape(box, "BACKGROUND", 0, -2, 8)
-    halo:SetColor(C.clear)
-    box.bg = T.box(box, 6, C.inset, C.line, "BORDER")
-    local edit = CreateFrame("EditBox", nil, box)
-    edit:SetPoint("TOPLEFT", 8, 0)
-    edit:SetPoint("BOTTOMRIGHT", -8, 0)
-    edit:SetFontObject(T.font("regular", 12))
-    edit:SetTextColor(C.text[1], C.text[2], C.text[3])
-    edit:SetAutoFocus(false)
-    edit:SetMaxLetters(60)
-    local hint = T.label(edit, "regular", 12, C.subtle)
-    hint:SetPoint("LEFT", 0, 0)
-    hint:SetText("Search by name or type")
-    edit:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
-        self:ClearFocus()
-    end)
-    edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    edit:SetScript("OnEditFocusGained", function()
-        box.bg:SetBorder(C.goldSoft)
-        halo:SetColor(T.alpha(C.goldSoft, 0.14))
-    end)
-    edit:SetScript("OnEditFocusLost", function()
-        box.bg:SetBorder(C.line)
-        halo:SetColor(C.clear)
-    end)
-    edit:SetScript("OnTextChanged", guard(function(self)
-        local text = self:GetText() or ""
-        hint:SetShown(text == "")
-        onChange(strtrim(text):lower())
-    end))
-    box.edit = edit
-    return box
-end
-
 local function invSlot(bag)
     local f = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
     if not f then return nil end
@@ -193,7 +154,7 @@ function B.window(kind)
         right = w.sort
     end
 
-    w.search = searchBox(f, function(text) w:Filter(text) end)
+    w.search = E.searchBox(f, "Search by name or type", function(text) w:Filter(text) end)
     w.search:SetPoint("TOPLEFT", PAD, -PAD - 30)
     w.search:SetPoint("RIGHT", right, "LEFT", -6, 0)
 

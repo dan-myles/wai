@@ -41,7 +41,10 @@ export function claims(text: string): { names: Claim[]; pins: Pin[] } {
     names.set(`${claim.kind}:${claim.id ?? ""}:${norm(claim.name)}`, claim)
   }
   const pins: Pin[] = []
-  for (const [, body = ""] of text.matchAll(/\[\[(?:set)?way:([^\]]+)\]\]/g)) {
+  // [[map:Zone:X,Y:Label]] drops a pin too; a zone-only [[map:Zone]] has nothing to check.
+  for (const [, body = ""] of text.matchAll(
+    /\[\[(?:(?:set)?way|map):([^\]]+)\]\]/g,
+  )) {
     const m = /^([^:]*):\s*([\d.]+)\s*,\s*([\d.]+)\s*:?(.*)$/.exec(body)
     if (m) {
       pins.push({

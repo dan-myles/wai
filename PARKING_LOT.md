@@ -24,8 +24,19 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   Wowhead's public Forever guide (`fishingdata.lua`); which fish and schools each zone has comes from
   the agent's Wowhead and Everloot lookups. A bundled list needs a public source that covers
   Forever's new zones (Riverglades, Mount Hyjal) too.
+- **World map: other addons' pins.** Questie, Polestar and similar draw on Blizzard's map frame, so
+  they don't show on wai's map, and wai doesn't reach into other addons. Quest objectives come from
+  the client (`C_QuestLog.GetQuestsOnMap`); a wai-owned source for NPCs, vendors and trainers
+  (Wowhead data through the bridge) could fill the rest.
+- **World map: quest areas, dungeon floors and stitching.** Shaded objective areas need Blizzard's
+  POI blob frames; multi-floor maps need a floor picker (`C_Map.GetMapGroupMembersInfo`); drawing
+  neighbouring zones around the edges of a zone map needs each neighbour's rect on the continent.
+- **World map: opening for the quest log.** The quest log lives in Blizzard's map frame, which wai
+  never writes to (Forever's gamepad UI reads it from secure code, so any write taints it). A
+  "Show on wai's map" button would have to sit outside that frame.
 
 ## Done
+- **World map (v0.9.4-nightly.11):** `hud/worldmap/`, wai's own map window drawn from `C_Map` art with eased cursor-anchored zoom, panning, a breadcrumb and search, and layers for wai's pins, quests, flights, party and coordinates. The map key opens it through an override binding; `[[map:...]]` opens it from a reply.
 - **Fishing mode (v0.9.4-nightly.8):** `[[fishing:on]]` or the Fun tab opens a wai fishing panel (skill, lure timer, zone catches and shares, session), quiets music while it's on, feeds fishing state into context and the `fishing` game query, and adds a Fishing skill datatext. It's wai's own, with no third-party addon, and it only reads.
 - **wai UI (v0.9.4-nightly.5):** an ElvUI-style interface replacement in `apps/addon/hud/`, changeable by asking wai (`[[layout:...]]`, the `layout` game query).
 - **More Forever sources (v0.9.4-nightly.4):** a `game` tool answered by the client over the link (bundled WhatsTraining Forever training tables; QuestieDB spawns, quests, trainers and services when Questie is installed) and Everloot's Forever-only tools.

@@ -36,6 +36,28 @@ function way.findMap(name)
     return entry and entry.id
 end
 
+-- Maps whose name contains `query` (lower case), for the world map's search: names that start with
+-- it first, then zones before other kinds, then alphabetical. { { id, name, type } }, at most `limit`.
+function way.searchMaps(query, limit)
+    local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+    local hits = {}
+    for key, entry in pairs(mapIndex()) do
+        local at = key:find(query, 1, true)
+        if at then
+            local info = C_Map.GetMapInfo(entry.id)
+            hits[#hits + 1] = { id = entry.id, name = info and info.name or key, type = entry.type, key = key, prefix = at == 1 }
+        end
+    end
+    table.sort(hits, function(a, b)
+        if a.prefix ~= b.prefix then return a.prefix end
+        local az, bz = a.type == zoneType, b.type == zoneType
+        if az ~= bz then return az end
+        return a.key < b.key
+    end)
+    for i = #hits, (limit or 7) + 1, -1 do hits[i] = nil end
+    return hits
+end
+
 local function worldPos(mapID, x, y)
     local ok, continent, pos = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(x, y))
     if ok and pos then return continent, pos.x, pos.y end
@@ -169,9 +191,16 @@ end
 
 -- x, y as map percentages (0..100); zone may be empty for your current map.
 function way.setByZone(zone, x, y, label)
-    local mapID = (zone and zone ~= "") and way.findMap(zone) or C_Map.GetBestMapForUnit("player")
+    local mapID
+    if zone and zone ~= "" then mapID = way.findMap(zone) else mapID = C_Map.GetBestMapForUnit("player") end
     if not mapID then return false, ("I don't know a zone called %s."):format(zone) end
     return way.set(mapID, x / 100, y / 100, label)
+end
+
+-- The waypoint the arrow points at: { map, x, y (0..1), title, zone }, or nil.
+function way.get()
+    if not current then return nil end
+    return { map = current.map, x = current.x, y = current.y, title = current.title, zone = current.zone }
 end
 
 function way.clear()

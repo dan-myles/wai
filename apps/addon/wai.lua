@@ -203,6 +203,10 @@ local function capture(m)
         elseif a.kind == "ui" then
             local verb, name = a.body:match("^(%a+):(.+)$")
             if name then ns.modules.setShown(name, verb ~= "hide") end
+        elseif a.kind == "map" then
+            local zone, x, y = ns.links.parseMap(a.body)
+            local ok, err = ns.links.openMap(zone, x, y)
+            if not ok then core.note("|cffff5a5a" .. err .. "|r") end
         elseif a.body == "clear" then
             ns.way.clear()
         else

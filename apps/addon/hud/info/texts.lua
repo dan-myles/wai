@@ -304,7 +304,11 @@ function M.coords()
     return x * 100, y * 100
 end
 
-local function worldMap() if ToggleWorldMap then ToggleWorldMap() end end
+-- wai's world map when it runs (hud/worldmap), otherwise the game's.
+local function worldMap()
+    if ns.worldmap then return ns.worldmap.toggle() end
+    if ToggleWorldMap then ToggleWorldMap() end
+end
 
 D.coords = {
     glyph = "pin",

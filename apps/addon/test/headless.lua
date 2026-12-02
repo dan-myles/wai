@@ -313,6 +313,30 @@ for _, gone in ipairs({ "/way 1 2", "/remember x", "/combat" }) do ns.commands.r
 assert(#texts("Unknown command /way") == 1 and #texts("Unknown command /combat") == 1)
 print("agent actions ok")
 
+-- The world map's side of chat: [[map:...]] links, reply pins kept once each, the map search, and
+-- the game's own map when the wai UI's map isn't running.
+local opened
+_G.C_Map.OpenWorldMap = function(id) opened = id end
+local before = #ns.links.pins
+local mapText = ns.links.render("See [[map:Teldrassil:50,40:Dolanaar]], [[way:Teldrassil:55.1,60.2:Inn]] and [[way:Teldrassil:55.1,60.2:Inn]].")
+assert(mapText:find("|Hwai:map:Teldrassil:50:40:Dolanaar|h", 1, true) and mapText:find("Map: Dolanaar", 1, true), "map link")
+assert(#ns.links.pins == before + 2, "a place is pinned once however often it renders")
+assert(ns.links.plain(ns.links.render("[[map:Teldrassil]]")):find("Map: Teldrassil", 1, true), "zone-only map link")
+local acts = ns.links.actions("Here. [[map:Teldrassil]]")
+assert(acts[1] and acts[1].kind == "map", "map is an action")
+local mz, mx = ns.links.parseMap("Teldrassil")
+assert(mz == "Teldrassil" and mx == nil, "zone without coordinates")
+assert(ns.links.openMap("Teldrassil") and opened == 1438, "the game's map without the wai UI")
+assert(not ns.links.openMap("Nowhere"), "unknown zone refused")
+local hits = ns.way.searchMaps("tel")
+assert(hits[1] and hits[1].name == "Teldrassil" and hits[1].id == 1438, "map search")
+assert(#ns.way.searchMaps("zzz") == 0, "no match")
+ns.way.set(1438, 0.5, 0.4, "Here")
+assert(ns.way.get().title == "Here" and ns.way.get().map == 1438, "the waypoint, for the map")
+ns.way.clear()
+assert(ns.way.get() == nil, "cleared")
+print("world map links ok")
+
 -- Tabs: open a second chat, send there, and get an unread reply on the first tab.
 ns.commands.run("/new")
 local tabs = ns.core.tabs()

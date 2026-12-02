@@ -2,7 +2,7 @@
 ## Title: wai
 ## Notes: Talk to Claude or Codex from inside the game. /wai
 ## Author: dan-myles
-## Version: 0.9.4-nightly.10
+## Version: 0.9.4-nightly.11
 ## Category: wai
 ## SavedVariables: WaiDB
 ## SavedVariablesPerCharacter: WaiCharDB
@@ -37,6 +37,7 @@ hud\bags\bags.xml
 hud\chat\chat.xml
 hud\info\info.xml
 hud\maps\maps.xml
+hud\worldmap\worldmap.xml
 hud\tooltip\tooltip.xml
 hud\skins\skins.xml
 ModuleDefs.lua

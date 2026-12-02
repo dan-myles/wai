@@ -35,7 +35,7 @@
   <img src="docs/assets/hud-concept.jpg" alt="The wai UI concept: a round minimap at bottom centre inside a health and power ring, action bars either side, the target at top centre, party on the left, chat bottom left and wai bottom right" width="100%">
 </p>
 
-**The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels and reskinned Blizzard windows. wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wui move`) or open `/wui`. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).
+**The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels, reskinned Blizzard windows and a world map of its own (eased zoom about the cursor, drag to pan, your waypoint, quests, flight paths and your group on it; the map key opens it). wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wui move`) or open `/wui`. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).
 
 <table>
   <tr>
@@ -259,6 +259,7 @@ To release, bump `apps/cli/package.json` and `apps/addon/wai.toc` and add a `CHA
 wai's own code, written with ideas from these addons and their authors:
 
 - [WhatsTraining](https://github.com/fusionpit/WhatsTraining) by fusionpit: Forever's class trainer tables, bundled in `training.lua` under its MIT licence.
+- OpenMap (CurseForge): the inspiration for the wai world map, a stitched, zoomable map with pins in a window of its own. None of its code is used; wai's map is drawn from the game's own map APIs.
 - [Forever Fishing](https://www.curseforge.com/wow/addons/forever-fishing) by Hamish336 (the Forever Addon Family): the inspiration for fishing mode, its session tracking and in-game zone ranges. None of its code or data is used; wai's fishing data comes from Wowhead's Forever guide.
 
 **More:** [AGENTS.md](AGENTS.md) (contributor rules) · [docs/DESIGN.md](docs/DESIGN.md) (design language) · [CHANGELOG.md](CHANGELOG.md) · [PARKING_LOT.md](PARKING_LOT.md) (ideas)

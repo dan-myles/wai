@@ -15,6 +15,7 @@ hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, 
                style.lua (E.border/panel/bar/icon/text/strip/skin/buttonStates/shadow)
                movers.lua (E.mover, edit mode), options.lua (/wui window), layout.lua (agent + profile strings)
                install.lua (login offer, setup, the "general" module)
+hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
 test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
 ```
@@ -90,6 +91,27 @@ The stub records everything: `W.fire(event, ...)`, `W.tick(dt, n)`, `W.combat(on
 `W.texts(pattern)` (visible FontStrings), `W.units[unit]` (fake unit data), `W.auras[unit]`,
 `W.secret(v)`, `W.templates[name] = function(frame)` (what an XML template adds). Unknown capitalised
 methods are no-ops, so stub only what you assert on.
+
+## World map (hud/worldmap/)
+
+A window of wai's own, not a restyled `WorldMapFrame`. Forever's gamepad interface reads the Mainline
+map's tables and pins from secure code as it opens and closes, so anything an addon writes into it
+taints that code and blocks actions. The module never touches `WorldMapFrame`: the map key is pointed
+at the window with `SetOverrideBindingClick` (out of combat, the player's own binding untouched), and
+Blizzard's map still opens for the quest log and quest links.
+
+- `view.lua` is pure maths (tested directly): a view is the viewport size, the canvas size (the
+  map's first art layer), a zoom (1 = the whole map fits) and the map point at the centre. Zoom
+  eases in log space; a wheel zoom keeps its anchor (the point under the cursor) every frame; the
+  centre is clamped so the map's edge never comes inside the viewport.
+- `art.lua` draws `C_Map.GetMapArtLayerTextures` tiles (the sharpest layer, scaled to canvas
+  units, the last row and column cropped) and `C_MapExplorationInfo` overlays on a canvas that
+  `window.lua` scales and moves. It also walks the map tree (parents, the child under a point,
+  rects, projection between maps).
+- `pins.lua` places pins on an unscaled layer from map coordinates, so they keep their size.
+  Facing, positions, names and classes can be secret: guard each.
+- The public API is `ns.worldmap` (`toggle`, `open(mapID, x, y)`, `openZone(zone, x, y)`), used by
+  chat links, `[[map:...]]` and the info strip.
 
 ## The agent
 

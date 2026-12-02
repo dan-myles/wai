@@ -14,3 +14,12 @@ test("finds links and pins in a reply", () => {
     { label: "Gina MacGregor (knives)", x: 57.6, y: 53.9, zone: "Westfall" },
   ])
 })
+
+test("map pins are checked like waypoints", () => {
+  const { pins } = claims(
+    "Here: [[map:Westfall:57.6,53.9:Gina MacGregor]], or the zone [[map:Westfall]].",
+  )
+  expect(pins).toEqual([
+    { label: "Gina MacGregor", x: 57.6, y: 53.9, zone: "Westfall" },
+  ])
+})

@@ -176,7 +176,7 @@ local MAP = { strip = false, fill = false }
 
 M.add("worldmap", {
     label = "World map",
-    hint = "Border and title only (OpenMap keeps working)",
+    hint = "Border and title of the game's map (wai's own world map is the World map part)",
     frames = { "WorldMapFrame" },
     apply = function(_, f) K.frame(K.key(f, "BorderFrame") or f, MAP) end,
 })

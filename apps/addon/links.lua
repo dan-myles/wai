@@ -67,10 +67,57 @@ local function pin(zone, x, y, label, text)
     return ("|cff3fa0ff|Hwai:way:%s:%s:%s:%s|h%s %s|h|r"):format(zone, x, y, label, PIN, text)
 end
 
+-- Places replies pointed out, newest last, for the world map (hud/worldmap) to pin. Rendering runs
+-- on every redraw, so a place is kept once; pinsVersion tells the map when the list changed.
+links.pins, links.pinsVersion = {}, 0
+local pinned = {}
+local MAX_PINS = 40
+function links.addPin(zone, x, y, label)
+    local key = ("%s:%s:%s"):format(zone:lower(), x, y)
+    if pinned[key] then return end
+    pinned[key] = true
+    table.insert(links.pins, { zone = zone, x = x, y = y, label = label })
+    if #links.pins > MAX_PINS then
+        local old = table.remove(links.pins, 1)
+        pinned[("%s:%s:%s"):format(old.zone:lower(), old.x, old.y)] = nil
+    end
+    links.pinsVersion = links.pinsVersion + 1
+end
+
 -- [[way:Zone Name:X,Y:Label]] is a pin to click; [[setway:...]] sets the arrow when the reply is done.
 function RENDER.way(body)
     local zone, x, y, label = links.parseWay(body)
-    return zone and pin(zone, x, y, label, label)
+    if not zone then return nil end
+    links.addPin(zone, x, y, label)
+    return pin(zone, x, y, label, label)
+end
+
+-- [[map:Zone]] or [[map:Zone:X,Y:Label]] opens the world map there when the reply is done (zoomed in
+-- on a pin, with coordinates) and stays as a link to open it again.
+function links.parseMap(body)
+    local zone, x, y, label = links.parseWay(body)
+    if zone then return zone, x, y, label end
+    zone = strtrim(body)
+    return zone, nil, nil, zone
+end
+
+function RENDER.map(body)
+    local zone, x, y, label = links.parseMap(body)
+    if x then links.addPin(zone, x, y, label) end
+    local name = label ~= "" and label or "your zone"
+    return ("|cff3fa0ff|Hwai:map:%s:%s:%s:%s|h%s Map: %s|h|r"):format(zone, x or "", y or "", label, PIN, name)
+end
+
+-- Opens the map on a zone ("" for yours), zoomed in on x, y (map percentages) if given: wai's world
+-- map when the wai UI runs it, otherwise the game's own map. Returns ok, err.
+function links.openMap(zone, x, y)
+    if ns.worldmap then return ns.worldmap.openZone(zone, x, y) end
+    local mapID
+    if zone ~= "" then mapID = ns.way.findMap(zone) else mapID = C_Map.GetBestMapForUnit("player") end
+    if not mapID then return false, ("I don't know a zone called %s."):format(zone) end
+    if not C_Map.OpenWorldMap then return false, "This client can't open the map from chat." end
+    C_Map.OpenWorldMap(mapID)
+    return true
 end
 
 function RENDER.setway(body)
@@ -186,7 +233,7 @@ function links.render(text)
 end
 
 -- Actions the agent asked for in a finished reply, in order: { kind, body }.
-local ACTIONS = { remember = true, forget = true, setway = true, ui = true, layout = true, tiktok = true, fishing = true, stream = true, title = true, delmacro = true }
+local ACTIONS = { remember = true, forget = true, setway = true, map = true, ui = true, layout = true, tiktok = true, fishing = true, stream = true, title = true, delmacro = true }
 function links.actions(text)
     local list = {}
     for head, body in text:gmatch(MACRO) do
@@ -205,6 +252,11 @@ local function parseWay(link)
     if x then return zone, tonumber(x), tonumber(y), label end
 end
 
+local function parseMapLink(link)
+    local zone, x, y = link:match("^wai:map:([^:]*):([^:]*):([^:]*):")
+    if zone then return zone, tonumber(x), tonumber(y) end
+end
+
 local function parseAddon(link)
     local id, name = link:match("^wai:addon:(%d+):(.*)$")
     return tonumber(id), name
@@ -218,7 +270,11 @@ local function onEnter(self, link)
     end
     local zone, x, y, label = parseWay(link)
     if zone then
-        return T.tooltip(self, label, ("%s  %.1f, %.1f"):format(zone, x, y), "Click to set a waypoint arrow.")
+        return T.tooltip(self, label, ("%s  %.1f, %.1f"):format(zone, x, y), "Click to set a waypoint arrow.", "Shift-click to see it on the map.")
+    end
+    local mapZone = parseMapLink(link)
+    if mapZone then
+        return T.tooltip(self, mapZone ~= "" and mapZone or "Your zone", "Click to open the map here.")
     end
     GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
     if pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:Show() else GameTooltip:Hide() end
@@ -229,7 +285,14 @@ local function onClick(self, link, text, button)
     if id then return ns.core.installAddon(id, name) end
     local zone, x, y, label = parseWay(link)
     if zone then
-        local ok, err = ns.way.setByZone(zone, x, y, label)
+        local ok, err
+        if IsShiftKeyDown() then ok, err = links.openMap(zone, x, y) else ok, err = ns.way.setByZone(zone, x, y, label) end
+        if not ok then ns.core.note("|cffff5a5a" .. err .. "|r") end
+        return
+    end
+    local mapZone, mx, my = parseMapLink(link)
+    if mapZone then
+        local ok, err = links.openMap(mapZone, mx, my)
         if not ok then ns.core.note("|cffff5a5a" .. err .. "|r") end
         return
     end

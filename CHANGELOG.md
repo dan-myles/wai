@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.9.4-nightly.11 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files and textures: `hud/worldmap/`).
+
+- **A world map of wai's own** (a new part of the wai UI, on when the UI is on). Your map key (M)
+  opens it; the game's map still opens for the quest log, quest links and other addons.
+  - A wai panel with a gold zone title, a breadcrumb (Azeroth › Kalimdor › Ashenvale), "Find a zone"
+    search, a Layers menu, and a dark vignette with faded edges over the game's own map art.
+  - The wheel zooms smoothly about the cursor; drag to pan; double-click zooms in; + / − and a zoom
+    readout (click it to see the whole map); a button to jump back to you.
+  - Zoom out past a zone to its continent, then the world. Hover a zone to light it up with its
+    level range, click to dive in. Right-click or the breadcrumb goes back up.
+  - On the map: your arrow (a dot when the game hides your facing), your group in class colours,
+    wai's waypoint as a gold pin (Ctrl-click anywhere to set it, right-click the pin to clear it),
+    places wai pointed out in chat, quest objectives and turn-ins, flight masters, and your and the
+    cursor's coordinates. Each can be switched off.
+  - Options in `/wui` → World map: map key, size, scale, opacity, fade while moving, opening zoom
+    and layers.
+- wai can open the map for you: `[[map:Zone]]` or `[[map:Zone:X,Y:Label]]` in a reply opens it
+  there (zoomed in on the pin), and stays as a link. Shift-click any waypoint pin in chat to see it
+  on the map. Without the wai UI these open the game's map.
+- Fixed: a waypoint for a zone wai didn't recognise landed in your own zone instead of failing.
+- Fixed: the Forever Leveling BiS skin never applied before that addon had saved its settings.
+- Removed the OpenMap menu skin: wai doesn't reach into other addons.
+
 ## 0.9.4-nightly.10 (2026-12-02)
 
 - **The wai UI's bottom cluster, redone.**

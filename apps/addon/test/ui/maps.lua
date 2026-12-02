@@ -59,7 +59,7 @@ return {
     Minimap:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 5, 5)
     t.eq(Minimap:GetNumPoints(), 1, "a foreign SetPoint is undone")
     t.eq(select(2, Minimap:GetPoint(1)), M.holder, "still on the holder")
-    t.eq(Minimap:GetWidth(), 140, "default size")
+    t.eq(Minimap:GetWidth(), 160, "default size")
 
     -- Blizzard art gone
     t.eq(MinimapCluster:GetParent(), E.hidden, "cluster hidden")
@@ -82,7 +82,7 @@ return {
     -- Zone and clock: a line over the ring, never on the map.
     t.eq(M.chip:GetPoint(1), "BOTTOM", "over the ring")
     t.eq(select(3, M.chip:GetPoint(1)), "TOP", "above the map's top")
-    t.ok(select(5, M.chip:GetPoint(1)) >= 20, "clear of the ring")
+    t.ok(select(5, M.chip:GetPoint(1)) >= 6, "clear of the rim")
     t.ok(M.chip:IsShown(), "shown by default")
     E.set("maps.chip", "hover")
     t.ok(not M.chip:IsShown(), "on mouseover: hidden at rest")
@@ -173,14 +173,14 @@ return {
     t.ok(not (_G.WaiMinimapButton and _G.WaiMinimapButton:IsShown()), "no wai button on the HUD's map")
     t.eq(Minimap:GetWidth(), 160, "size option")
     t.eq(M.holder:GetWidth(), 160, "holder follows")
-    E.set("maps.size", 140)
+    E.set("maps.size", 160)
     ns.minimap = saved
     t.ok(not E.defaults.maps.waiTop, "no 'wai on top' option")
 
     -- Movers
     t.ok(E.movers.Minimap, "Minimap mover")
     t.eq(E.movers.Minimap:GetPoint(1), "BOTTOM", "minimap at the bottom")
-    t.eq(select(5, E.movers.Minimap:GetPoint(1)), E.cluster.centre - E.cluster.map / 2, "minimap centred in the cluster's ring")
+    t.eq(select(5, E.movers.Minimap:GetPoint(1)), E.cluster.margin, "minimap on the bars' baseline")
     t.ok(not E.movers.Compass, "no compass")
   end,
 }

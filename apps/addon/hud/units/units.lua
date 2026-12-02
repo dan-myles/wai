@@ -1,7 +1,7 @@
--- Unit frames: player, target, target of target, pet, focus, party, raid and boss, plus the HUD ring
--- around the minimap. This file declares the module (defaults and options) and the secret-safe
--- helpers the others share: elements.lua (bars, texts, cast bars, auras, indicators), frames.lua
--- (single-unit layouts), group.lua (party and raid) and ring.lua.
+-- Unit frames: player, target, target of target, pet, focus, party, raid and boss. This file
+-- declares the module (defaults and options) and the secret-safe helpers the others share:
+-- elements.lua (bars, texts, cast bars, auras, indicators), frames.lua (single-unit layouts) and
+-- group.lua (party and raid).
 --
 -- Secret values (FOREVER-API.md): health, power and many unit states can be secret. They go straight
 -- into widget APIs and Blizzard's formatters; Lua never compares, measures or does maths on them.
@@ -44,15 +44,15 @@ local M = E.module("units", {
             interrupted = { 0.85, 0.26, 0.25 },
         },
         player = {
-            enabled = true, width = 260, numberSize = 20, nameSize = 13,
-            healthText = "current-max", percent = true, bar = false, barHeight = 3,
+            enabled = true, width = 212, numberSize = 13, nameSize = 12,
+            healthText = "current-max", percent = true, bar = true, barHeight = 14,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
             castbar = castbar(184, 4, false, true),
         },
         pet = {
-            enabled = true, width = 320, portrait = true, happiness = true,
-            power = true, powerText = "current-max", powerPercent = true, powerSize = 20,
+            enabled = true, width = 212, portrait = true, happiness = true,
+            power = true, powerText = "current-max", powerPercent = true, powerSize = 13,
             auras = { enabled = false, size = 14, max = 6, kind = "debuffs", onlyMine = false, timers = "none" },
         },
         target = {
@@ -78,7 +78,6 @@ local M = E.module("units", {
             groupBy = "group", healthText = "none", range = true, dispel = true, threat = true,
         },
         boss = { enabled = true, width = 180, height = 14, spacing = 16, castbar = true, auras = auras(true, 18, 4, "debuffs", true) },
-        ring = { enabled = true, size = 180, healthColor = "health", xp = true, rested = true, trackAlpha = 0.5 },
     },
     options = {
         { title = "General", rows = {
@@ -97,13 +96,13 @@ local M = E.module("units", {
         } },
         { title = "Player", rows = {
             { key = "player.enabled", type = "toggle", label = "Player frame", hint = "Your name, level and health above the left bars.", reload = true },
-            { key = "player.width", type = "range", min = 120, max = 360, step = 1, label = "Width" },
-            { key = "player.healthText", type = "select", values = TEXT, label = "Health text", hint = "The numbers on your health bar." },
-            { key = "player.percent", type = "toggle", label = "Health percent", hint = "The small % before the numbers." },
-            { key = "player.numberSize", type = "range", min = 10, max = 32, step = 1, label = "Number size", hint = "Capped to fit inside the bar while the bars are on." },
+            { key = "player.width", type = "range", min = 120, max = 360, step = 1, label = "Width", hint = "212 matches the action bars under it." },
+            { key = "player.healthText", type = "select", values = TEXT, label = "Health text", hint = "The numbers over your health bar's ring end." },
+            { key = "player.percent", type = "toggle", label = "Health percent", hint = "The % inside the bar." },
+            { key = "player.numberSize", type = "range", min = 10, max = 24, step = 1, label = "Number size", hint = "Health and power numbers alike." },
             { key = "player.nameSize", type = "range", min = 8, max = 20, step = 1, label = "Name size" },
-            { key = "player.bar", type = "toggle", label = "Health and power lines", hint = "Slim bars under your health and power numbers. The ring's arcs already show both." },
-            { key = "player.barHeight", type = "range", min = 2, max = 12, step = 1, label = "Line height", hint = "Health and power lines alike." },
+            { key = "player.bar", type = "toggle", label = "Health and power bars", hint = "Your health over the left action bars and your power over the right. Off: just the numbers." },
+            { key = "player.barHeight", type = "range", min = 6, max = 24, step = 1, label = "Bar height", hint = "Health and power bars alike." },
             { key = "player.combat", type = "toggle", label = "Combat badge", hint = "A red Combat chip while you're fighting." },
             { key = "player.resting", type = "toggle", label = "Resting badge", hint = "A Resting chip in inns and cities." },
             { key = "player.auras.enabled", type = "toggle", label = "Your buffs", hint = "Small buff icons above your name." },
@@ -127,10 +126,10 @@ local M = E.module("units", {
             { key = "pet.happiness", type = "toggle", label = "Mood ring", hint = "Hunter pets: the portrait's ring turns green, yellow or red with your pet's happiness." },
             { key = "pet.auras.enabled", type = "toggle", label = "Pet auras", hint = "Your pet's debuffs (or buffs) in a row above its strip." },
             { key = "pet.auras.max", type = "range", min = 1, max = 16, step = 1, label = "Most pet auras shown" },
-            { key = "pet.power", type = "toggle", label = "Your power", hint = "Your mana, rage or energy beside the ring, under the pet." },
+            { key = "pet.power", type = "toggle", label = "Your power", hint = "Your mana, rage or energy over the right action bars, under the pet." },
             { key = "pet.powerText", type = "select", values = TEXT, label = "Power text" },
             { key = "pet.powerPercent", type = "toggle", label = "Power percent", hint = "The small \"72% mana\" after the numbers." },
-            { key = "pet.powerSize", type = "range", min = 10, max = 32, step = 1, label = "Power number size" },
+            { key = "pet.powerSize", type = "range", min = 10, max = 24, step = 1, label = "Power number size" },
         } },
         { title = "Target", rows = {
             { key = "target.enabled", type = "toggle", label = "Target frame", hint = "Top centre: portrait, name, health and power.", reload = true },
@@ -210,19 +209,10 @@ local M = E.module("units", {
             { key = "boss.castbar", type = "toggle", label = "Cast bars" },
             { key = "boss.auras.enabled", type = "toggle", label = "Debuffs", hint = "Your debuffs on each boss." },
         } },
-        { title = "HUD ring", rows = {
-            { key = "ring.enabled", type = "toggle", label = "HUD ring", hint = "Around the minimap: health on the left, power on the right, experience inside." },
-            { key = "ring.size", type = "range", min = 120, max = 320, step = 1, label = "Size", hint = "Outer size when the ring has no minimap; round the minimap it fits the map." },
-            { key = "ring.healthColor", type = "select", values = { { "health", "Green" }, { "class", "Class" } }, label = "Health colour", hint = "Green reads as health at a glance; class colour can look like mana for some classes." },
-            { key = "ring.xp", type = "toggle", label = "Experience ring", hint = "The thin purple ring. Hidden at max level." },
-            { key = "ring.rested", type = "toggle", label = "Rested experience", hint = "Shows rested experience ahead of your progress." },
-            { key = "ring.trackAlpha", type = "range", min = 0, max = 1, step = 0.05, label = "Track darkness", hint = "How visible the empty part of the arcs is." },
-        } },
     },
 })
 
 M.objects = {} -- every unit button, for refreshes
-M.MEDIA = "Interface\\AddOns\\wai\\hud\\units\\media\\"
 local guard = function(fn) return ns.core.guard(fn) end
 M.guard = guard
 
@@ -556,7 +546,6 @@ end
 function M:Initialize()
     for _, build in ipairs(M.builders) do guard(build)() end
     M.killBlizzard()
-    if M.buildRing then M.ring = M.buildRing() end
     E.on("PLAYER_ENTERING_WORLD", M.refreshAll)
     E.on("GROUP_ROSTER_UPDATE", function()
         M.refreshAll()
@@ -570,7 +559,6 @@ end
 -- Re-applies every option. The engine runs this after combat for us (secure = true).
 function M:Update()
     for _, apply in ipairs(M.appliers) do guard(apply)(self.db) end
-    if M.ring then guard(M.ring.Apply)(M.ring, self.db.ring) end
     M.refreshAll()
 end
 

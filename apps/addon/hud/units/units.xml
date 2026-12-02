@@ -3,5 +3,4 @@
 	<Script file="elements.lua"/>
 	<Script file="frames.lua"/>
 	<Script file="group.lua"/>
-	<Script file="ring.lua"/>
 </Ui>

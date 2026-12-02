@@ -4,6 +4,8 @@
 --   mask.tga  256x256 anti-aliased disc. RGB and alpha both carry coverage, so it masks the minimap
 --             whichever channel the client reads, and doubles as the hi-res backing disc / hairline ring.
 --   tri.tga   32x32 downward triangle: the compass's waypoint marker.
+--   shade.tga 256x256 inner shadow for the round minimap: clear in the middle, darkening towards the
+--             rim, so the map sits slightly inset under its gold rim.
 
 local function write(path, w, h, cover)
     local out = { string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, w % 256, math.floor(w / 256), h % 256, math.floor(h / 256), 32, 40) }
@@ -51,4 +53,24 @@ write(dir .. "/tri.tga", T, T, sampled(T, T, function(x, y)
     return math.abs(x - T / 2) <= half
 end))
 
-print("wrote " .. dir .. "/mask.tga, tri.tga")
+-- Alpha only (white, tinted black in game): 0 inside 80% of the radius, easing up to 0.6 at the rim.
+do
+    local path = dir .. "/shade.tga"
+    local out = { string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, S % 256, math.floor(S / 256), S % 256, math.floor(S / 256), 32, 40) }
+    for y = 0, S - 1 do
+        local row = {}
+        for x = 0, S - 1 do
+            local dx, dy = x + 0.5 - S / 2, y + 0.5 - S / 2
+            local r = math.sqrt(dx * dx + dy * dy) / (S / 2)
+            local t = math.max(0, math.min(1, (r - 0.8) / 0.2))
+            local a = r > 1 and 0 or math.floor(0.6 * t * t * 255 + 0.5)
+            row[#row + 1] = string.char(255, 255, 255, a)
+        end
+        out[#out + 1] = table.concat(row)
+    end
+    local f = assert(io.open(path, "wb"))
+    f:write(table.concat(out))
+    f:close()
+end
+
+print("wrote " .. dir .. "/mask.tga, tri.tga, shade.tga")

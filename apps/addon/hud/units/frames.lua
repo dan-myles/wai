@@ -20,15 +20,16 @@ local function addAuras(b)
 end
 
 -- The player's and pet's blocks -------------------------------------------------------------------
--- They hug the ring above the bars (HUD.md, "Design"), mirrored: the player's right-aligned on the
--- left, the pet's left-aligned on the right. The ring's arcs are the health and power bars, so the
--- blocks carry the numbers, each with a small label in its arc's colour ("88% health" by the left
--- arc's green, "72% mana" by the right arc's blue): no second bar telling the same thing.
--- Two rows, 46 high: the numbers (Friz 20) along the bottom, the name row (or the pet's strip) above.
+-- Health sits over the left action bars and power over the right (HUD.md, "Design"), each a proper
+-- bar the width of the bars under it: a dark rimmed track, the fill with a soft sheen, what it is
+-- written inside ("HEALTH", "MANA") at the outer end and the percent at the inner end, the numbers
+-- over the inner end. Your name and level sit over the health bar's outer end; the pet's strip sits
+-- over the power side.
 
 local CL = E.cluster
-local BLOCK_W, BLOCK_H, NAME_Y = 260, 46, 28
-local PET_W = 320
+local ROW = 16 -- the text row over each bar
+local PET_W = 300
+local STRIP_H = 18
 
 -- Text above a frame's children: its own frame, so nothing draws over it.
 local function textLayer(parent)
@@ -36,6 +37,55 @@ local function textLayer(parent)
     f:SetAllPoints(parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 1) + 6)
     return f
+end
+
+-- A vital bar: rimmed track, fill with sheen and shade, a bright edge where the fill ends, and two
+-- labels inside. `outer` is the side away from the minimap ("LEFT" for health, "RIGHT" for power).
+local function vital(parent, outer)
+    local inner = outer == "LEFT" and "RIGHT" or "LEFT"
+    local rim = CreateFrame("Frame", nil, parent)
+    E.shadow(rim, 0.7)
+    rim.border = E.border(rim, T.alpha(C.shadow, 0.9), T.alpha(C.inset, 0.92))
+    local hi = T.solid(rim, "BORDER", { 1, 1, 1, 0.05 })
+    hi:SetPoint("TOPLEFT", T.px(), -T.px())
+    hi:SetPoint("TOPRIGHT", -T.px(), -T.px())
+    hi:SetHeight(T.px())
+    local bar = CreateFrame("StatusBar", nil, rim)
+    bar:SetStatusBarTexture(E.media.bar)
+    bar:SetPoint("TOPLEFT", T.px(), -T.px())
+    bar:SetPoint("BOTTOMRIGHT", -T.px(), T.px())
+    if outer == "RIGHT" and bar.SetReverseFill then bar:SetReverseFill(false) end
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+    local fill = bar:GetStatusBarTexture()
+    local sheen = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    sheen:SetTexture(T.SOLID)
+    sheen:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    sheen:SetPoint("BOTTOMRIGHT", fill, "RIGHT")
+    T.gradient(sheen, "VERTICAL", { 1, 1, 1, 0.04 }, { 1, 1, 1, 0.2 })
+    local shade = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    shade:SetTexture(T.SOLID)
+    shade:SetPoint("TOPLEFT", fill, "LEFT")
+    shade:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    T.gradient(shade, "VERTICAL", { 0, 0, 0, 0.28 }, { 0, 0, 0, 0 })
+    local edge = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+    edge:SetTexture(T.SOLID)
+    edge:SetVertexColor(1, 1, 1, 0.45)
+    edge:SetWidth(T.px())
+    edge:SetPoint("TOP", fill, "TOPRIGHT")
+    edge:SetPoint("BOTTOM", fill, "BOTTOMRIGHT")
+    bar.bg = T.solid(rim, "BACKGROUND", C.clear) -- E.bar's interface (SetColor tints it)
+    function bar:SetColor(c) self:SetStatusBarColor(c[1], c[2], c[3], c[4] or 1) end
+    local top = textLayer(rim)
+    bar.tag = E.text(top, "medium", 9, T.alpha(C.text, 0.82))
+    bar.tag:SetShadowOffset(1, -1)
+    bar.tag:SetShadowColor(0, 0, 0, 1)
+    bar.tag:SetPoint(outer, rim, outer, outer == "LEFT" and 6 or -6, 0)
+    bar.pct = E.text(top, "display", 11, C.text)
+    bar.pct:SetPoint(inner, rim, inner, inner == "LEFT" and 6 or -6, 0)
+    bar.pct:SetJustifyH(inner)
+    bar.rim, bar.top = rim, top
+    return bar
 end
 
 -- Player ----------------------------------------------------------------------------------------------
@@ -50,54 +100,38 @@ local function badges(self, event)
     self.resting:SetShown(conf.resting and not fighting and IsResting() == true)
 end
 
--- "88% health": the percent, then what it is, in the health arc's colour.
-local function healthLabel(self)
-    local p = not M.status("player") and M.percent("player")
-    if type(p) ~= "string" and not M.secret(p) then p = nil end
-    local ok, s = pcall(function()
-        if type(p) == "nil" then return "health" end
-        return p .. " health"
-    end)
-    self.healthPercent:SetText(ok and s or "")
-    local c = M.ringHealthColor and M.ringHealthColor() or E.colors.health
-    self.healthPercent:SetTextColor(c[1], c[2], c[3])
-end
-
 local function buildPlayer()
     local b = M.button("player", "player", "WaiUnitPlayer", UIParent, false)
     b.always = true
-    b:SetSize(BLOCK_W, BLOCK_H)
-    -- Off by default: the ring's left arc is the health bar. On: a slim bar under the numbers.
-    b.health = E.bar(b, { sheen = false })
-    b.health:SetPoint("BOTTOMLEFT")
-    b.health:SetPoint("BOTTOMRIGHT")
-    b.health:SetHeight(3)
+    b:SetSize(CL.width, 14 + 4 + ROW)
+    b.health = vital(b, "LEFT")
+    b.health.rim:SetPoint("BOTTOMLEFT")
+    b.health.rim:SetPoint("BOTTOMRIGHT")
+    b.health.tag:SetText("HEALTH")
+    b.healthPercent = b.health.pct
+    -- Health always reads as health: green, whatever the class colour.
+    b.healthColor = function() return E.colors.health end
     M.addPrediction(b)
     local top = textLayer(b)
     b.textLayer = top
-    b.healthValue = E.text(top, "display", 20, C.text)
+    b.healthValue = E.text(top, "display", 13, C.text)
     b.healthValue:SetJustifyH("RIGHT")
-    b.healthPercent = E.text(top, "display", 11, E.colors.health)
-    b.healthPercent:SetJustifyH("RIGHT")
-    b.healthPercent:SetPoint("BOTTOMRIGHT", b.healthValue, "BOTTOMLEFT", -8, 3)
-    b.nameText = E.text(top, "display", 13, C.gold)
-    b.nameText:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, NAME_Y)
-    b.nameText:SetJustifyH("RIGHT")
-    b.levelText = E.text(top, "display", 12, C.muted)
-    b.levelText:SetPoint("BOTTOMRIGHT", b.nameText, "BOTTOMLEFT", -6, 0)
-    b.levelText:SetJustifyH("RIGHT")
-    b.combat = M.chip(top, 9)
-    b.combat:SetPoint("RIGHT", b.levelText, "LEFT", -8, 1)
+    b.levelText = E.text(top, "display", 11, C.muted)
+    b.levelText:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -2)
+    b.nameText = E.text(top, "display", 12, C.gold)
+    b.nameText:SetPoint("LEFT", b.levelText, "RIGHT", 5, 0)
+    b.nameClass = true
+    b.combat = M.chip(top, 8)
+    b.combat:SetPoint("LEFT", b.nameText, "RIGHT", 7, 0)
     b.combat:Set("Combat", C.red, T.alpha(C.redBg, 0.9))
-    b.resting = M.chip(top, 9)
-    b.resting:SetPoint("RIGHT", b.levelText, "LEFT", -8, 1)
+    b.resting = M.chip(top, 8)
+    b.resting:SetPoint("LEFT", b.nameText, "RIGHT", 7, 0)
     b.resting:Set("Resting", C.muted, T.alpha(C.panel, 0.8))
-    M.addMark(b, top, 14):SetPoint("RIGHT", b.nameText, "LEFT", -4, 0)
-    M.addLeader(b, top, 12):SetPoint("BOTTOMLEFT", b.nameText, "TOPRIGHT", -8, 0)
-    b.auras = M.auras(b, "player", auraConf("player"), { grow = "LEFT", up = true, width = BLOCK_W })
+    M.addMark(b, top, 14):SetPoint("RIGHT", b.levelText, "LEFT", -4, 0)
+    M.addLeader(b, top, 12):SetPoint("BOTTOMLEFT", b.levelText, "TOPLEFT", 0, 1)
+    b.auras = M.auras(b, "player", auraConf("player"), { grow = "LEFT", up = true, width = CL.width })
     b.auras:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 8)
     M.update(b, M.health, M.HEALTH)
-    M.update(b, healthLabel, M.HEALTH)
     M.update(b, M.title, M.NAME)
     M.update(b, M.power, M.POWER)
     M.update(b, badges, { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING" })
@@ -107,22 +141,24 @@ local function buildPlayer()
     E.mover(b, "Player", "Player", { "BOTTOMRIGHT", "BOTTOM", -CL.side, CL.info })
 
     M.playerCast = M.castbar("player", UIParent, castConf("player"))
-    -- Above the ring and the zone line over it, between the buff and debuff rows.
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.ring + 30 })
+    -- Over the minimap and its zone line, between the buff and debuff rows.
+    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.map + 34 })
 end
 
 local function applyPlayer(db)
     local b, conf = M.player, db.player
-    b:SetSize(conf.width, BLOCK_H)
+    local h = conf.bar and conf.barHeight or 0
+    b:SetSize(conf.width, h + 4 + ROW)
     M.font(b.nameText, conf.nameSize)
     M.font(b.levelText, conf.nameSize - 1)
     M.font(b.healthValue, conf.numberSize)
-    b.health:SetShown(conf.bar)
-    b.health:SetHeight(conf.barHeight)
-    b.healthPercent:SetShown(conf.percent)
+    b.health.rim:SetShown(conf.bar)
+    b.health.rim:SetHeight(math.max(h, 1))
+    b.health.pct:SetShown(conf.percent)
+    b.health.tag:SetShown(h >= 10)
     b.healthValue:ClearAllPoints()
-    b.healthValue:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, conf.bar and conf.barHeight + 3 or 0)
-    M.sizePrediction(b, conf.width, conf.barHeight)
+    b.healthValue:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, -2)
+    M.sizePrediction(b, conf.width, h)
     b.auras.width = conf.width
     b.auras:SetWidth(conf.width)
     b:SetShown(conf.enabled)
@@ -208,9 +244,9 @@ end
 
 local function buildPet()
     local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
-    block:SetSize(PET_W, BLOCK_H)
+    block:SetSize(CL.width, 14 + 4 + ROW)
     local b = M.button("pet", "pet", "WaiUnitPet", block)
-    b:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT", 0, NAME_Y)
+    b:SetPoint("BOTTOMLEFT", block, "TOPLEFT", 0, 6)
     b:SetSize(PET_W, STRIP_H)
     b.portrait = T.portrait(b, STRIP_H, noop)
     b.portrait:SetPoint("LEFT")
@@ -232,7 +268,7 @@ local function buildPet()
     b.dead:Hide()
     b.tags = E.text(b, "medium", 10, C.muted)
     b.tags:SetPoint("LEFT", b.health, "RIGHT", 10, -1)
-    b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "RIGHT", up = true, width = BLOCK_W })
+    b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "RIGHT", up = true, width = PET_W })
     b.auras:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 6)
     M.update(b, M.health, M.HEALTH)
     M.update(b, petFocus, M.POWER)
@@ -273,17 +309,18 @@ local function buildPet()
     end))
     b.none:Hide()
 
-    -- The player's power lives here, mirroring health across the ring; the player button drives it,
-    -- so it shows with or without a pet.
+    -- The player's power lives here, mirroring health across the minimap; the player button drives
+    -- it, so it shows with or without a pet.
     local p = M.player
-    p.power = E.bar(block, { sheen = false })
-    p.power:SetPoint("BOTTOMLEFT")
-    p.power:SetPoint("BOTTOMRIGHT")
-    p.power:SetHeight(3)
+    p.power = vital(block, "RIGHT")
+    p.power.rim:SetPoint("BOTTOMLEFT")
+    p.power.rim:SetPoint("BOTTOMRIGHT")
+    p.powerTag = p.power.tag
+    p.powerPercent = p.power.pct
+    p.powerPercentBare = true
     local top = textLayer(block)
-    p.powerValue = E.text(top, "display", 20, C.text)
-    p.powerPercent = E.text(top, "display", 11, C.muted)
-    p.powerPercent:SetPoint("BOTTOMLEFT", p.powerValue, "BOTTOMRIGHT", 8, 3)
+    p.powerValue = E.text(top, "display", 13, C.text)
+    p.powerValue:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -2)
     p.powerMode = function() return M.db.pet.powerText end
     p.powerPercentColored = true
     M.petBlock = block
@@ -292,19 +329,18 @@ end
 
 local function applyPet(db)
     local conf, b, block, p = db.pet, M.pet, M.petBlock, M.player
-    local plate = db.player.bar
-    block:SetSize(conf.width, BLOCK_H)
-    b:SetWidth(conf.width)
-    b.auras.width = conf.width
-    b.auras:SetWidth(conf.width)
+    local h = db.player.bar and db.player.barHeight or 0
+    block:SetSize(conf.width, h + 4 + ROW)
+    b:SetWidth(PET_W)
+    b.auras.width = PET_W
+    b.auras:SetWidth(PET_W)
     M.watch(b, conf.enabled)
-    p.power:SetShown(conf.power and plate)
-    p.power:SetHeight(db.player.barHeight)
+    p.power.rim:SetShown(conf.power and db.player.bar)
+    p.power.rim:SetHeight(math.max(h, 1))
+    p.power.tag:SetShown(h >= 10)
     p.powerValue:SetShown(conf.power)
     p.powerPercent:SetShown(conf.power and conf.powerPercent)
     M.font(p.powerValue, conf.powerSize)
-    p.powerValue:ClearAllPoints()
-    p.powerValue:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT", 0, plate and db.player.barHeight + 3 or 0)
 end
 
 -- Target -----------------------------------------------------------------------------------------------------

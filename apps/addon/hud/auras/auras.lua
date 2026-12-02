@@ -63,10 +63,10 @@ M.holders, M.containers = {}, {}
 -- Room under each row for its time-left text.
 local TIMER = 14
 local MOVERS = {
-    -- Buffs in rows above your block (left of the ring), debuffs mirrored above the pet's (right).
-    -- The blocks are 46 high; 8 clear above them, the holders include their timers' room.
-    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -E.cluster.side, E.cluster.info + 54 } },
-    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", E.cluster.side, E.cluster.info + 54 } },
+    -- Buffs in rows over your health bar and name (left), debuffs over the power bar and the pet's
+    -- strip (right). The holders include their timers' room, so nothing overlaps.
+    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -E.cluster.side, E.cluster.info + 42 } },
+    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", E.cluster.side, E.cluster.info + 68 } },
 }
 
 -- Calls a method that may not exist on this client; false when it's missing or throws.

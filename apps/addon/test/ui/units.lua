@@ -103,7 +103,7 @@ return {
       t.ok(E.movers[n], "mover " .. n)
     end
     local CL = E.cluster
-    t.eq(E.movers.Player:GetPoint(1), "BOTTOMRIGHT", "player's block right-aligned to the ring")
+    t.eq(E.movers.Player:GetPoint(1), "BOTTOMRIGHT", "player's block right-aligned to the minimap")
     t.eq(select(4, E.movers.Player:GetPoint(1)), -CL.side, "player's block flush with bar 1's inner edge")
     t.eq(select(4, E.movers.Pet:GetPoint(1)), CL.side, "pet's block mirrors it")
     t.eq(select(5, E.movers.Target:GetPoint(1)), -50, "target default y")
@@ -116,26 +116,30 @@ return {
     W.fire("UNIT_MAXHEALTH", "target")
     local p, tg = M.player, M.target
     t.eq(bare(p.healthValue:GetText()), "4,210 / 4,800", "player health numbers")
-    t.eq(p.healthPercent:GetText(), "88% health", "player health percent, labelled")
-    t.eq(p.healthPercent.textColor[2], E.colors.health[2], "in the health arc's green")
+    t.eq(p.healthPercent:GetText(), "88%", "player health percent inside the bar")
+    t.eq(p.health.tag:GetText(), "HEALTH", "the health bar says what it is")
+    t.eq(p.power.tag:GetText(), "MANA", "and the power bar")
+    local hr, hg = p.health:GetStatusBarColor()
+    t.ok(math.abs(hg - E.colors.health[2]) < 0.01 and math.abs(hr - E.colors.health[1]) < 0.01, "health always green, whatever the class")
     t.ok(issecretvalue(p.health:GetValue()), "player bar holds the secret")
     t.eq(bare(tg.healthValue:GetText()), "1,148 / 2,800", "target health inside the bar")
     t.eq(tg.healthPercent:GetText(), "41%", "target percent")
     t.ok(issecretvalue(tg.health:GetValue()) and issecretvalue(select(2, tg.health:GetMinMaxValues())), "target bar secret value and max")
     t.eq(bare(p.powerValue:GetText()), "3,456 / 4,800", "player power numbers by the pet")
-    -- The ring's arcs are the bars: the blocks carry numbers, labelled in their arc's colour.
-    t.ok(not p.health:IsShown() and not p.power:IsShown(), "no second health or power bar by default")
-    t.eq(p.healthValue:GetPoint(1), "BOTTOMRIGHT", "health numbers right-aligned to the ring")
-    t.eq(p.powerValue:GetPoint(1), "BOTTOMLEFT", "power numbers left-aligned to the ring")
+    -- Health over the left bars, power over the right: real bars the width of the bars under them.
+    t.ok(p.health:IsVisible() and p.power:IsVisible(), "health and power bars shown")
+    t.eq(p.health.rim:GetWidth() == 0 and p:GetWidth() or p:GetWidth(), CL.width, "as wide as a bar block")
+    t.eq(p.healthValue:GetPoint(1), "TOPRIGHT", "health numbers over the bar's inner end")
+    t.eq(p.powerValue:GetPoint(1), "TOPLEFT", "power numbers over its inner end")
     t.eq(p.powerValue.textColor[1], E.C.text[1], "power numbers in plain text")
-    t.eq(p.powerPercent.textColor[3], E.colors.power.MANA[3], "their label in mana blue")
-    t.eq(select(5, E.movers.Player:GetPoint(1)), CL.info, "player's block above bar 1")
-    t.eq(select(5, E.movers.Pet:GetPoint(1)), CL.info, "pet's block mirrors it")
-    t.eq(M.petBlock:GetHeight(), p:GetHeight(), "blocks the same height")
-    t.eq(p.powerPercent:GetText(), "72% mana", "power percent with its name")
-    E.set("units.player.bar", true)
-    t.ok(p.health:IsShown() and p.power:IsShown(), "optional slim lines")
+    t.eq(select(5, E.movers.Player:GetPoint(1)), CL.info, "health over bar 1")
+    t.eq(select(5, E.movers.Pet:GetPoint(1)), CL.info, "power over bar 2")
+    t.eq(M.petBlock:GetHeight(), p:GetHeight(), "both the same height")
+    t.eq(p.powerPercent:GetText(), "72%", "power percent inside the bar")
+    t.eq(select(2, M.pet:GetPoint(1)), M.petBlock, "the pet's strip over the power bar")
     E.set("units.player.bar", false)
+    t.ok(not p.health.rim:IsShown() and not p.power.rim:IsShown(), "bars off: just the numbers")
+    E.set("units.player.bar", true)
     t.eq(p.nameText:GetText(), "Sylvaeth", "player name")
     t.eq(p.levelText:GetText(), "34", "player level")
     t.eq(tg.nameText:GetText(), "Thistlefur Shaman", "target name")
@@ -144,8 +148,8 @@ return {
     t.ok(tg.sub:GetText():find("targeting you"), "target is on you")
     local r, g = tg.health:GetStatusBarColor()
     t.ok(r > 0.8 and g < 0.4, "hostile target is red")
-    r, g = p.health:GetStatusBarColor()
-    t.ok(math.abs(r - 0.67) < 0.01 and math.abs(g - 0.83) < 0.01, "player in hunter colour")
+    r, g = p.nameText:GetTextColor()
+    t.ok(math.abs(r - 0.67) < 0.01 and math.abs(g - 0.83) < 0.01, "player's name in hunter colour")
     t.eq(M.pet.nameText:GetText(), "Shadowclaw", "pet name")
     t.ok(M.pet.nameText:GetWidth() >= M.pet.nameText:GetStringWidth(), "the whole name fits")
     -- The pet's strip: mood ring, health over focus, command and autocasts.
@@ -422,54 +426,9 @@ return {
     W.fire("GROUP_ROSTER_UPDATE")
     W.fire("PLAYER_TARGET_CHANGED")
 
-    -- The HUD ring -------------------------------------------------------------------------------------------------------
-    local ring = M.ring
-    t.ok(ring, "ring built")
-    t.eq(ring.anchor, E.movers.Minimap and "minimap" or "mover", "ring anchor matches the minimap module")
-    t.ok(issecretvalue(ring.health:GetValue()) and issecretvalue(ring.power:GetValue()), "arcs filled with secrets")
-    t.eq(ring.power.barColor[3], E.colors.power.MANA[3], "power arc in mana blue")
-    local xpFns = { UnitXP, UnitXPMax, GetXPExhaustion }
-    _G.UnitXP, _G.UnitXPMax, _G.GetXPExhaustion = function() return 7500 end, function() return 10000 end, function() return 1000 end
-    W.fire("PLAYER_XP_UPDATE", "player")
-    t.eq(ring.xpLeft:GetValue(), 1, "xp: left half full")
-    t.eq(ring.xpRight:GetValue(), 0.5, "xp: right half half")
-    t.ok(ring.restRight:IsShown() and math.abs(ring.restRight:GetValue() - 0.7) < 1e-9, "rested ahead of xp")
-    -- XP halves are cropped textures (a reverse-filled StatusBar drew a sliver outside the ring).
-    t.ok(ring.xpRight:GetObjectType() ~= "StatusBar", "right xp half isn't a reverse-filled bar")
-    t.eq(ring.xpRight.fill:GetHeight(), ring.size * 0.5, "right half revealed top-down to its value")
-    t.eq(select(1, ring.xpRight.fill:GetPoint(1)), "TOPRIGHT", "right half fills from the top")
-    _G.UnitXP = function() return 2000 end
-    W.fire("PLAYER_XP_UPDATE", "player")
-    t.ok(not ring.xpRight.fill:IsShown(), "an empty half draws nothing")
-    _G.UnitXP = function() return 7500 end
-    W.units.player.level = 60
-    W.fire("PLAYER_LEVEL_UP", 60)
-    t.ok(not ring.xpLeft:IsShown(), "no xp ring at max level")
-    W.units.player.level = 34
-    _G.UnitXP, _G.UnitXPMax, _G.GetXPExhaustion = xpFns[1], xpFns[2], xpFns[3]
-    if ring.anchor == "minimap" then
-      -- Round the minimap the ring fits the map: the map's edge on the bezel's inner edge.
-      t.eq(ring:GetWidth(), math.floor(Minimap:GetWidth() / 0.778 + 0.5), "ring fits the minimap")
-      t.eq(ring.health:GetWidth(), ring:GetWidth() / 2, "arc halves follow")
-    else
-      t.ok(E.set("units.ring.size", 200), "ring size")
-      t.eq(ring:GetWidth(), 200, "ring resized")
-      E.set("units.ring.size", 180)
-    end
-
-    local hadMap, hadRing = E.movers.Minimap, E.movers.Ring
-    E.movers.Minimap = hadMap or CreateFrame("Frame")
-    local onMap = M.buildRing()
-    t.eq(onMap.anchor, "minimap", "ring on the minimap")
-    t.eq(select(2, onMap:GetPoint(1)), Minimap, "centred on Minimap")
-    E.movers.Minimap = nil
-    local alone = M.buildRing()
-    t.eq(alone.anchor, "mover", "ring on its own")
-    t.ok(E.movers.Ring and E.movers.Ring.frame == alone, "Ring mover")
-    t.eq(E.movers.Ring.default[1], "BOTTOM", "Ring at the bottom")
-    E.movers.Minimap, E.movers.Ring = hadMap, hadRing
-    onMap:Hide()
-    alone:Hide()
+    -- No ring round the minimap any more: health and power are bars over the action bars.
+    t.ok(not M.buildRing and not M.ring, "no HUD ring")
+    t.ok(not E.defaults.units.ring, "and no ring options")
 
     E.resetProfile("units")
     W.units.target, W.units.targettarget, W.units.pet = saved.target, saved.targettarget, saved.pet

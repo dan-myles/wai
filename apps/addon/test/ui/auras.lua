@@ -101,10 +101,10 @@ return {
     t.eq(buffs.groups.auras.opts.maxFrameCount, 16, "rows x per row")
     t.eq(buffs.groups.auras.opts.sortMethod, AuraContainerSortMethod.Expiration, "sorted by time left")
     t.eq(buffs.flow.anchor, "BOTTOMRIGHT", "grows left and up from the bottom right")
-    -- Above the player's and pet's blocks (46 high, 8 clear), timers kept inside the holder.
+    -- Over the health bar and name (left) and over the power bar and pet strip (right).
     local CL = E.cluster
-    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.info + 54, "buffs above the player's block")
-    t.eq(select(5, E.movers.Debuffs:GetPoint(1)), CL.info + 54, "debuffs above the pet's block")
+    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.info + 42, "buffs over your name")
+    t.eq(select(5, E.movers.Debuffs:GetPoint(1)), CL.info + 68, "debuffs over the pet's strip")
     t.eq(select(4, E.movers.Buffs:GetPoint(1)), -CL.side, "buffs flush with the player's block")
     t.eq(select(5, buffs:GetPoint(2)), 14, "first row sits above its timers' room")
     t.eq(buffs.flow.h, AnchorUtil.FlowDirection.Left, "grows left")

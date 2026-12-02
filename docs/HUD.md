@@ -266,30 +266,30 @@ The cluster is one composition round the minimap, built on one grid (`E.cluster`
 default position there derives from it, so parts line up and can't drift into each other):
 
 - **Grid.** Buttons 32, gaps 4; a bar is a 6x2 block (212 x 68), and blocks are 8 apart so each
-  reads as its own bar. Bars 3/4 from 14 up, bars 1/2 at 90, the player's and pet's blocks at 166;
-  the ring's centre 104 up (its bottom on the bars' baseline, its height matching the two blocks);
-  everything beside the ring starts 104 from the centre.
-- **The ring is the bars.** Left arc health (green, not class colour: class colours read as mana for
-  some classes), right arc power (its colour), XP as a thin ring hugging the map, all inside a dark
-  bezel with a gold hairline rim, sized so the map's edge meets the bezel. The client's own frame
-  round the map (its backdrop and any art on Minimap) is removed, so nothing sits between map and
-  ring. No wai button on the ring: the chat has its key and settings `/wai`. The zone and clock are
-  a quiet line of text over the ring's top, never on the map. The blocks carry only
-  numbers and labels, never a second bar telling the same thing (an optional slim line exists).
-- **Hierarchy.** Biggest: your health and power numbers (Friz 20, the maximum muted), right-aligned
-  against the left arc and left-aligned against the right one. Each is labelled in its arc's colour
-  ("88% health", "72% mana"), so position, colour and words all agree. Second: your name row (gold
-  Friz 13, level muted) and the pet's strip above them. Then buffs (left) and debuffs (right) above
-  the blocks, timers under each icon, inside their holders.
-- **The pet's strip** is what a hunter glances at: portrait whose ring is its mood (green, yellow,
-  red; the tooltip says what it means), name, level, a health line over a focus line, then its
-  command and autocasts in words ("Defensive · Growl", an autocast that's off in grey). "Dead" and "No pet" say so in words. The pet
-  bar itself stays hidden until you point at the strip or its spot; its keys always work.
+  reads as its own bar. Bars 3/4 from 14 up, bars 1/2 at 90, the health and power bars at 166; the
+  160 minimap sits on the same 14 baseline, as tall as the two blocks; everything beside it starts
+  100 from the centre.
+- **The minimap** stands alone: map art fills a round mask that sits right on a gold rim, over a
+  dark band and a soft shadow, with an inner shade at the edge so the map looks set in. The
+  client's own frame round the map (its backdrop and any art on Minimap) is removed. No wai button:
+  the chat has its key and settings `/wai`. The zone and clock are a quiet line over the rim.
+- **Health and power are bars over the action bars,** the width of a bar block: health over the left
+  blocks, power over the right. Each is a dark rimmed track with a sheen on the fill, a bright edge
+  where it ends, its name inside at the outer end ("HEALTH", "MANA") and the percent at the inner end,
+  the numbers (maximum muted) over the inner end. Health is always green (class colours read as
+  mana for some classes); your name, in your class colour, and level sit over its outer end. No arcs
+  round the map.
+- **The pet's strip** sits over the power bar: portrait whose ring is its mood (green, yellow, red;
+  the tooltip says what it means), name, level, a health line over a focus line, then its command and
+  autocasts in words ("Defensive · Growl", one that's off in grey). "Dead" and "No pet" say so. The
+  pet bar stays hidden until you point at the strip or its spot; its keys always work.
 - **Bars.** Each 12-button bar is a whole 6x2 block on one side, 1-6 over 7-12: bar 1 left, bar 2
   (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
   right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
-  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium (it has ↑ ↓ for the
-  wheel): modifiers as capitals, then the key (`S1`, `C=`, `CW↑`).
+  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium (it has
+  ↑ ↓ for the wheel): modifiers as capitals, then the key (`S1`, `C=`, `CW↑`).
+- **Auras.** Buffs over your name (left), debuffs over the pet's strip (right), timers under each
+  icon inside their holders.
 - **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours
   only where they mean health and power. Everything else is slate and muted text.
 
@@ -301,8 +301,8 @@ wai's language (DESIGN.md) rather than to match it.
 ![wai UI concept](assets/hud-concept.jpg)
 
 Reference screen 1365x768 UI units (bottom-centre cluster):
-- Round minimap at bottom centre (~137 across, centre ~96 up), inside a ring: left arc player
-  health, right arc player power, thin inner XP ring; wai's portrait button on top of the ring.
+- (Superseded by "Design" above: no ring, no wai button.) Round minimap at bottom centre inside a
+  health/power ring.
 - (Superseded by "Design" above: bars are now one whole bar per side.) Action bars as two 6x2
   blocks either side of the ring. Keybinds top-right of each button.
 - Player info right-aligned above the left block (combat badge, level, name, big health numbers and

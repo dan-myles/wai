@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.4-nightly.34 (2026-12-02)
+
+**Restart the game client fully** (one restart covers nightly.26 to here): this adds a minimap
+texture. After that, `/reload` is enough.
+
+- No more health and power arcs round the minimap. The map stands alone, framed by a gold rim on a
+  dark band with a soft shadow and a slight inner shade, the zone and clock as a quiet line over it.
+- Health is a proper bar over the left action bars and power over the right, each as wide as the
+  bars under it: a rimmed track with a soft sheen, "HEALTH" or "MANA" written inside, the percent
+  at the inner end and the numbers above. Your name (in your class colour) and level sit over the
+  health bar; your pet's strip sits over the power bar.
+- Experience is a thin bar under the whole cluster (Info → Experience bar), with your rested stretch.
+- Buffs sit over your name, debuffs over the pet's strip.
+
 ## 0.9.4-nightly.33 (2026-12-02)
 
 Needs the one full client restart nightly.26 asked for, if you haven't done it yet; no new files

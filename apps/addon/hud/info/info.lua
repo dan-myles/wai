@@ -49,7 +49,7 @@ local M = E.module("info", {
         left = { enabled = false, width = 340, backdrop = true, slot1 = "clock", slot2 = "coords", slot3 = "xp", slot4 = "none" },
         clock = { realm = false, hours24 = true },
         bars = { text = "hover" },
-        xp = { enabled = false, width = 400, height = 4 },
+        xp = { enabled = true, width = 624, height = 4 }, -- under the whole bottom cluster
         rep = { enabled = true, width = 400, height = 4 },
         honor = { enabled = false, width = 400, height = 4 },
     },
@@ -64,7 +64,7 @@ local M = E.module("info", {
             { key = "clock.hours24", type = "toggle", label = "24-hour clock" },
         } },
         { title = "Data bars", rows = {
-            { key = "xp.enabled", type = "toggle", label = "Experience bar", hint = "A thin XP bar at the bottom of the screen. The minimap ring already shows XP." },
+            { key = "xp.enabled", type = "toggle", label = "Experience bar", hint = "A thin XP bar along the bottom of the screen, under the action bars, with your rested stretch." },
             { key = "xp.width", type = "range", min = 100, max = 1400, step = 1, label = "Experience bar width" },
             { key = "xp.height", type = "range", min = 2, max = 20, step = 1, label = "Experience bar height" },
             { key = "rep.enabled", type = "toggle", label = "Reputation bar", hint = "Shown while you watch a faction (tick it in the reputation tab)." },

@@ -223,7 +223,7 @@ return {
       ok(_G["Wai" .. name]:IsShown(), name .. " shown")
     end
     eq(CL.row1 - CL.row2, CL.height + CL.layer, "bar 1's block just above bar 3's")
-    ok(CL.row1 + CL.height <= CL.margin + CL.ring, "the blocks stand within the ring's height")
+    ok(CL.row1 + CL.height <= CL.margin + CL.map, "the blocks stand within the minimap's height")
     for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton" }) do
       for i = 1, 12 do
         local _, rel, _, x, y = _G[prefix .. i]:GetPoint(1)

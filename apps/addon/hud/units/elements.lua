@@ -152,7 +152,7 @@ function M.health(b)
     local u, conf = b.unit, b:conf()
     if b.health then
         M.setBar(b.health, UnitHealth(u), UnitHealthMax(u), M.db.smooth)
-        M.paint(b.health, M.healthColor(u))
+        M.paint(b.health, b.healthColor and b:healthColor() or M.healthColor(u))
     end
     if b.healthValue then b.healthValue:SetText(M.text(u, b.healthMode or conf.healthText)) end
     if b.healthPercent then
@@ -194,15 +194,18 @@ function M.power(b)
         local c = (b.powerPercentColored or (b.power and b.power:IsShown())) and C.text or color
         b.powerValue:SetTextColor(c[1], c[2], c[3])
     end
+    -- "MANA", "RAGE"... inside a labelled power bar.
+    if b.powerTag then b.powerTag:SetText(M.powerLabel(u):upper()) end
     if b.powerPercent then
         local ok, s = pcall(function()
             local p = M.percent(u, true)
             if type(p) == "nil" then return "" end
+            if b.powerPercentBare then return p end
             return p .. " " .. M.powerLabel(u)
         end)
         if not ok then s = "" end
         b.powerPercent:SetText(s)
-        if b.powerPercentColored then b.powerPercent:SetTextColor(color[1], color[2], color[3]) end
+        if b.powerPercentColored and not b.powerPercentBare then b.powerPercent:SetTextColor(color[1], color[2], color[3]) end
     end
 end
 

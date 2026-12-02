@@ -137,8 +137,8 @@ return {
     items[3].scripts.OnClick(items[3], "LeftButton")
     t.ok(not WaiInfoMemory:IsShown(), "click again closes it")
 
-    -- XP bar: off by default, then from the stubs
-    t.ok(not WaiInfoXPBar:IsShown(), "xp bar off by default")
+    -- XP bar: on by default, filled from the stubs
+    t.ok(WaiInfoXPBar:IsShown(), "xp bar on by default (nothing else shows XP)")
     t.ok(E.movers.XPBar and E.movers.RepBar and E.movers.InfoStrip and E.movers.InfoLeft, "movers exist")
     t.eq(E.movers.XPBar:GetPoint(1), "BOTTOM", "xp bar at the bottom")
     E.set("info.xp.enabled", true)
@@ -147,7 +147,7 @@ return {
     t.eq(bar.bar:GetValue(), 1000, "xp value")
     t.eq(select(2, bar.bar:GetMinMaxValues()), 4000, "xp max")
     t.ok(bar.extra:IsShown(), "rested stretch shown")
-    t.eq(bar.extra:GetWidth(), 50, "rested stretch width")
+    t.eq(bar.extra:GetWidth(), 50 * E.get("info.xp.width") / 400, "rested stretch width")
     t.ok(bar.text:GetText():find("Level 34 · 1,000 / 4,000 %(25%%%) · Rested 12%%"), "xp text: " .. bar.text:GetText())
     t.ok(not bar.text:IsShown(), "text hidden until hover")
     bar.scripts.OnEnter(bar)
@@ -189,7 +189,7 @@ return {
     t.ok(not WaiInfoInfoStrip:IsShown(), "strip off")
     -- Back to the defaults key by key (E.resetProfile would re-run every other part too).
     for k, v in pairs(E.defaults.info) do t.ok(E.set("info." .. k, v), "reset " .. k) end
-    t.ok(not WaiInfoInfoStrip:IsShown() and not WaiInfoXPBar:IsShown(), "reset re-applies")
+    t.ok(not WaiInfoInfoStrip:IsShown() and WaiInfoXPBar:IsShown(), "reset re-applies")
     restore()
   end,
 }

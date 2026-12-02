@@ -1,8 +1,8 @@
--- The round minimap at the bottom centre of the screen (HUD.md concept): Minimap is lifted out of
--- MinimapCluster into a wai holder on a mover, masked round with a hairline ring, a zone + clock chip
--- inside its top edge, and the mail, tracking and queue indicators on badges just inside the rim.
--- The units module draws its health/power ring around this holder, so nothing here reaches more than
--- a pixel past the map's edge. buttons.lua (addon buttons) extends the same module.
+-- The round minimap at the bottom centre of the screen (HUD.md, "Design"): Minimap is lifted out of
+-- MinimapCluster into a wai holder on a mover, masked round, framed by a gold rim on a dark band with
+-- a soft shadow and an inner shade, the zone and clock as a line over the rim, and the mail,
+-- tracking and queue indicators on badges just inside it. The client's own frame round the map is
+-- removed. buttons.lua (addon buttons) extends the same module.
 
 local _, ns = ...
 local E = ns.E
@@ -17,7 +17,7 @@ local M = E.module("maps", {
     label = "Minimap",
     order = 20,
     defaults = {
-        size = 140,
+        size = 160,
         chip = "always",
         zone = "zone",
         zoneColor = "gold",
@@ -29,7 +29,7 @@ local M = E.module("maps", {
     options = {
         { title = "Minimap", rows = {
             { key = "size", type = "range", min = 100, max = 260, step = 1, label = "Size", hint = "How wide the round minimap is." },
-            { key = "chip", type = "select", values = { { "always", "Always" }, { "hover", "On mouseover" } }, label = "Zone and clock", hint = "The line over the top of the ring." },
+            { key = "chip", type = "select", values = { { "always", "Always" }, { "hover", "On mouseover" } }, label = "Zone and clock", hint = "The line over the top of the map." },
             { key = "zone", type = "select", values = { { "zone", "Zone" }, { "subzone", "Subzone" } }, label = "Location chip", hint = "Show the zone (Ashenvale) or the spot inside it (Astranaar)." },
             { key = "zoneColor", type = "select", values = { { "gold", "Gold" }, { "pvp", "By PvP status" } }, label = "Location colour", hint = "PvP status: blue sanctuary, green friendly, red hostile, orange contested." },
             { key = "clock", type = "select", values = { { "local", "Local time" }, { "server", "Server time" }, { "none", "Off" } }, label = "Clock", hint = "The time beside the zone name." },
@@ -37,7 +37,7 @@ local M = E.module("maps", {
             { key = "tracking", type = "toggle", label = "Tracking button", hint = "Right-clicking the map opens tracking either way." },
         } },
         { title = "Buttons", rows = {
-            { key = "buttons", type = "select", values = { { "flyout", "In a flyout" }, { "orbit", "Around the map" } }, label = "Addon buttons", hint = "Gather other addons' minimap buttons behind one button on the ring, or leave them circling the map." },
+            { key = "buttons", type = "select", values = { { "flyout", "In a flyout" }, { "orbit", "Around the map" } }, label = "Addon buttons", hint = "Gather other addons' minimap buttons behind one button on the rim, or leave them circling the map." },
         } },
     },
 })
@@ -203,7 +203,7 @@ local function zoom(self, delta)
     if z >= 0 and z < levels then self:SetZoom(z) end
 end
 
--- The zone and clock as a quiet line of text over the ring's top, never on the map itself: gold Friz
+-- The zone and clock as a quiet line of text over the map's rim, never on the map itself: gold Friz
 -- zone, a muted dot and the time in Geist.
 local function buildChip()
     chip = CreateFrame("Frame", "WaiMinimapZone", overlay)
@@ -276,16 +276,19 @@ function M:BuildMinimap()
     holder:SetFrameStrata("LOW")
     holder:SetSize(self.db.size, self.db.size)
     self.holder = holder
-    -- A goldDim disc a pixel wider than the map, under it: its rim is the hairline ring. The slate disc
-    -- shows while map tiles load.
-    holder.ring = holder:CreateTexture(nil, "BACKGROUND", nil, -7)
-    holder.ring:SetTexture(MASK)
-    holder.ring:SetPoint("CENTER")
-    E.paint(holder.ring, C.goldDim)
-    holder.back = holder:CreateTexture(nil, "BACKGROUND", nil, -6)
-    holder.back:SetTexture(MASK)
-    holder.back:SetPoint("CENTER")
-    E.paint(holder.back, C.bg)
+    -- The frame is discs under the map, each a little wider: a soft shadow, a dark band, then a gold
+    -- rim that the map's edge sits right on. The slate disc shows while map tiles load.
+    local function disc(sub, color)
+        local t = holder:CreateTexture(nil, "BACKGROUND", nil, sub)
+        t:SetTexture(MASK)
+        t:SetPoint("CENTER")
+        E.paint(t, color)
+        return t
+    end
+    holder.shadow = { disc(-8, T.alpha(C.shadow, 0.18)), disc(-8, T.alpha(C.shadow, 0.28)) }
+    holder.band = disc(-7, T.alpha(C.bg, 0.96))
+    holder.ring = disc(-6, T.alpha(C.goldSoft, 0.9))
+    holder.back = disc(-5, C.bg)
 
     Minimap:SetParent(holder)
     Minimap:SetFrameStrata("LOW")
@@ -317,6 +320,11 @@ function M:BuildMinimap()
     overlay = CreateFrame("Frame", nil, holder)
     overlay:SetAllPoints(Minimap)
     overlay:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+    -- An inner shadow at the map's edge, so it sits just under the rim instead of on top of it.
+    overlay.shade = overlay:CreateTexture(nil, "BACKGROUND")
+    overlay.shade:SetTexture(MEDIA .. "shade.tga")
+    overlay.shade:SetAllPoints()
+    overlay.shade:SetVertexColor(0, 0, 0, 1)
     buildChip()
     coords = E.text(overlay, "regular", 10, C.text, { outline = true })
     coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 14)
@@ -339,9 +347,9 @@ function M:BuildMinimap()
         end
     end))
 
-    -- Centred in the bottom cluster's ring (E.cluster), so the ring and the bars line up round it.
+    -- In the middle of the bottom cluster (E.cluster), on the bars' baseline.
     local CL = E.cluster
-    E.mover(holder, "Minimap", "Minimap", { "BOTTOM", "BOTTOM", 0, CL.centre - CL.map / 2 })
+    E.mover(holder, "Minimap", "Minimap", { "BOTTOM", "BOTTOM", 0, CL.margin })
 end
 
 function M:UpdateMinimap()
@@ -349,7 +357,10 @@ function M:UpdateMinimap()
     local s = db.size
     holder:SetSize(s, s)
     Minimap:SetSize(s, s)
-    holder.ring:SetSize(s + 2 * T.px(), s + 2 * T.px())
+    holder.shadow[1]:SetSize(s + 22, s + 22)
+    holder.shadow[2]:SetSize(s + 14, s + 14)
+    holder.band:SetSize(s + 8, s + 8)
+    holder.ring:SetSize(s + 3, s + 3)
     holder.back:SetSize(s, s)
     -- The client redraws the map at a new size on the next zoom change.
     if holder.size ~= s and Minimap.GetZoom and Minimap.SetZoom then
@@ -361,10 +372,9 @@ function M:UpdateMinimap()
         end
     end
 
-    -- Just over the ring the units module draws round the map (E.cluster: ring 180 round a 140 map).
-    local CL = E.cluster
+    -- Just over the map's rim.
     chip:ClearAllPoints()
-    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, math.floor(db.size * (CL.ring / CL.map - 1) / 2) + 2)
+    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, 9)
     M.updateChip()
     M.updateCoords()
 

@@ -504,8 +504,9 @@ end
 M.add("friends", {
     label = "Friends",
     hint = "Friends with status dots and class colours, Who, raid, quick join and ignore",
-    frames = { "FriendsFrame", "FriendsFrame.IgnoreListWindow", "AddFriendFrame", "FriendsFriendsFrame", "RaidInfoFrame",
-        "WhoFrame", "RaidFrame", "QuickJoinFrame", "RecruitAFriendFrame", "QuickJoinRoleSelectionFrame" },
+    -- SocialUIFrame is Forever's own friends window (Blizzard_SocialUI).
+    frames = { "FriendsFrame", "SocialUIFrame", "FriendsFrame.IgnoreListWindow", "AddFriendFrame", "FriendsFriendsFrame",
+        "RaidInfoFrame", "WhoFrame", "RaidFrame", "QuickJoinFrame", "RecruitAFriendFrame", "QuickJoinRoleSelectionFrame" },
     apply = function(_, f, path)
         -- Who, raid, quick join and recruit-a-friend are tab pages inside FriendsFrame: no window of their own.
         if path == "WhoFrame" or path == "RaidFrame" or path == "QuickJoinFrame" or path == "RecruitAFriendFrame" then
@@ -528,7 +529,7 @@ M.add("friends", {
             K.ink({ "RaidFrameRaidDescription", "RaidFrameNotInRaid.ExplanationText" }, C.text)
             return
         end
-        if path ~= "FriendsFrame" then
+        if path ~= "FriendsFrame" and path ~= "SocialUIFrame" then
             S.window(f)
             return
         end
@@ -537,7 +538,7 @@ M.add("friends", {
         header(f)
         S.bare(f)
         K.walk(f)
-        local list = _G.FriendsListFrame or K.key(f, "FriendsListFrame")
+        local list = path == "FriendsFrame" and (_G.FriendsListFrame or K.key(f, "FriendsListFrame")) or nil
         S.lists(list or f, friendRow)
         -- Blizzard fills each friend row here, on every update; ours paints after it.
         K.hook("FriendsFrame_UpdateFriendButton", function(row) S.friendState(row) end)

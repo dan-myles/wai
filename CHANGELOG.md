@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.31 (2026-12-02)
+
+`/reload` is enough.
+
+- The wai look now reaches Forever's own friends window (the social window), not only the classic
+  one: flat rows, wai buttons, tabs and fields.
+
 ## 0.9.4-nightly.30 (2026-12-02)
 
 `/reload` is enough.

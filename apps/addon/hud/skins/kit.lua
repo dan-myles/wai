@@ -93,18 +93,6 @@ local PANEL_ART = { "Left", "Middle", "Right", "Center", "LeftSeparator", "Right
     "TopLeft", "TopRight", "BottomLeft", "BottomRight", "TopMiddle", "BottomMiddle", "MiddleLeft", "MiddleRight",
     "MiddleMiddle" }
 
--- Records the textures `fn` adds to `f` as ours (`f.waiOwn`), so a later re-strip spares them.
-function K.own(f, fn)
-    local before = {}
-    for _, r in ipairs({ f:GetRegions() }) do before[r] = true end
-    local out = fn()
-    f.waiOwn = f.waiOwn or {}
-    for _, r in ipairs({ f:GetRegions() }) do
-        if not before[r] then f.waiOwn[r] = true end
-    end
-    return out
-end
-
 -- Font objects: Blizzard buttons swap font objects on hover and disable, so ours carry the colour.
 local fonts = {}
 local FACES = { display = E.media.font, regular = T.MEDIA .. "Geist-Regular.ttf", medium = T.MEDIA .. "Geist-Medium.ttf" }
@@ -236,6 +224,9 @@ end
 function K.watch(owner, read, apply, tick)
     local w = CreateFrame("Frame", nil, owner)
     w.waiSkip = true
+    -- Placed and sized so the client counts it as drawn; it takes no mouse.
+    w:SetSize(1, 1)
+    w:SetPoint("TOPLEFT")
     local last = read()
     apply(last)
     w:SetScript("OnUpdate", guard(function(_, dt)
@@ -840,32 +831,6 @@ function K.inset(f)
     return f
 end
 
-local BACKDROP = { "Center", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "TopLeftCorner",
-    "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }
-
--- A box inside a window drawn with a NineSlice or a backdrop (TooltipBackdropTemplate and kin: the
--- chat settings' groups): its art gone, a hairline over a faint inset.
-function K.plate(f)
-    if not f or f.waiSkin or secure(f) then return f end
-    f.waiSkin = "plate"
-    hide(key(f, "NineSlice"))
-    parts(f, BACKDROP)
-    f.waiBorder = K.border(f, nil, C.line, alpha(C.inset, 0.6))
-    return f
-end
-
--- Every NineSlice or backdrop box under `f`.
-function K.plates(f, depth)
-    depth = depth or 0
-    if not f or not f.GetChildren or depth > 6 then return end
-    for _, c in ipairs({ f:GetChildren() }) do
-        if not (c.waiSkin or c.waiSkip or (c.IsForbidden and c:IsForbidden())) then
-            if key(c, "NineSlice") or key(c, "TopLeftCorner") then K.plate(c) end
-            K.plates(c, depth + 1)
-        end
-    end
-end
-
 function K.titleText(f)
     local c = key(f, "TitleContainer")
     return (c and key(c, "TitleText")) or key(f, "TitleText") or (key(f, "Header") and key(key(f, "Header"), "Text"))
@@ -958,9 +923,9 @@ end
 
 -- Menus ---------------------------------------------------------------------------------------------
 -- The retail Menu system draws every popup: dropdown lists, right-click unit menus, context menus.
--- Each menu frame is pooled and re-styled by Blizzard on acquire, so every open re-strips it. Menus
--- are kept in weak tables, never flagged with fields: unit menus run protected actions (focus,
--- raid marks) and nothing secure code reads may change.
+-- Each menu frame is pooled and re-styled by Blizzard on acquire, so every open re-strips it. Menu
+-- frames and descriptions are kept in weak tables, never flagged with fields: unit menus run
+-- protected actions (focus, raid marks) and nothing secure code reads may change.
 
 local menus = setmetatable({}, { __mode = "k" })
 
@@ -1127,7 +1092,7 @@ local SKIN = { edit = "edit", scroll = "scroll", slider = "slider", dropdown = "
     check = "check", close = "close", header = "header", button = "button", inset = "inset" }
 
 -- Skinned boxes that hold widgets: the walk goes on inside them.
-local CONTAINER = { inset = true, plate = true, frame = true }
+local CONTAINER = { inset = true, frame = true }
 
 -- opts (optional): per-kind options for the skins it calls, e.g. { check = { style = "toggle" } }.
 function K.walk(f, opts, depth)

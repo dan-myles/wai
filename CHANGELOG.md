@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.21 (2026-12-02)
+
+`/reload` is enough.
+
+- **Settings, macros and the clock, finished**: Settings' category list now shows its selection as
+  a gold bar, Blizzard's gold row labels turn off-white as the game sets them (disabled rows stay
+  grey), and the macro and icon grids outline the picked icon in goldSoft. The stopwatch toggle on
+  the clock keeps its icon in a hairline that turns gold while it's on.
+- Chat settings stay with the chat channels skin (nightly.16); the system skins no longer list them.
+
 ## 0.9.4-nightly.20 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files: `hud/skins/commerce_*.lua`).

@@ -1,6 +1,6 @@
 -- The game's own windows: popups and dialogs, the Esc menu, settings and key bindings, the addon
--- list, macros, the clock, the colour picker, chat settings, help, popup menus, and the travel and
--- map windows. Settings and the binding UI are the most taint-sensitive frames in the game: only
+-- list, macros, the clock, the colour picker, help, popup menus, and the travel and map windows.
+-- (Chat settings are social.lua's, with the channels.) Settings and the binding UI are the most taint-sensitive frames in the game: only
 -- textures, fonts and colours change there, rows are reached through ScrollBox post-hooks, and no
 -- Blizzard method is replaced or called beyond reading state.
 
@@ -379,25 +379,6 @@ M.add("colorpicker", {
         end
         K.button(_G.ColorPickerOkayButton, PRIMARY)
         K.walk(f)
-    end,
-})
-
--- Chat settings: the dialog, its category list and the groups of boxes (backdrop plates), whose
--- check boxes are made as each page first opens.
-M.add("chatconfig", {
-    label = "Chat settings",
-    frames = { "ChatConfigFrame" },
-    apply = function(_, f)
-        K.frame(f)
-        local function pass()
-            K.plates(f)
-            K.walk(f)
-        end
-        for _, fn in ipairs({ "ChatConfig_CreateCheckboxes", "ChatConfig_CreateTieredCheckboxes", "ChatConfig_CreateColorSwatches", "ChatConfigCategoryFrame_Refresh" }) do
-            K.hook(fn, pass)
-        end
-        f:HookScript("OnShow", guard(pass))
-        pass()
     end,
 })
 

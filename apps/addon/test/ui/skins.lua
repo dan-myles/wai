@@ -97,6 +97,20 @@ local function item(name, parent)
   return b
 end
 
+-- UICheckButtonTemplate: state textures, a checked texture, GetChecked/SetChecked.
+local function checkbox(parent, key)
+  local cb = CreateFrame("CheckButton", nil, parent)
+  if key then parent[key] = cb end
+  states(cb)
+  local ct, dct = tex(cb), tex(cb)
+  cb.GetCheckedTexture = function() return ct end
+  cb.GetDisabledCheckedTexture = function() return dct end
+  cb.GetChecked = function() return cb.on end
+  cb.SetChecked = function(_, v) cb.on = v end
+  cb.IsEnabled = function() return not cb.off end
+  return cb
+end
+
 local PROTECTED = { "CastSpellByName", "CastSpellByID", "UseAction", "RunMacroText", "TargetUnit", "AttackTarget",
   "AcceptQuest", "DeclineQuest", "CompleteQuest", "GetQuestReward", "BuyMerchantItem", "SellCursor", "AcceptTrade",
   "SendMail", "TakeInboxItem", "Logout", "Quit", "RepopMe", "LootSlot", "ConfirmLootSlot", "PickupContainerItem",
@@ -230,6 +244,52 @@ return {
     hooksecurefunc(menu, "Layout", mirror)
     menu:Show()
     menu:Hide()
+
+    -- The retail Menu system: a manager whose OpenMenu acquires a pooled menu frame (a background
+    -- atlas, entries with a hover bar and check art), and descriptions that call back as submenus
+    -- are acquired.
+    W.Obj.GetAtlas = function(self) return self.atlas end
+    _G.InputUtil = { IsGamepadUIEnabled = function() return W.gamepad == true end }
+    local function menuFrame()
+      local m = CreateFrame("Frame", nil, UIParent)
+      m.bg = m:CreateTexture(nil, "BACKGROUND")
+      m.bg:SetAtlas("common-dropdown-bg")
+      local e = CreateFrame("Button", nil, m)
+      m.entry = { hl = e:CreateTexture(nil, "HIGHLIGHT"), mark = e:CreateTexture(nil, "ARTWORK"), empty = e:CreateTexture(nil, "ARTWORK") }
+      m.entry.hl:SetAtlas("common-dropdown-a-button-hover")
+      m.entry.mark:SetAtlas("common-dropdown-icon-checkmark-yellow-classic")
+      m.entry.empty:SetAtlas("common-dropdown-ticksquare-classic")
+      return m
+    end
+    local manager = {}
+    W.menu = manager
+    function manager:GetOpenMenu() return self.open end
+    function manager:OpenMenu(owner, description)
+      self.open = self.pooled or menuFrame()
+      self.pooled = self.open
+      self.description = description
+    end
+    _G.Menu = { GetManager = function() return manager end }
+    W.openMenu = function(submenu, fresh)
+      if submenu then
+        local m = menuFrame()
+        for _, cb in ipairs(manager.description.callbacks) do cb(m) end
+        return m
+      end
+      if fresh then manager.pooled = nil end
+      local description = { callbacks = {} }
+      function description:AddMenuAcquiredCallback(cb) table.insert(self.callbacks, cb) end
+      manager:OpenMenu(UIParent, description)
+      return manager.open
+    end
+    -- Legacy UIDropDownMenu: DropDownList1 with backdrops and a button's highlight and checks.
+    local list = CreateFrame("Frame", "DropDownList1", UIParent)
+    list:Hide()
+    CreateFrame("Frame", "DropDownList1Backdrop", list)
+    CreateFrame("Frame", "DropDownList1MenuBackdrop", list)
+    local lb = CreateFrame("Button", "DropDownList1Button1", list)
+    for _, k in ipairs({ "Highlight", "Check", "UnCheck" }) do _G["DropDownList1Button1" .. k] = lb:CreateTexture() end
+    _G.ToggleDropDownMenu = function() end
 
     for i = 1, 4 do
       local p = CreateFrame("Frame", "StaticPopup" .. i, UIParent)
@@ -401,13 +461,103 @@ return {
     t.eq(M.try("nope"), "unknown", "unknown skin")
 
     -- A load-on-demand addon: skinned when its ADDON_LOADED fires.
-    t.eq(M.try("macro"), "waiting", "macro UI not loaded yet")
-    local macro = window("MacroFrame", "Macros", 2)
+    t.eq(M.try("binding"), "waiting", "binding UI not loaded yet")
+    local binding = window("KeyBindingFrame", "Key Bindings", 2)
     W.addons = W.addons or {}
-    W.addons.Blizzard_MacroUI = true
-    W.fire("ADDON_LOADED", "Blizzard_MacroUI")
-    t.eq(macro.waiSkin, "frame", "LoD frame skinned on ADDON_LOADED")
-    t.eq(_G.MacroFrameTab1.waiSkin, "tab", "LoD frame's tabs skinned")
+    W.addons.Blizzard_BindingUI = true
+    W.fire("ADDON_LOADED", "Blizzard_BindingUI")
+    t.eq(binding.waiSkin, "frame", "LoD frame skinned on ADDON_LOADED")
+    t.eq(_G.KeyBindingFrameTab1.waiSkin, "tab", "LoD frame's tabs skinned")
+
+    -- Kit primitives ----------------------------------------------------------------------------
+    local host = CreateFrame("Frame", nil, UIParent)
+    host:Hide()
+
+    -- Check box, box look: Blizzard's check art hidden, a goldSoft mark that follows GetChecked
+    -- without hooking SetChecked.
+    local box = K.check(checkbox(host))
+    t.eq(box:GetCheckedTexture().alpha, 0, "box: Blizzard check hidden")
+    t.eq(box.waiStyle, "box", "box look by default")
+    t.ok(not box.waiMark:IsShown(), "box: unchecked, no mark")
+    box:SetChecked(true)
+    W.tick(0.02)
+    t.ok(box.waiMark:IsShown() and same(box.waiMark.color, C.goldSoft), "box: checked shows the goldSoft mark")
+    t.ok(same(box.waiBorder.edges[1].color, C.goldSoft), "box: checked border goldSoft")
+    box.off = true
+    W.tick(0.02)
+    t.ok(same(box.waiMark.color, C.subtle), "box: disabled mark subtle")
+
+    -- Toggle look: track and knob like T.toggle; the knob eases across.
+    local sw = K.check(checkbox(host), { style = "toggle" })
+    t.eq(sw.waiStyle, "toggle", "toggle look")
+    t.ok(same(sw.waiKnob.color, C.muted), "toggle off: muted knob")
+    sw:SetChecked(true)
+    W.tick(0.02, 20)
+    t.ok(same(sw.waiKnob.color, C.ink), "toggle on: ink knob")
+    local p = sw.waiKnob.points[#sw.waiKnob.points]
+    t.eq(p[2], 19, "toggle on: knob slid to the right")
+
+    -- Retail slider with steppers: chevrons, gold value, a fill that follows the thumb.
+    local wrap = CreateFrame("Frame", nil, host)
+    wrap.Slider = CreateFrame("Slider", nil, wrap)
+    for _, k in ipairs({ "Left", "Middle", "Right" }) do tex(wrap.Slider, k) end
+    local thumb = tex(wrap.Slider)
+    wrap.Slider.GetThumbTexture = function() return thumb end
+    wrap.Back, wrap.Forward = CreateFrame("Button", nil, wrap), CreateFrame("Button", nil, wrap)
+    states(wrap.Back)
+    states(wrap.Forward)
+    wrap.RightText = text(wrap, nil, "50")
+    t.eq(K.kind(wrap, host), "slider", "slider-with-steppers found by shape")
+    K.walk(host)
+    t.eq(wrap.Slider.waiSkin, "slider", "inner slider skinned")
+    t.eq(wrap.Slider.Middle.alpha, 0, "slider art hidden")
+    t.eq(thumb.texture, T.CIRCLE, "round thumb")
+    local fp = wrap.Slider.waiFill.points
+    t.ok(fp[2][1] == "RIGHT" and fp[2][2] == thumb, "fill anchored to the thumb")
+    t.eq(wrap.Back.waiSkin, "stepper", "back stepper")
+    t.eq(wrap.Back:GetNormalTexture().alpha, 0, "stepper art hidden")
+    t.ok(same(wrap.Back.waiArrow.color, C.goldSoft), "stepper chevron goldSoft")
+    t.ok(same(wrap.RightText.textColor, C.gold), "slider value gold")
+
+    -- Retail dropdown button: Blizzard art gone, wai's chevron, gold on hover.
+    local dd = CreateFrame("DropdownButton", nil, host)
+    dd.Background, dd.Arrow, dd.Text = tex(dd), tex(dd), text(dd, nil, "Normal")
+    K.walk(host)
+    t.eq(dd.waiSkin, "dropdown", "dropdown found by type")
+    t.eq(dd.Background.alpha, 0, "dropdown background hidden")
+    t.eq(dd.Arrow.alpha, 0, "Blizzard arrow hidden")
+    t.eq(dd.waiArrow.texture, T.ARROW, "wai chevron")
+    dd.scripts.OnEnter(dd)
+    t.ok(same(dd.Text.textColor, C.gold) and same(dd.waiBorder.edges[1].color, C.goldDim), "dropdown gold on hover")
+    dd.scripts.OnLeave(dd)
+
+    -- Primary button and a stretch (key binding) button.
+    local okay = K.button(button(host, nil, nil, "Okay"), { primary = true })
+    t.ok(same(okay.waiBorder.fill.color, C.goldSoft) and same(okay.Text.textColor, C.ink), "primary: gold fill, ink text")
+    local slot = CreateFrame("Button", nil, host)
+    for _, k in ipairs({ "TopLeft", "TopRight", "BottomLeft", "BottomRight", "TopMiddle", "BottomMiddle", "MiddleLeft", "MiddleRight", "MiddleMiddle" }) do
+      slot[k] = slot:CreateTexture(nil, "BACKGROUND")
+    end
+    states(slot)
+    K.walk(host)
+    t.eq(slot.waiSkin, "button", "stretch button found by shape")
+    t.eq(slot.MiddleMiddle.alpha, 0, "stretch art hidden")
+
+    -- Walk options reach the skins: toggles in a Settings-like page.
+    local page = CreateFrame("Frame", nil, host)
+    local opt = checkbox(page)
+    K.walk(page, { check = { style = "toggle" } })
+    t.eq(opt.waiStyle, "toggle", "walk passes per-kind options")
+
+    -- Labels: Blizzard's gold remapped to off-white as it's set; grey passes.
+    local fs = text(host, nil, "Enable sound")
+    fs:SetTextColor(1, 0.82, 0)
+    K.label(fs)
+    t.ok(same(fs.textColor, C.text), "label off-white")
+    fs:SetTextColor(1, 0.82, 0)
+    t.ok(same(fs.textColor, C.text), "gold remapped when Blizzard sets it")
+    fs:SetTextColor(0.5, 0.5, 0.5)
+    t.ok(same(fs.textColor, { 0.5, 0.5, 0.5 }), "grey (disabled) passes")
 
     -- The bank skin stands down while the bags part runs.
     local realBank, realBags = _G.BankFrame, E.modules.bags
@@ -446,6 +596,35 @@ return {
     t.eq(inspect.waiSkin, nil, "nothing touched in combat")
     W.combat(false)
     t.eq(inspect.waiSkin, "frame", "skinned after combat")
+
+    -- Menus: the retail Menu manager's root menu on open, a submenu as it's acquired; the legacy
+    -- DropDownList when it toggles. Nothing is written onto Blizzard's menu frames.
+    local menu = W.menu
+    W.openMenu(false)
+    local root = menu.open
+    t.eq(root.bg.alpha, 0, "menu: Blizzard background hidden")
+    t.eq(rawget(root, "waiSkin"), nil, "menu: no fields on Blizzard's frame")
+    local entryHl, mark, empty = root.entry.hl, root.entry.mark, root.entry.empty
+    t.ok(same(entryHl.color, C.gold), "menu: hover bar a gold wash")
+    t.ok(same(mark.color, C.goldSoft), "menu: checkmark goldSoft")
+    t.ok(same(empty.color, C.muted), "menu: empty box muted")
+    local fills = 0
+    for _, r in ipairs({ root:GetRegions() }) do if r.alpha == 1 and same(r.color or {}, C.bg) then fills = fills + 1 end end
+    t.eq(fills, 1, "menu: one slate fill")
+    root.bg.alpha = 1
+    W.openMenu(false)
+    t.eq(menu.open, root, "menu: pooled frame reused")
+    t.eq(root.bg.alpha, 0, "menu: re-stripped on every open")
+    local sub = W.openMenu(true)
+    t.eq(sub.bg.alpha, 0, "submenu skinned when acquired")
+    W.gamepad = true
+    local pad = W.openMenu(false, true)
+    t.eq(pad.bg.alpha, 1, "menus left alone with the gamepad UI on")
+    W.gamepad = false
+    ToggleDropDownMenu(1)
+    t.eq(_G.DropDownList1Backdrop.alpha, 0, "legacy list backdrop hidden")
+    t.ok(same(_G.DropDownList1Button1Check.color, C.goldSoft), "legacy check goldSoft")
+    t.ok(same(_G.DropDownList1Button1Highlight.color, C.gold), "legacy highlight a gold wash")
 
     -- Hovering, selecting and skinning everything never reached a protected function.
     t.eq(#W.protected, 0, "protected calls: " .. table.concat(W.protected, ", "))

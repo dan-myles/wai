@@ -1,5 +1,8 @@
--- The game's own windows: popups, the Esc menu, the addon list, macros, key bindings, the clock,
--- settings and help, and the travel and map windows.
+-- The game's own windows: popups and dialogs, the Esc menu, settings and key bindings, the addon
+-- list, macros, the clock, the colour picker, chat settings, help, popup menus, and the travel and
+-- map windows. Settings and the binding UI are the most taint-sensitive frames in the game: only
+-- textures, fonts and colours change there, rows are reached through ScrollBox post-hooks, and no
+-- Blizzard method is replaced or called beyond reading state.
 
 local _, ns = ...
 local E = ns.E
@@ -8,6 +11,17 @@ local K = ns.skinKit
 local M = E.modules.skins
 
 local guard = function(fn) return ns.core.guard(fn) end
+local key = K.key
+
+-- The confirm action of a dialog is the one gold button (DESIGN.md: gold marks the primary action).
+local PRIMARY = { primary = true }
+-- Settings rows read like wai's own settings: switches, not boxes.
+local TOGGLES = { check = { style = "toggle" } }
+
+-- Dialog body text in Geist off-white.
+local function body(fs)
+    if fs then K.text(fs, "regular", 13, C.text) end
+end
 
 -- StaticPopup1-4: buttons are button1..4 on older clients, ButtonContainer.Button1..4 on newer.
 M.add("popups", {
@@ -16,15 +30,41 @@ M.add("popups", {
     frames = { "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4" },
     apply = function(_, f, path)
         K.frame(f)
-        local box = K.key(f, "ButtonContainer")
+        local box = key(f, "ButtonContainer")
         for i = 1, 4 do
-            K.button(f["button" .. i] or K.key(box, "Button" .. i) or _G[path .. "Button" .. i])
+            K.button(key(f, "button" .. i) or key(box, "Button" .. i) or _G[path .. "Button" .. i], i == 1 and PRIMARY or nil)
         end
-        K.button(f.extraButton or _G[path .. "ExtraButton"])
-        K.edit(f.editBox or K.key(f, "EditBox") or _G[path .. "EditBox"])
-        K.item(K.key(f, "ItemFrame") or _G[path .. "ItemFrame"], { wide = true })
+        K.button(key(f, "extraButton") or _G[path .. "ExtraButton"])
+        K.close(_G[path .. "CloseButton"])
+        body(key(f, "text") or key(f, "Text") or _G[path .. "Text"])
+        K.edit(key(f, "editBox") or key(f, "EditBox") or _G[path .. "EditBox"])
+        K.item(key(f, "ItemFrame") or _G[path .. "ItemFrame"], { wide = true })
         for _, coin in ipairs({ "Gold", "Silver", "Copper" }) do K.edit(_G[path .. "MoneyInputFrame" .. coin]) end
         K.walk(f)
+    end,
+})
+
+-- Small dialogs over cinematics and movies.
+M.add("dialogs", {
+    label = "Dialogs",
+    hint = "Skip-cinematic and other small dialogs",
+    frames = { "CinematicFrameCloseDialog", "MovieFrame.CloseDialog" },
+    apply = function(_, f)
+        K.frame(f)
+        body(key(f, "Text"))
+        K.button(key(f, "ConfirmButton") or _G.CinematicFrameCloseDialogConfirmButton, PRIMARY)
+        K.walk(f)
+    end,
+})
+
+-- Popup menus: every dropdown list and right-click menu (the retail Menu system), and the legacy
+-- DropDownList frames some Blizzard dropdowns still open.
+M.add("menus", {
+    label = "Menus",
+    hint = "Dropdown lists and right-click menus",
+    frames = { "Menu", "DropDownList1" },
+    apply = function(_, _, path)
+        if path == "Menu" then K.menus() else K.dropdownLists() end
     end,
 })
 
@@ -100,38 +140,191 @@ M.add("gamemenu", {
     end,
 })
 
+-- Settings ------------------------------------------------------------------------------------------
+-- SettingsPanel (SettingsFrameTemplate): the title lives in its NineSlice, Game and AddOns are top
+-- tabs a radio group selects, the category list and the settings list are ScrollBoxes of pooled rows.
+-- Addon pages drawn on a canvas (SettingsCanvas) belong to their addons and are left alone; rows built
+-- from Blizzard's templates (any addon's vertical layout too) get wai's controls.
+
+-- A settings row: its label, then its controls (switches, sliders, dropdowns with steppers, buttons,
+-- and on the Keybindings page the two binding slots).
+local function settingRow(row)
+    local title = key(row, "Title")
+    if title and not key(row, "Text") then
+        -- A section header.
+        K.text(title, "display", 13, C.gold)
+        K.divider(row, 2, true, 0)
+    end
+    K.label(key(row, "Text"))
+    K.label(key(row, "Label"))
+    for _, k in ipairs({ "Button1", "Button2" }) do K.button(key(row, k)) end
+    local control = key(row, "Control")
+    if control then
+        K.stepper(key(control, "DecrementButton"), "left")
+        K.stepper(key(control, "IncrementButton"), "right")
+    end
+    K.walk(row, TOGGLES)
+end
+
+-- A category in the left list: headers (Game, AddOns) a goldDim label over a faded line; entries a
+-- Geist label with Blizzard's selected/hover bar turned gold and the expand arrow goldSoft.
+local function categoryRow(row)
+    local label = key(row, "Label")
+    local plate = key(row, "Background")
+    if plate then
+        K.hide(plate)
+        if label then K.text(label, "display", 11, C.goldDim) end
+        K.divider(row, 2, true, 4)
+        return
+    end
+    local bar = key(row, "Texture")
+    if bar then
+        if bar.SetDesaturated then bar:SetDesaturated(true) end
+        E.paint(bar, T.alpha(C.gold, 0.45))
+    end
+    K.label(label, 12)
+    local toggle = key(row, "Toggle")
+    if toggle then
+        for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
+            local t = toggle[g] and toggle[g](toggle)
+            if t then
+                if t.SetDesaturated then t:SetDesaturated(true) end
+                E.paint(t, C.goldSoft)
+            end
+        end
+        K.hide(toggle.GetHighlightTexture and toggle:GetHighlightTexture())
+    end
+    K.wash(row)
+end
+
+M.add("settings", {
+    label = "Settings window",
+    hint = "Options, key bindings and the category list (addon-drawn pages stay as drawn)",
+    frames = { "SettingsPanel" },
+    apply = function(_, f)
+        K.frame(f)
+        K.close(key(f, "ClosePanelButton"))
+        K.button(key(f, "CloseButton"))
+        K.button(key(f, "ApplyButton"))
+        K.edit(key(f, "SearchBox"))
+        for _, k in ipairs({ "GameTab", "AddOnsTab" }) do
+            K.tab(key(f, k), { box = { 3, -14, -3, -6 }, watch = true })
+        end
+        local categories = key(f, "CategoryList")
+        if categories then
+            K.strip(categories)
+            local edge = T.solid(categories, "BACKGROUND", C.line)
+            edge:SetWidth(T.px())
+            edge:SetPoint("TOPRIGHT", 0, 0)
+            edge:SetPoint("BOTTOMRIGHT", 0, 0)
+            K.scroll(key(categories, "ScrollBar"))
+            K.list(key(categories, "ScrollBox"), categoryRow)
+        end
+        local container = key(f, "Container")
+        if not container then return end
+        K.strip(container)
+        local list = key(container, "SettingsList")
+        if not list then return end
+        K.strip(list)
+        local header = key(list, "Header")
+        if header then
+            K.strip(header)
+            K.text(key(header, "Title"), "display", 15, C.gold)
+            K.divider(header, 0, true, 0)
+            K.walk(header, TOGGLES)
+        end
+        K.scroll(key(list, "ScrollBar"))
+        K.list(key(list, "ScrollBox"), settingRow)
+    end,
+})
+
+-- The old binding window (pre-Settings clients) and Quick Keybind mode.
+M.add("binding", {
+    label = "Key bindings",
+    hint = "Quick Keybind mode (bindings themselves are in the Settings window)",
+    frames = { "KeyBindingFrame", "QuickKeybindFrame" },
+    apply = M.window(function(_, f)
+        body(key(f, "InstructionText"))
+        K.button(key(f, "OkayButton"), PRIMARY)
+    end),
+})
+
+-- Addon list rows: a crisp box per addon, titles in Geist keeping Blizzard's state colours (gold
+-- enabled turns off-white; grey disabled and red errors stay), a gold wash on hover.
 M.add("addons", {
     label = "Addon list",
     frames = { "AddonList" },
     apply = M.window(function(_, f)
-        K.check(_G.AddonListForceLoad or K.key(f, "ForceLoad"))
-        K.list(K.key(f, "ScrollBox"), function(row) K.check(K.key(row, "Enabled")) end)
+        K.check(_G.AddonListForceLoad or key(f, "ForceLoad"))
+        K.button(_G.AddonListOkayButton or key(f, "OkayButton"), PRIMARY)
+        K.list(key(f, "ScrollBox"), function(row)
+            K.check(key(row, "Enabled"))
+            K.button(key(row, "LoadAddonButton"))
+            K.label(key(row, "Title"), 12)
+            K.label(key(row, "Status"), 11, C.muted)
+            K.label(key(row, "Reload"), 11, C.muted)
+            K.wash(row)
+        end)
     end),
 })
 
--- Macro icons are pooled in the selector's ScrollBox; the popup picks a new icon.
+-- Macros: the window, the macro grid (pooled in its selector's ScrollBox), the editor; and the icon
+-- picker popup (IconSelectorPopupFrameTemplate) with its own grid, name field and selected icon.
+local function iconCell(b)
+    K.item(b)
+    K.wash(b, 0.14)
+end
+
 M.add("macro", {
     label = "Macros",
     frames = { "MacroFrame", "MacroPopupFrame" },
     apply = function(_, f, path)
         if path == "MacroPopupFrame" then
-            local border = K.key(f, "BorderBox")
-            if border then K.strip(border) end
+            local border = key(f, "BorderBox")
+            if border then
+                K.strip(border)
+                local area = key(border, "SelectedIconArea")
+                local picked = area and key(area, "SelectedIconButton")
+                K.item(picked)
+                local about = area and key(area, "SelectedIconText")
+                if about then
+                    K.text(key(about, "SelectedIconHeader"), "display", 12, C.gold)
+                    K.text(key(about, "SelectedIconDescription"), "regular", 11, C.muted)
+                end
+                K.text(key(border, "EditBoxHeaderText"), "display", 11, C.goldDim)
+                K.text(key(border, "IconSelectionText"), "display", 11, C.goldDim)
+                K.edit(key(border, "IconSelectorEditBox"))
+                K.button(key(border, "OkayButton"), PRIMARY)
+                K.button(key(border, "CancelButton"))
+            end
             K.frame(f)
-            local selector = K.key(f, "IconSelector")
-            if selector then K.list(K.key(selector, "ScrollBox"), function(b) K.item(b) end) end
+            local selector = key(f, "IconSelector")
+            if selector then
+                K.scroll(key(selector, "ScrollBar"))
+                K.list(key(selector, "ScrollBox"), iconCell)
+            end
             K.walk(f)
             return
         end
         K.frame(f)
         K.tabs(f)
         K.item(_G.MacroFrameSelectedMacroButton)
-        local selector = K.key(f, "MacroSelector")
-        if selector then K.list(K.key(selector, "ScrollBox"), function(b) K.item(b) end) end
+        K.text(_G.MacroFrameSelectedMacroName, "display", 13, C.gold)
+        K.text(_G.MacroFrameCharLimitText, "regular", 11, C.muted)
+        K.text(_G.MacroFrameEnterMacroText, "display", 11, C.goldDim)
+        local selector = key(f, "MacroSelector")
+        if selector then K.list(key(selector, "ScrollBox"), iconCell) end
+        -- The bar between the grid and the editor, as a faded gold line.
+        local bar = _G.MacroHorizontalBarLeft
+        if bar then
+            local d = T.fadedLine(f, C.goldDim)
+            d.waiSkip = true
+            d:SetPoint("LEFT", bar, "LEFT", 4, 0)
+            d:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+        end
         local back = _G.MacroFrameTextBackground
         if back then
             K.strip(back)
-            K.hide(K.key(back, "NineSlice"))
             K.border(back, nil, C.line, C.inset)
         end
         K.paint(_G.MacroFrameText, C.text)
@@ -139,36 +332,79 @@ M.add("macro", {
     end,
 })
 
-M.add("binding", {
-    label = "Key bindings",
-    frames = { "KeyBindingFrame", "QuickKeybindFrame" },
-    apply = M.window(),
-})
-
+-- The clock (alarm time dropdowns, switches, the stopwatch toggle) and the stopwatch, whose title
+-- tab sits above its body.
 M.add("timemanager", {
     label = "Clock and stopwatch",
     frames = { "TimeManagerFrame", "StopwatchFrame" },
-    apply = M.window(),
+    apply = function(_, f, path)
+        if path == "StopwatchFrame" then
+            K.strip(f)
+            E.panel(f, "panel", T.alpha(C.goldDim, 0.85))
+            local tab = _G.StopwatchTabFrame
+            if tab then
+                K.strip(tab)
+                K.border(tab, nil, T.alpha(C.goldDim, 0.85), C.bg)
+            end
+            K.text(_G.StopwatchTitle, "display", 12, C.gold)
+            K.close(_G.StopwatchCloseButton)
+            return
+        end
+        K.frame(f)
+        K.iconCheck(_G.TimeManagerStopwatchCheck)
+        K.walk(f)
+    end,
 })
 
--- Settings hosts every addon's options and the binding widgets: only its chrome and bottom
--- buttons change, the pages are left as their owners drew them.
-M.add("settings", {
-    label = "Settings window",
-    hint = "Frame and buttons only; the pages stay as drawn",
-    frames = { "SettingsPanel" },
+-- The colour picker: a dialog around the game's colour wheel. On clients where the picker is itself
+-- the ColorSelect, its wheel and value textures are content and stay.
+M.add("colorpicker", {
+    label = "Colour picker",
+    frames = { "ColorPickerFrame", "OpacityFrame" },
+    apply = function(_, f)
+        local keep = {}
+        if f:GetObjectType() == "ColorSelect" then
+            for _, g in ipairs({ "GetColorWheelTexture", "GetColorWheelThumbTexture", "GetColorValueTexture", "GetColorValueThumbTexture" }) do
+                local t = f[g] and f[g](f)
+                if t then keep[#keep + 1] = t end
+            end
+        end
+        K.frame(f, { keep = keep })
+        local content = key(f, "Content")
+        if content then K.edit(key(content, "HexBox")) end
+        local footer = key(f, "Footer")
+        if footer then
+            K.button(key(footer, "OkayButton"), PRIMARY)
+            K.button(key(footer, "CancelButton"))
+        end
+        K.button(_G.ColorPickerOkayButton, PRIMARY)
+        K.walk(f)
+    end,
+})
+
+-- Chat settings: the dialog, its category list and the groups of boxes (backdrop plates), whose
+-- check boxes are made as each page first opens.
+M.add("chatconfig", {
+    label = "Chat settings",
+    frames = { "ChatConfigFrame" },
     apply = function(_, f)
         K.frame(f)
-        K.close(K.key(f, "ClosePanelButton"))
-        for _, k in ipairs({ "CloseButton", "ApplyButton" }) do K.button(K.key(f, k)) end
-        K.edit(K.key(f, "SearchBox"))
+        local function pass()
+            K.plates(f)
+            K.walk(f)
+        end
+        for _, fn in ipairs({ "ChatConfig_CreateCheckboxes", "ChatConfig_CreateTieredCheckboxes", "ChatConfig_CreateColorSwatches", "ChatConfigCategoryFrame_Refresh" }) do
+            K.hook(fn, pass)
+        end
+        f:HookScript("OnShow", guard(pass))
+        pass()
     end,
 })
 
 M.add("help", {
     label = "Help",
     frames = { "HelpFrame" },
-    apply = function(_, f) K.frame(f) end,
+    apply = M.window(),
 })
 
 -- Map windows: their own regions are the map, so only chrome changes and the border stays open.
@@ -178,13 +414,13 @@ M.add("worldmap", {
     label = "World map",
     hint = "Border and title of the game's map (wai's own world map is the World map part)",
     frames = { "WorldMapFrame" },
-    apply = function(_, f) K.frame(K.key(f, "BorderFrame") or f, MAP) end,
+    apply = function(_, f) K.frame(key(f, "BorderFrame") or f, MAP) end,
 })
 
 M.add("taxi", {
     label = "Flight master",
     frames = { "TaxiFrame", "FlightMapFrame" },
-    apply = function(_, f) K.frame(K.key(f, "BorderFrame") or f, MAP) end,
+    apply = function(_, f) K.frame(key(f, "BorderFrame") or f, MAP) end,
 })
 
 -- The misc part replaces the loot window; then Blizzard's never shows.
@@ -195,10 +431,10 @@ M.add("loot", {
     when = function() return not M.active("misc") end,
     apply = function(_, f)
         K.frame(f)
-        K.list(K.key(f, "ScrollBox"), function(r)
-            K.hide(K.key(r, "NameFrame"))
-            K.hide(K.key(r, "BorderFrame"))
-            K.item(K.key(r, "Item"), { wide = true })
+        K.list(key(f, "ScrollBox"), function(r)
+            K.hide(key(r, "NameFrame"))
+            K.hide(key(r, "BorderFrame"))
+            K.item(key(r, "Item"), { wide = true })
         end)
         for i = 1, 4 do K.item(_G["LootButton" .. i], { wide = true }) end
         K.walk(f)

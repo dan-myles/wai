@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.4-nightly.18 (2026-12-02)
+
+`/reload` is enough.
+
+- **Every Blizzard control looks like wai's own** with the wai UI on (`/wui` → Skins), in every
+  restyled window: outline buttons that turn gold on hover (a dialog's confirm button is the gold
+  one), inset fields with the search glass and placeholder muted, slate dropdowns with a goldSoft
+  chevron, sliders with a gold fill up to a round thumb and chevron steppers, check boxes as crisp
+  goldSoft boxes or wai switches, thin gold scroll bars.
+- **Popup menus are wai panels**: every dropdown list and right-click menu (the Menu system, and
+  the older dropdown lists) gets a slate panel, a gold hover wash and goldSoft checks. Left alone
+  with the gamepad interface on.
+- **Settings is redone**, not just its frame: Game and AddOns tabs in wai's tab style, the category
+  list with goldDim group labels and a gold selection bar, rows with wai switches, sliders and
+  dropdowns, section headers over faded gold lines, and the key binding slots as outline buttons.
+  Pages an addon draws itself stay as drawn.
+- The addon list, macros and the icon picker, Quick Keybind, the clock and stopwatch, the colour
+  picker, chat settings, help, the skip-cinematic dialog and popups get the same treatment.
+
 ## 0.9.4-nightly.17 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files: `hud/skins/character_*.lua`).

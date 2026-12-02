@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.4-nightly.13 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files: `hud/core/editmode.lua`, `hud/quests/`).
+
+- **wai's edit mode replaces Blizzard's** while the wai UI is on. The Esc menu's Edit Mode button,
+  `/editmode` and a key bound to Edit Mode all open wai's. Blizzard's Edit Mode can no longer move
+  wai's frames. With the wai UI off, Blizzard's works as before.
+  - Click any piece for its **inspector**: that part's own options (size, layout, visibility...) right
+    beside it, plus Reset position and Reset its settings.
+  - Undo for every change you make while editing, Reset all, Grid and Snap switches, and your
+    profile in the toolbar. Arrow keys nudge (Shift: 10 at a time). Esc or Done closes it.
+- **A quest tracker of wai's own** in place of Blizzard's.
+  - Quests grouped by zone (where you are first) or nearest first, gold titles with difficulty-coloured
+    levels, objectives with their counts and a thin progress line, finished ones dimmed, "Ready to turn
+    in" in green.
+  - Click a quest for wai's quest card: its description and objectives, Ask wai, a waypoint and the map
+    when the game knows where it is, and Track/Untrack. Shift-click untracks, right-click folds one
+    quest, the header folds them all.
+  - `/wui` → Quest tracker: tracked or all quests, grouping, how many, folding or hiding in combat,
+    width, height, text size.
+
 ## 0.9.4-nightly.12 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files: `hud/gear/`).

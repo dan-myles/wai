@@ -13,10 +13,12 @@ values!), then `hud/core/*.lua`.
 ```
 hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, kill)
                style.lua (E.border/panel/bar/icon/text/strip/skin/buttonStates/shadow)
-               movers.lua (E.mover, edit mode), options.lua (/wui window), layout.lua (agent + profile strings)
+               movers.lua (E.mover, edit mode, the inspector), editmode.lua (Blizzard's Edit Mode taken over)
+               options.lua (/wui window), layout.lua (agent + profile strings)
                install.lua (login offer, setup, the "general" module)
 hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
+hud/quests/    wai's own quest tracker (see below)
 hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
 test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
 ```
@@ -69,8 +71,10 @@ end
   hidden in combat: build them in `Initialize` (login is out of combat), and use `E.afterCombat(key, fn)`.
 - Blizzard frames: `E.kill(frame)` (reparents to a hidden frame and unregisters events), or
   `E.strip` + `E.skin` to restyle in place.
-- Positions: `E.mover` only, so edit mode and the agent can move everything. Defaults follow the
-  concept (below). Mover names are `PascalCase`, unique, stable (they're saved).
+- Positions: `E.mover` only, so edit mode and the agent can move everything. Mover names are
+  `PascalCase`, unique, stable (they're saved). A mover belongs to the module whose `Initialize` made
+  it (or `opts.module`); edit mode's inspector shows that module's rows under a key naming the mover
+  (`player.*` for `Player`, `stance.*` for `StanceBar`), `opts.keys` when given, else all of them.
 - Use the style.lua / theme.lua primitives for anything visual; add a primitive to style.lua (or
   theme.lua) rather than one-off drawing.
 - Never automate gameplay: no auto-selling, auto-repair, auto-accept, auto-loot or casting.
@@ -93,6 +97,95 @@ The stub records everything: `W.fire(event, ...)`, `W.tick(dt, n)`, `W.combat(on
 `W.texts(pattern)` (visible FontStrings), `W.units[unit]` (fake unit data), `W.auras[unit]`,
 `W.secret(v)`, `W.templates[name] = function(frame)` (what an XML template adds). Unknown capitalised
 methods are no-ops, so stub only what you assert on.
+
+## Edit mode (core/movers.lua, core/editmode.lua)
+
+wai's edit mode replaces Blizzard's HUD Edit Mode while the wai UI is on. Open it with `/wui move`,
+the options window, `[[layout:edit=on]]`, or any of Blizzard's ways in: the Esc menu's Edit Mode
+button, `/editmode`, or a key bound to Edit Mode. Every mover shows as a gold outline: drag (snaps to
+the grid and other pieces' edges; Shift skips), arrow keys nudge the selected one (Shift: 10), right-
+click resets it, click opens the **inspector** beside it (the piece's options from its module's
+schema, Reset position, Reset its settings). The toolbar has the profile, Grid and Snap switches
+(the player's own, `WaiDB.hud.global`), Undo (every change this session), Reset all and Done; Esc
+closes it. Combat closes it.
+
+Taint: wai never calls Blizzard's `EnterEditMode`/`ExitEditMode` and replaces no Blizzard function.
+- Esc menu: an addon button covers Blizzard's Edit Mode button (re-found on every `InitButtons`, since
+  the menu pools its buttons) and takes the click; Blizzard's button and script stay untouched.
+  `HideUIPanel` goes through Blizzard's secure panel delegate.
+- `/editmode`: its `SlashCmdList` entry is wrapped, which only taints that command's own dispatch.
+- Key bindings: an override binding (set out of combat, per key, owner-scoped) clicks wai's button.
+- Last resort: if something else opens Blizzard's Edit Mode, it's closed the next frame out of combat
+  (its exit then runs tainted, which is why it's not the way in) and wai's opens.
+- With the wai UI off, none of this is installed and Blizzard's Edit Mode works normally. Blizzard's
+  layout only applies to Blizzard's system frames; the ones wai keeps sit on movers (`misc.hold`
+  puts them back when Blizzard moves them).
+
+## Quests (hud/quests/)
+
+wai's own objective tracker; Blizzard's (`ObjectiveTrackerFrame`, or `QuestWatchFrame`/`WatchFrame`) is
+parked under `E.hidden` with its events on, after combat, and re-parked if Blizzard re-parents it. It
+reads the classic quest log API Forever answers (`GetQuestLogTitle`, `GetQuestLogLeaderBoard`), with
+`C_QuestLog` only for watches (both families are read and both untrack), distance and waypoints; every
+call is pcall'd and secret-checked.
+- quests.lua reads and groups (the log's zone headers with the player's zone first, nearest first, or
+  none); tracker.lua draws it in a fixed-height holder on the `Quests` mover; card.lua is the quest card.
+- Click opens wai's quest card (description, Ask wai, Waypoint, Map, Track); shift-click untracks;
+  right-click folds a quest; the header folds everything; `combat` folds or hides it while fighting.
+- It never opens Blizzard's quest log or map (QuestMapFrame taints the Mainline map; see World map).
+- No quest item buttons: secure buttons would make the tracker protected in combat. Items are used
+  from the bags.
+
+## Inventory: Blizzard's HUD with the wai UI on
+
+Every Blizzard HUD system and always-on frame, what wai does with it and which part owns it.
+Replace = wai draws its own; Hide = gone; Move = Blizzard's frame kept, on a wai mover (Blizzard's
+layout can't move it back). "Overhaul" = the HUD overhaul thread (`hud/bars`, `hud/units`,
+`hud/auras`); "skins" = the Blizzard window threads (`hud/skins`). Retail-only systems Forever
+doesn't have are listed so they're handled if they appear.
+
+Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystemFrames`):
+
+| System / frame | wai | Owner |
+|---|---|---|
+| Edit Mode itself (`EditModeManagerFrame`, its system dialogs) | Replace: wai's edit mode + inspector | core/editmode, core/movers |
+| ActionBar: `MainActionBar`/`MainMenuBar`, `MultiBar*`, `MultiBar5-7`, `StanceBar`, `PetActionBar`, `PossessActionBar` | Replace (Blizzard's buttons in wai bars) | overhaul (bars) |
+| CastBar: `PlayerCastingBarFrame` | Replace | overhaul (units) |
+| UnitFrame: player, target, focus, party, raid, boss, arena, pet | Replace | overhaul (units) |
+| AuraFrame: `BuffFrame`, `DebuffFrame` | Replace | overhaul (auras) |
+| MicroMenu: `MicroMenu` | Replace (wai bar) | overhaul (bars) |
+| Bags: `BagsBar` | Replace (wai bar); bag windows: wai's own bags | overhaul (bars); bags |
+| VehicleLeaveButton | Move (wai holder) | overhaul (bars) |
+| StatusTrackingBar: XP / reputation | Hide; the ring's XP arc and info bars instead | overhaul (bars), info |
+| Minimap: `MinimapCluster` | Replace (round minimap); size, mask and ring fit: overhaul; mail, tracking, queue, clock, addon buttons: maps | maps |
+| ChatFrame | Replace (restyled frames on a mover) | chat |
+| HudTooltip: `GameTooltipDefaultContainer` | Replace (wai tooltip anchor and look) | tooltip |
+| LootFrame | Replace (wai loot window) | misc |
+| ObjectiveTracker: `ObjectiveTrackerFrame` (`QuestWatchFrame`, `WatchFrame`) | Replace (wai quest tracker) | quests |
+| TimerBars: `MirrorTimerContainer`, `MirrorTimer1-3` | Replace (wai breath and fatigue bars) | misc |
+| DurabilityFrame | Replace (wai armour card) | misc |
+| VehicleSeatIndicator | Move | misc |
+| ExtraAbilities: `ExtraAbilityContainer` (`ExtraActionBarFrame`, `ZoneAbilityFrame`) | Move (secure: after combat) | misc |
+| EncounterBar: `EncounterBar`, `PlayerPowerBarAlt` | Move | misc |
+| TalkingHeadFrame | Hide (option: keep it, on a mover) | misc |
+| ArchaeologyBar, CooldownViewer, PersonalResourceDisplay, EncounterEvents, DamageMeter | Not on Forever's HUD; left to Blizzard if they appear | none |
+
+Always-on frames outside Edit Mode:
+
+| Frame | wai | Owner |
+|---|---|---|
+| Nameplates (`NamePlate*.UnitFrame`) | Replace (wai plates; name-only for friendly players and NPCs) | plates |
+| Floating unit names (the world's own name text; `UnitName*` CVars) | Hide for you, your pet and friendly units; wai's name-only plates show the useful ones; your own pet's name is an option | plates |
+| `UIErrorsFrame` | Replace look, mover, quiet in combat | misc |
+| `AlertFrame` (loot, level and achievement toasts), `BNToastFrame` | Move (`Alerts` and `Toasts` movers) | misc |
+| `UIWidgetTopCenterContainerFrame`, `UIWidgetBelowMinimapContainerFrame` | Move | misc |
+| `TicketStatusFrame` | Move | misc |
+| `GroupLootContainer`, `GroupLootFrame1-4` | Replace (wai roll cards) | misc |
+| Raid tools (ready check, markers) | Replace (wai raid utility) | misc |
+| AFK screen | Replace | misc |
+| `ZoneTextFrame`, `RaidWarningFrame`, `RaidBossEmoteFrame`, `EventToastManagerFrame` | Kept: Friz text on the world, no chrome | none |
+| `TotemFrame`, combo points | Replace | overhaul (units) |
+| Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
 
 ## World map (hud/worldmap/)
 
@@ -142,6 +235,9 @@ changes it with `[[layout:path=value; ...]]` in a reply (`E.applyLayout`). Optio
 are what it reads, so write them for a player.
 
 ## Concept (default layout)
+
+The concept was the starting point, not a spec: new parts are designed to be the best they can be in
+wai's language (DESIGN.md) rather than to match it.
 
 ![wai UI concept](assets/hud-concept.jpg)
 

@@ -127,6 +127,8 @@ M.part("blizzard", function()
     M.held = {}
     for _, f in ipairs(FRAMES) do
         local frame = first(f[1])
+        -- The quests part replaces the tracker (and takes over the "Quests" mover).
+        if f[2] == "Quests" and E.modules.quests and E.enabled("quests") then frame = nil end
         if frame then M.held[f[2]] = M.hold(frame, f[2], f[3], f[4], f[5], f[6]) end
     end
     scale()

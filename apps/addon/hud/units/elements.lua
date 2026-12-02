@@ -189,7 +189,9 @@ function M.power(b)
     end
     if b.powerValue then
         b.powerValue:SetText(M.text(u, b.powerMode and b:powerMode() or "current-max", true))
-        b.powerValue:SetTextColor(color[1], color[2], color[3])
+        -- On a power-coloured bar the numbers are plain text; floating, they take the power colour.
+        local c = b.power and b.power:IsShown() and C.text or color
+        b.powerValue:SetTextColor(c[1], c[2], c[3])
     end
     if b.powerPercent then
         local ok, s = pcall(function()

@@ -160,6 +160,17 @@ return {
     eq(M.shortKey("NUMPAD3"), "N3", "numpad")
     eq(M.shortKey("SHIFT--"), "S-", "shift minus")
     eq(M.shortKey("="), "=", "equals")
+    eq(M.shortKey("NUMPADMINUS"), "N-", "numpad minus")
+    -- A main-keyboard key wins over a numpad one bound to the same button (the client may list the
+    -- numpad key first, as the stub does here).
+    W.bindings["NUMPADPLUS"] = "ACTIONBUTTON11"
+    W.bindings["Z"] = "ACTIONBUTTON11"
+    W.fire("UPDATE_BINDINGS")
+    eq(M.state[ActionButton11].key:GetText(), "Z", "the real key over its numpad twin")
+    W.bindings["Z"] = nil
+    W.fire("UPDATE_BINDINGS")
+    eq(M.state[ActionButton11].key:GetText(), "N+", "numpad alone keeps its short form")
+    W.bindings["NUMPADPLUS"] = nil
     eq(M.shortKey(nil), "", "unbound")
     W.bindings["SHIFT-1"] = "MULTIACTIONBAR1BUTTON1"
     W.bindings["Q"] = "MULTIACTIONBAR1BUTTON7"
@@ -185,9 +196,40 @@ return {
     eq(h, 405, "column of twelve")
     eq(WaiBar1:GetWidth(), 600, "Bar 1 split around the ring")
     eq(select(4, ActionButton7:GetPoint(1)), 399, "button 7 right of the ring")
-    eq(WaiBar3:GetHeight(), 405, "Bar 3 vertical")
-    eq(WaiBar3:GetWidth(), 31, "Bar 3 one wide")
+    -- Four bars round the ring, none on the screen's edges: each a split row, stacked 34 apart,
+    -- bar 1 on top; on each row buttons 1-6 sit left of the ring and 7-12 right, in order.
+    local ys = {}
+    for i = 1, 4 do
+      local bar = _G["WaiBar" .. i]
+      ok(bar:IsShown(), "bar " .. i .. " shown by default")
+      eq(bar:GetWidth(), 600, "bar " .. i .. " split around the ring")
+      local point, _, rel, x, y = E.movers["Bar" .. i]:GetPoint(1)
+      eq(point .. rel, "BOTTOMBOTTOM", "bar " .. i .. " at the bottom")
+      eq(x, 0, "bar " .. i .. " centred")
+      ys[i] = y
+    end
+    ok(ys[1] - ys[2] == 34 and ys[2] - ys[3] == 34 and ys[3] - ys[4] == 34, "rows stacked 34 apart, bar 1 on top")
+    for _, m in pairs(E.movers) do
+      local point = m:GetPoint(1)
+      if m.frame and m.frame.GetName and tostring(m.frame:GetName()):match("^WaiBar") then
+        ok(not tostring(point):find("RIGHT") and not tostring(point):find("LEFT"), m.name .. " not on a screen edge")
+      end
+    end
+    for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton" }) do
+      local last = -1
+      for i = 1, 12 do
+        local x = select(4, _G[prefix .. i]:GetPoint(1))
+        ok(x > last, prefix .. i .. " right of " .. prefix .. (i - 1))
+        last = x
+        if i <= 6 then ok(x + 31 <= 201, prefix .. i .. " left of the ring") else ok(x >= 399, prefix .. i .. " right of the ring") end
+      end
+    end
+    -- Bars 3 and 4 keep their own pages and bindings.
+    eq(MultiBarRightButton1:GetAttribute("actionpage"), 3, "bar 4 keeps its page")
+    eq(M.state[MultiBarBottomRightButton1].command, "MULTIACTIONBAR2BUTTON1", "bar 3 binds as MULTIACTIONBAR2")
+    eq(M.state[MultiBarRightButton1].command, "MULTIACTIONBAR3BUTTON1", "bar 4 binds as MULTIACTIONBAR3")
     eq(WaiStanceBar:GetWidth(), 3 * 24 + 2 * 3, "stance bar sized to known forms")
+    eq(WaiPetBar:GetWidth(), 5 * 24 + 4 * 3, "pet bar two rows of five, inside the gap over the ring")
     eq(StanceButton4:GetParent(), E.hidden, "unused stance slots parked")
     ok(E.set("bars.bar1.split", 0), "split off")
     eq(WaiBar1:GetWidth(), 12 * 31 + 11 * 3, "no split")
@@ -317,12 +359,13 @@ return {
     end
     local m = E.movers.Bar1
     eq(m.default[1], "BOTTOM", "Bar1 point")
-    eq(m.default[4], 75, "Bar1 height")
-    eq(E.movers.Bar2.default[4], 41, "Bar2 under it")
-    eq(E.movers.Bar3.default[3], -6, "Bar3 at the right edge")
-    eq(E.movers.Bar4.default[3], -42, "Bar4 beside it")
-    eq(E.movers.StanceBar.default[4], 212, "stance bar above the cluster")
-    eq(E.movers.PetBar.default[3], 199, "pet bar right of centre")
+    eq(m.default[4], 110, "Bar1 height")
+    eq(E.movers.Bar2.default[4], 76, "Bar2 under it")
+    eq(E.movers.Bar3.default[4], 42, "Bar3 under bar 2")
+    eq(E.movers.Bar4.default[4], 8, "Bar4 at the bottom")
+    eq(E.movers.PetBar.default[4], 218, "pet bar above the cast bar")
+    eq(E.movers.PetBar.default[3], 0, "pet bar centred, clear of the pet's plate")
+    eq(E.movers.StanceBar.default[4], 276, "stance bar above the pet bar")
     ok(E.set("movers.Bar1", { "BOTTOM", "BOTTOM", 0, 100 }), "agent moves Bar1")
     eq(WaiBar1:GetPoint(1), "BOTTOM", "Bar1 follows its mover")
     E.set("movers.Bar1", false)

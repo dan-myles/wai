@@ -1,7 +1,9 @@
--- Single-unit layouts, after the concept: the player is text over the world (no box) right-aligned
--- above the left bars; the pet block mirrors it on the right and carries the player's power; the
--- target sits top centre with a round portrait, a wide bar and its target as a chip; focus and boss
--- frames are compact. Every frame is a secure unit button on a mover; cast bars have their own.
+-- Single-unit layouts, after the concept: the player and power plates flank the ring above the bars
+-- (a gold name row over a bar with the numbers inside it, the ring-side end marked in gold); the
+-- pet sits in the power plate's name row; the target sits top centre with a round portrait, a wide
+-- bar and its target as a chip; focus and boss frames are compact. With player.bar off the plates
+-- fall back to big numbers over the world. Every frame is a secure unit button on a mover; cast bars
+-- have their own.
 
 local _, ns = ...
 local E = ns.E
@@ -14,6 +16,32 @@ local function auraConf(key) return function() return M.db[key].auras end end
 local function castConf(key) return function() return M.db[key].castbar end end
 local function addAuras(b)
     b.updates[#b.updates + 1] = function(self) self.auras.Update(self.auras) end
+end
+
+-- Plates ------------------------------------------------------------------------------------------------
+-- Both plates share one shape so they mirror across the ring: a 16px name row, a 4px gap, the bar.
+
+local ROW, GAP = 16, 4
+
+-- Text above a bar: its own frame, so the bar (a child frame) never draws over it.
+local function textLayer(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetAllPoints(parent)
+    f:SetFrameLevel((parent:GetFrameLevel() or 1) + 6)
+    return f
+end
+
+-- A 2px goldSoft edge at the bar's ring-side end.
+local function accent(layer, bar, side)
+    local t = T.solid(layer, "OVERLAY", C.goldSoft)
+    t:SetWidth(2)
+    t:SetPoint("TOP" .. side, bar, "TOP" .. side)
+    t:SetPoint("BOTTOM" .. side, bar, "BOTTOM" .. side)
+    return t
+end
+
+local function plateHeight(conf)
+    return conf.bar and ROW + GAP + conf.barHeight or 40
 end
 
 -- Player ----------------------------------------------------------------------------------------------
@@ -31,28 +59,30 @@ end
 local function buildPlayer()
     local b = M.button("player", "player", "WaiUnitPlayer", UIParent, false)
     b.always = true
-    b:SetSize(200, 40)
-    b.healthValue = E.text(b, "display", 20, C.text)
-    b.healthValue:SetJustifyH("RIGHT")
-    b.healthPercent = E.text(b, "display", 11, C.muted)
-    b.healthPercent:SetPoint("BOTTOMRIGHT", b.healthValue, "BOTTOMLEFT", -6, 2)
-    b.nameText = E.text(b, "display", 12, C.gold)
-    b.nameText:SetPoint("TOPRIGHT")
-    b.nameText:SetJustifyH("RIGHT")
-    b.levelText = E.text(b, "display", 12, C.text)
-    b.levelText:SetPoint("RIGHT", b.nameText, "LEFT", -5, 0)
-    b.combat = M.chip(b, 9)
-    b.combat:SetPoint("RIGHT", b.levelText, "LEFT", -7, 0)
-    b.combat:Set("× Combat", C.red, T.alpha(C.redBg, 0.9))
-    b.resting = M.chip(b, 9)
-    b.resting:SetPoint("RIGHT", b.levelText, "LEFT", -7, 0)
-    b.resting:Set("Resting", C.muted, T.alpha(C.panel, 0.8))
-    b.health = E.bar(b, { sheen = false })
+    b:SetSize(200, 38)
+    b.health = E.bar(b)
     b.health:SetPoint("BOTTOMLEFT")
     b.health:SetPoint("BOTTOMRIGHT")
     M.addPrediction(b)
-    M.addMark(b, b, 14):SetPoint("LEFT", b, "TOPRIGHT", 4, -7)
-    M.addLeader(b, b, 12):SetPoint("LEFT", b, "TOPRIGHT", 20, -7)
+    local top = textLayer(b)
+    b.textLayer = top
+    b.healthValue = E.text(top, "display", 12, C.text)
+    b.healthValue:SetJustifyH("RIGHT")
+    b.healthPercent = E.text(top, "display", 10, C.muted)
+    b.nameText = E.text(top, "display", 12, C.gold)
+    b.nameText:SetPoint("TOPRIGHT")
+    b.nameText:SetJustifyH("RIGHT")
+    b.levelText = E.text(top, "display", 12, C.muted)
+    b.levelText:SetPoint("RIGHT", b.nameText, "LEFT", -5, 0)
+    b.accent = accent(top, b.health, "RIGHT")
+    b.combat = M.chip(top, 9)
+    b.combat:SetPoint("RIGHT", b.levelText, "LEFT", -7, 0)
+    b.combat:Set("× Combat", C.red, T.alpha(C.redBg, 0.9))
+    b.resting = M.chip(top, 9)
+    b.resting:SetPoint("RIGHT", b.levelText, "LEFT", -7, 0)
+    b.resting:Set("Resting", C.muted, T.alpha(C.panel, 0.8))
+    M.addMark(b, top, 14):SetPoint("LEFT", b, "TOPRIGHT", 4, -7)
+    M.addLeader(b, top, 12):SetPoint("LEFT", b, "TOPRIGHT", 20, -7)
     b.auras = M.auras(b, "player", auraConf("player"), { grow = "LEFT", up = true, width = 200 })
     b.auras:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 6)
     M.update(b, M.health, M.HEALTH)
@@ -62,24 +92,34 @@ local function buildPlayer()
     b:on("PLAYER_LEVEL_UP", M.title)
     addAuras(b)
     M.player = b
-    E.mover(b, "Player", "Player", { "BOTTOM", "BOTTOM", -199, 118 })
+    -- Above bar 1 (top at 141), the ring-side edge on the left block's (x -99).
+    E.mover(b, "Player", "Player", { "BOTTOM", "BOTTOM", -199, 147 })
 
     M.playerCast = M.castbar("player", UIParent, castConf("player"))
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, 190 })
+    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, 194 })
 end
 
 local function applyPlayer(db)
     local b, conf = M.player, db.player
-    local barH = conf.bar and conf.barHeight + 4 or 0
-    b:SetSize(conf.width, 40 + barH)
-    M.font(b.healthValue, conf.numberSize)
+    b:SetSize(conf.width, plateHeight(conf))
     M.font(b.nameText, conf.nameSize)
     M.font(b.levelText, conf.nameSize)
-    b.healthValue:ClearAllPoints()
-    b.healthValue:SetPoint("BOTTOMRIGHT", 0, barH)
-    b.healthPercent:SetShown(conf.percent)
     b.health:SetShown(conf.bar)
     b.health:SetHeight(conf.barHeight)
+    b.accent:SetShown(conf.bar)
+    b.healthPercent:SetShown(conf.percent)
+    b.healthValue:ClearAllPoints()
+    b.healthPercent:ClearAllPoints()
+    if conf.bar then
+        -- Numbers inside the bar: the value at the ring end, the percent at the outer end.
+        M.font(b.healthValue, math.min(conf.numberSize, math.max(9, conf.barHeight - 4)))
+        b.healthValue:SetPoint("RIGHT", b.health, "RIGHT", -7, 0)
+        b.healthPercent:SetPoint("LEFT", b.health, "LEFT", 6, 0)
+    else
+        M.font(b.healthValue, conf.numberSize)
+        b.healthValue:SetPoint("BOTTOMRIGHT")
+        b.healthPercent:SetPoint("BOTTOMRIGHT", b.healthValue, "BOTTOMLEFT", -6, 2)
+    end
     M.sizePrediction(b, conf.width, conf.barHeight)
     b.auras.width = conf.width
     b.auras:SetWidth(conf.width)
@@ -87,7 +127,7 @@ local function applyPlayer(db)
     M.playerCast:Layout()
 end
 
--- Pet, with the player's power under it --------------------------------------------------------------------
+-- Pet and power ------------------------------------------------------------------------------------------
 
 local HAPPY = { { 0.85, 0.26, 0.25 }, { 0.91, 0.77, 0.28 }, { 0.31, 0.75, 0.42 } }
 local function happiness(self)
@@ -102,26 +142,31 @@ local function happiness(self)
     M.paint(self.happy, HAPPY[h])
 end
 
+-- Pet auras sit at the right end of the pet's row, one row of small icons, so nothing stacks into the
+-- debuffs above.
+local PET_AURAS = 72
+
 local function buildPet()
     local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
-    block:SetSize(200, 44)
+    block:SetSize(200, 38)
     local b = M.button("pet", "pet", "WaiUnitPet", block)
     b:SetPoint("TOPLEFT")
-    b:SetSize(200, 18)
-    b.portrait = T.portrait(b, 18, noop)
+    b:SetSize(200, ROW)
+    b.portrait = T.portrait(b, 16, noop)
     b.portrait:SetPoint("LEFT")
     b.nameText = E.text(b, "display", 11, C.gold)
     b.nameText:SetPoint("LEFT", b.portrait, "RIGHT", 6, 0)
+    b.nameText:SetWordWrap(false)
     b.levelText = E.text(b, "display", 11, C.muted)
     b.levelText:SetPoint("LEFT", b.nameText, "RIGHT", 5, 0)
     b.health = E.bar(b, { sheen = false, border = false })
-    b.health:SetSize(40, 3)
+    b.health:SetSize(36, 3)
     b.health:SetPoint("LEFT", b.levelText, "RIGHT", 8, 0)
     b.happy = E.bar(b, { sheen = false, border = false })
-    b.happy:SetSize(24, 3)
+    b.happy:SetSize(20, 3)
     b.happy:SetPoint("LEFT", b.health, "RIGHT", 4, 0)
-    b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "RIGHT", up = true, width = 200 })
-    b.auras:SetPoint("BOTTOMLEFT", block, "TOPLEFT", 0, 4)
+    b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "LEFT", up = true, width = PET_AURAS })
+    b.auras:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
     M.update(b, M.health, M.HEALTH)
     M.update(b, M.title, M.NAME)
     M.update(b, function(self) self.portrait:SetShown(M.db.pet.portrait); M.portrait(self, "portrait") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
@@ -133,25 +178,44 @@ local function buildPet()
     -- The player's power lives here (the concept mirrors health and power either side of the ring),
     -- but the player button drives it, so it shows with or without a pet.
     local p = M.player
-    p.powerValue = E.text(block, "display", 20, C.text)
-    p.powerValue:SetPoint("BOTTOMLEFT")
-    p.powerPercent = E.text(block, "display", 11, C.muted)
-    p.powerPercent:SetPoint("BOTTOMLEFT", p.powerValue, "BOTTOMRIGHT", 6, 2)
+    p.power = E.bar(block)
+    p.power:SetPoint("BOTTOMLEFT")
+    p.power:SetPoint("BOTTOMRIGHT")
+    local top = textLayer(block)
+    p.powerValue = E.text(top, "display", 12, C.text)
+    p.powerPercent = E.text(top, "display", 10, C.muted)
+    p.powerAccent = accent(top, p.power, "LEFT")
     p.powerMode = function() return M.db.pet.powerText end
     M.petBlock = block
-    E.mover(block, "Pet", "Pet and power", { "BOTTOM", "BOTTOM", 199, 118 })
+    E.mover(block, "Pet", "Pet and power", { "BOTTOM", "BOTTOM", 199, 147 })
 end
 
 local function applyPet(db)
     local conf, b, block, p = db.pet, M.pet, M.petBlock, M.player
-    block:SetSize(conf.width, 44)
+    local plate = db.player.bar
+    block:SetSize(conf.width, plateHeight(db.player))
     b:SetWidth(conf.width)
-    b.auras.width = conf.width
-    b.auras:SetWidth(conf.width)
+    b.nameText:SetWidth(math.max(40, conf.width - PET_AURAS - 100))
+    b.auras.width = PET_AURAS
+    b.auras:SetWidth(PET_AURAS)
     M.watch(b, conf.enabled)
+    p.power:SetShown(conf.power and plate)
+    p.power:SetHeight(db.player.barHeight)
+    p.powerAccent:SetShown(conf.power and plate)
     p.powerValue:SetShown(conf.power)
     p.powerPercent:SetShown(conf.power and conf.powerPercent)
-    M.font(p.powerValue, conf.powerSize)
+    p.powerValue:ClearAllPoints()
+    p.powerPercent:ClearAllPoints()
+    if plate then
+        -- Mirrors the health plate: the value at the ring end, "72% mana" at the outer end.
+        M.font(p.powerValue, math.min(conf.powerSize, math.max(9, db.player.barHeight - 4)))
+        p.powerValue:SetPoint("LEFT", p.power, "LEFT", 7, 0)
+        p.powerPercent:SetPoint("RIGHT", p.power, "RIGHT", -6, 0)
+    else
+        M.font(p.powerValue, conf.powerSize)
+        p.powerValue:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT")
+        p.powerPercent:SetPoint("BOTTOMLEFT", p.powerValue, "BOTTOMRIGHT", 6, 2)
+    end
 end
 
 -- Target -----------------------------------------------------------------------------------------------------

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.4-nightly.10 (2026-12-02)
+
+- **The wai UI's bottom cluster, redone.**
+  - Four action bars round the minimap ring, each side a 6×4 block: buttons 1–6 on the left and
+    7–12 on the right, bar 1 on top. Bars 3 and 4 moved there from the right edge of the screen
+    and keep their own pages and keybinds.
+  - Key labels show the key you press: a main-keyboard key wins over a numpad key bound to the same
+    button.
+  - Your health and power are now bars flanking the ring above the action bars, with the numbers
+    inside and a gold edge on the side by the ring. Your name and level sit over the health bar;
+    your pet's name, level and health sit over the power bar, with its auras at the end of that
+    row. Turn "Health and power bars" off under `/wui` → Unit frames for the old big numbers.
+  - Buffs and debuffs sit above the bars, with room for their timers, so they no longer run into
+    your name or your pet.
+  - The pet bar and stance bar are two rows of five above the cast bar, clear of everything else.
+  - Fixed: a thin blue arc poked out of the ring at the top right (the XP ring's right half).
+- Bars and frames you already moved keep their saved spots; right-click a mover in edit mode to
+  reset one to the new layout.
+
 ## 0.9.4-nightly.9 (2026-12-02)
 
 - The wai UI's chat sits in the bottom-left corner. Its tabs are one evenly spaced row, and a

@@ -67,10 +67,24 @@ function M.shortKey(key)
     return mods .. base
 end
 
+-- The first key bound, but a main-keyboard key over a numpad one: the client can list a numpad
+-- twin first, and "N+" then hides the "-" you actually press.
+local function pick(...)
+    local first
+    for i = 1, select("#", ...) do
+        local k = select(i, ...)
+        if type(k) == "string" and k ~= "" then
+            if not k:find("NUMPAD") then return k end
+            first = first or k
+        end
+    end
+    return first
+end
+
 local function keyFor(b, s)
     if not (GetBindingKey and s.command) then return nil end
-    local key = GetBindingKey(s.command)
-    if not key and b.GetName and b:GetName() then key = GetBindingKey("CLICK " .. b:GetName() .. ":LeftButton") end
+    local key = pick(GetBindingKey(s.command))
+    if not key and b.GetName and b:GetName() then key = pick(GetBindingKey("CLICK " .. b:GetName() .. ":LeftButton")) end
     return key
 end
 

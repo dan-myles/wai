@@ -2,7 +2,9 @@
 -- thin inner ring. Health and power are secret, so no angle is ever computed: each arc is a half-ring
 -- texture in a vertical StatusBar, which reveals it bottom-up as the client fills the bar. XP is
 -- readable, so its ring runs clockwise all the way round: the left half fills bottom-up for the first
--- 50%, the right half top-down for the rest. Purely visual; it never takes the mouse.
+-- 50%, the right half top-down for the rest. Its halves are cropped textures, not StatusBars: a
+-- reverse-filled vertical StatusBar draws a stretched sliver outside the ring in the client.
+-- Purely visual; it never takes the mouse.
 -- Textures come from tools/units_textures.lua.
 
 local _, ns = ...
@@ -13,11 +15,10 @@ local plain = M.plain
 
 local MEDIA = M.MEDIA
 
-local function half(parent, file, side, reverse)
+local function half(parent, file, side)
     local bar = CreateFrame("StatusBar", nil, parent)
     bar:SetStatusBarTexture(MEDIA .. file .. ".tga")
     bar:SetOrientation("VERTICAL")
-    if reverse and bar.SetReverseFill then bar:SetReverseFill(true) end
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     bar:EnableMouse(false)
@@ -27,6 +28,40 @@ local function half(parent, file, side, reverse)
     bar.track:SetTexture(MEDIA .. file .. ".tga")
     bar.track:SetAllPoints()
     return bar
+end
+
+-- A readable half ring, revealed bottom-up (or top-down) by cropping its texture. Quacks like the
+-- StatusBar halves (SetValue, SetStatusBarColor, GetStatusBarTexture) so the ring treats both alike.
+local Crop = {}
+function Crop:SetValue(v)
+    v = math.max(0, math.min(1, tonumber(v) or 0))
+    self.value = v
+    local fill, size = self.fill, self:GetParent().size or 172
+    fill:SetShown(v > 0)
+    if v <= 0 then return end
+    fill:SetSize(size / 2, size * v)
+    if self.fromTop then fill:SetTexCoord(0, 1, 0, v) else fill:SetTexCoord(0, 1, 1 - v, 1) end
+end
+function Crop:GetValue() return self.value end
+function Crop:SetMinMaxValues() end
+function Crop:GetStatusBarTexture() return self.fill end
+function Crop:SetStatusBarColor(r, g, b) self.fill:SetVertexColor(r, g, b) end
+
+local function crop(parent, file, side, fromTop)
+    local f = CreateFrame("Frame", nil, parent)
+    for k, v in pairs(Crop) do f[k] = v end
+    f:EnableMouse(false)
+    f:SetPoint("TOP" .. side)
+    f:SetPoint("BOTTOM" .. side)
+    f.fromTop = fromTop
+    f.track = f:CreateTexture(nil, "BACKGROUND")
+    f.track:SetTexture(MEDIA .. file .. ".tga")
+    f.track:SetAllPoints()
+    f.fill = f:CreateTexture(nil, "ARTWORK")
+    f.fill:SetTexture(MEDIA .. file .. ".tga")
+    f.fill:SetPoint((fromTop and "TOP" or "BOTTOM") .. side)
+    f:SetValue(0)
+    return f
 end
 
 local function track(bar, c, a)
@@ -81,6 +116,7 @@ function Ring:Refresh()
 end
 
 function Ring:Apply(conf)
+    self.size = conf.size
     self:SetSize(conf.size, conf.size)
     for _, bar in ipairs(self.bars) do bar:SetWidth(conf.size / 2) end
     self:SetShown(conf.enabled)
@@ -109,10 +145,10 @@ function M.buildRing()
     r:SetSize(172, 172)
     r.health = half(r, "arc_left", "LEFT")
     r.power = half(r, "arc_right", "RIGHT")
-    r.restLeft = half(r, "xp_left", "LEFT")
-    r.restRight = half(r, "xp_right", "RIGHT", true)
-    r.xpLeft = half(r, "xp_left", "LEFT")
-    r.xpRight = half(r, "xp_right", "RIGHT", true)
+    r.restLeft = crop(r, "xp_left", "LEFT")
+    r.restRight = crop(r, "xp_right", "RIGHT", true)
+    r.xpLeft = crop(r, "xp_left", "LEFT")
+    r.xpRight = crop(r, "xp_right", "RIGHT", true)
     r.bars = { r.health, r.power, r.restLeft, r.restRight, r.xpLeft, r.xpRight }
     r.xpBars = { r.xpLeft, r.xpRight, r.restLeft, r.restRight }
     local map = _G.Minimap

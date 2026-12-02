@@ -14,26 +14,28 @@ local T = E.T
 
 -- Each bar: Blizzard's frames (whichever exist), its buttons' global prefix, the binding command
 -- prefix (key labels and keybind mode), its mover and default spot. `cond` limits when it shows.
+-- Bars 1-4 are four rows split around the minimap ring (each side a 6x4 block: 1-6 left, 7-12
+-- right); nothing sits on the screen's edges by default. Rows are 34 apart (31 + 3).
 local BARS = {
-    { id = "bar1", label = "Bar 1 (main)", blizz = { "MainActionBar", "MainMenuBar" }, prefix = "ActionButton", command = "ACTIONBUTTON", mover = "Bar1", pos = { "BOTTOM", "BOTTOM", 0, 75 }, action = true, native = true,
-        hint = "Your main bar. It swaps pages for stances, stealth and possession, like Blizzard's." },
-    { id = "bar2", label = "Bar 2 (bottom left)", blizz = { "MultiBarBottomLeft" }, prefix = "MultiBarBottomLeftButton", command = "MULTIACTIONBAR1BUTTON", mover = "Bar2", pos = { "BOTTOM", "BOTTOM", 0, 41 }, action = true,
+    { id = "bar1", label = "Bar 1 (main)", blizz = { "MainActionBar", "MainMenuBar" }, prefix = "ActionButton", command = "ACTIONBUTTON", mover = "Bar1", pos = { "BOTTOM", "BOTTOM", 0, 110 }, action = true, native = true,
+        hint = "Your main bar, the top row by the ring. It swaps pages for stances, stealth and possession, like Blizzard's." },
+    { id = "bar2", label = "Bar 2 (bottom left)", blizz = { "MultiBarBottomLeft" }, prefix = "MultiBarBottomLeftButton", command = "MULTIACTIONBAR1BUTTON", mover = "Bar2", pos = { "BOTTOM", "BOTTOM", 0, 76 }, action = true,
         hint = "Blizzard's bottom left bar; by default the row under bar 1." },
-    { id = "bar3", label = "Bar 3 (bottom right)", blizz = { "MultiBarBottomRight" }, prefix = "MultiBarBottomRightButton", command = "MULTIACTIONBAR2BUTTON", mover = "Bar3", pos = { "RIGHT", "RIGHT", -6, 0 }, action = true,
-        hint = "Blizzard's bottom right bar; by default a column at the right edge." },
-    { id = "bar4", label = "Bar 4 (right)", blizz = { "MultiBarRight" }, prefix = "MultiBarRightButton", command = "MULTIACTIONBAR3BUTTON", mover = "Bar4", pos = { "RIGHT", "RIGHT", -42, 0 }, action = true,
-        hint = "Blizzard's right bar; by default the column next to bar 3." },
-    { id = "bar5", label = "Bar 5 (left)", blizz = { "MultiBarLeft" }, prefix = "MultiBarLeftButton", command = "MULTIACTIONBAR4BUTTON", mover = "Bar5", pos = { "RIGHT", "RIGHT", -78, 0 }, action = true,
+    { id = "bar3", label = "Bar 3 (bottom right)", blizz = { "MultiBarBottomRight" }, prefix = "MultiBarBottomRightButton", command = "MULTIACTIONBAR2BUTTON", mover = "Bar3", pos = { "BOTTOM", "BOTTOM", 0, 42 }, action = true,
+        hint = "Blizzard's bottom right bar; by default the row under bar 2." },
+    { id = "bar4", label = "Bar 4 (right)", blizz = { "MultiBarRight" }, prefix = "MultiBarRightButton", command = "MULTIACTIONBAR3BUTTON", mover = "Bar4", pos = { "BOTTOM", "BOTTOM", 0, 8 }, action = true,
+        hint = "Blizzard's right bar; by default the bottom row." },
+    { id = "bar5", label = "Bar 5 (left)", blizz = { "MultiBarLeft" }, prefix = "MultiBarLeftButton", command = "MULTIACTIONBAR4BUTTON", mover = "Bar5", pos = { "BOTTOM", "BOTTOM", 0, 284 }, action = true,
         hint = "Blizzard's second right bar. Off by default." },
-    { id = "bar6", label = "Bar 6", blizz = { "MultiBar5" }, prefix = "MultiBar5Button", command = "MULTIACTIONBAR5BUTTON", mover = "Bar6", pos = { "BOTTOM", "BOTTOM", 0, 250 }, action = true, optional = true,
+    { id = "bar6", label = "Bar 6", blizz = { "MultiBar5" }, prefix = "MultiBar5Button", command = "MULTIACTIONBAR5BUTTON", mover = "Bar6", pos = { "BOTTOM", "BOTTOM", 0, 386 }, action = true, optional = true,
         hint = "An extra bar. Off by default." },
-    { id = "bar7", label = "Bar 7", blizz = { "MultiBar6" }, prefix = "MultiBar6Button", command = "MULTIACTIONBAR6BUTTON", mover = "Bar7", pos = { "BOTTOM", "BOTTOM", 0, 284 }, action = true, optional = true,
+    { id = "bar7", label = "Bar 7", blizz = { "MultiBar6" }, prefix = "MultiBar6Button", command = "MULTIACTIONBAR6BUTTON", mover = "Bar7", pos = { "BOTTOM", "BOTTOM", 0, 352 }, action = true, optional = true,
         hint = "An extra bar. Off by default." },
     { id = "bar8", label = "Bar 8", blizz = { "MultiBar7" }, prefix = "MultiBar7Button", command = "MULTIACTIONBAR7BUTTON", mover = "Bar8", pos = { "BOTTOM", "BOTTOM", 0, 318 }, action = true, optional = true,
         hint = "An extra bar. Off by default." },
-    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOM", "BOTTOM", 0, 212 }, count = 10,
+    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOM", "BOTTOM", 0, 276 }, count = 10,
         hint = "Stances, forms, auras and stealth. Only shows when your class has them." },
-    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOM", "BOTTOM", 199, 170 }, count = 10, cond = "pet",
+    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOM", "BOTTOM", 0, 218 }, count = 10, cond = "pet",
         hint = "Your pet's attack, follow and abilities. Only shows while you have a pet." },
     { id = "micro", label = "Micro menu", mover = "MicroBar", pos = { "TOPRIGHT", "TOPRIGHT", -16, -200 }, holder = true,
         hint = "The character, spellbook, talents, quest log and menu buttons." },
@@ -63,13 +65,16 @@ local defaults = {
     unusableColor = T.hex("666666"),
 }
 
+-- The four rows round the ring.
+local CLUSTER = { bar1 = true, bar2 = true, bar3 = true, bar4 = true }
+
 local function barDefaults(def)
     if def.holder then return { visibility = "mouseover", scale = 0.85, alpha = 1 } end
     local d = { enabled = true, buttons = def.count or 12, perRow = def.count or 12, size = 31, spacing = 3, split = 0, alpha = 1, visibility = "always" }
-    if def.id == "bar1" or def.id == "bar2" then d.split = 198 end
-    if def.id == "bar3" or def.id == "bar4" or def.id == "bar5" then d.perRow = 1 end
-    if def.action and not (def.id == "bar1" or def.id == "bar2" or def.id == "bar3" or def.id == "bar4") then d.enabled = false end
-    if def.id == "stance" or def.id == "pet" then d.size = 24 end
+    if CLUSTER[def.id] then d.split = 198 end
+    if def.action and not CLUSTER[def.id] then d.enabled = false end
+    -- Two rows of five fit the gap between the buff and debuff rows, above the cast bar.
+    if def.id == "stance" or def.id == "pet" then d.size, d.perRow = 24, 5 end
     if not def.action then d.split = nil end
     return d
 end

@@ -60,10 +60,13 @@ local M = E.module("auras", {
 })
 
 M.holders, M.containers = {}, {}
+-- Room under each row for its time-left text.
+local TIMER = 14
 local MOVERS = {
-    -- The concept: buffs in a row above your name (left of the ring), debuffs mirrored on the right.
-    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -99, 166 } },
-    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", 99, 166 } },
+    -- The concept: buffs in a row above your plate (left of the ring), debuffs mirrored on the right.
+    -- The plates' tops are at 185; the holders include their timers' room, so nothing overlaps.
+    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -99, 190 } },
+    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", 99, 190 } },
 }
 
 -- Calls a method that may not exist on this client; false when it's missing or throws.
@@ -184,7 +187,7 @@ function M.style(button, kind)
     top:SetAllPoints()
     top:SetFrameLevel((button:GetFrameLevel() or 1) + 3)
     local count = E.text(top, "display", math.max(9, math.floor(size * 0.38)), C.text, { outline = true, layer = "OVERLAY" })
-    count:SetPoint("BOTTOMRIGHT", 1, 1)
+    count:SetPoint("BOTTOMRIGHT", -1, 2)
     count:SetJustifyH("RIGHT")
     call(button, "SetApplicationCount", count)
     button.waiCount = count
@@ -224,8 +227,10 @@ end
 local function configure(c, kind, holder)
     local db = M.db[kind]
     local A = AnchorUtil
+    -- Timers hang under their icons: keep their room inside the holder, under the first row.
     c:ClearAllPoints()
-    c:SetAllPoints(holder)
+    c:SetPoint("TOPLEFT", holder, "TOPLEFT")
+    c:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, M.db.timers and TIMER or 0)
     if not call(c, "SetUnit", "player") then return false end
     if A and A.FlowLayoutAxis and A.FlowDirection then
         call(c, "SetFlowLayoutAxis", A.FlowLayoutAxis.Horizontal)
@@ -236,7 +241,7 @@ local function configure(c, kind, holder)
         call(c, "SetFlowLayoutMaximumLineSize", db.perRow * db.size + (db.perRow - 1) * db.spacing + T.px())
     end
     local layout = {
-        elementSpacing = db.spacing, lineSpacing = db.rowSpacing, groupSpacing = 0, groupLineSpacing = db.rowSpacing,
+        elementSpacing = db.spacing, lineSpacing = db.rowSpacing, groupSpacing = db.spacing, groupLineSpacing = db.rowSpacing,
         forceNewLine = false, elementWidth = db.size, elementHeight = db.size, layoutIndex = 1,
     }
     local method, direction = sorting(db)
@@ -280,7 +285,7 @@ end
 local function size(kind)
     local db, holder = M.db[kind], M.holders[kind]
     local w = db.perRow * db.size + (db.perRow - 1) * db.spacing
-    local h = db.rows * db.size + (db.rows - 1) * db.rowSpacing + (M.db.timers and 12 or 0)
+    local h = db.rows * db.size + (db.rows - 1) * db.rowSpacing + (M.db.timers and TIMER or 0)
     holder:SetSize(w, h)
 end
 

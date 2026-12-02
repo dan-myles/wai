@@ -102,6 +102,17 @@ return {
     t.eq(tg.healthPercent:GetText(), "41%", "target percent")
     t.ok(issecretvalue(tg.health:GetValue()) and issecretvalue(select(2, tg.health:GetMinMaxValues())), "target bar secret value and max")
     t.eq(p.powerValue:GetText(), "3,456 / 4,800", "player power numbers by the pet")
+    -- The plates: health and power bars flanking the ring, numbers inside, gold at the ring end.
+    t.ok(p.health:IsShown() and p.power:IsShown(), "health and power plates shown")
+    t.eq(p.health:GetHeight(), 18, "plate bar height")
+    t.eq(select(2, p.healthValue:GetPoint(1)), p.health, "health numbers inside the bar")
+    t.eq(select(2, p.powerValue:GetPoint(1)), p.power, "power numbers inside the bar")
+    t.eq(p.powerValue.textColor[1], E.C.text[1], "power numbers plain on the power-coloured bar")
+    t.eq(select(1, p.accent:GetPoint(1)), "TOPRIGHT", "player accent at the ring end")
+    t.eq(select(1, p.powerAccent:GetPoint(1)), "TOPLEFT", "power accent at the ring end")
+    t.eq(select(5, E.movers.Player:GetPoint(1)), 147, "player plate above bar 1")
+    t.eq(select(5, E.movers.Pet:GetPoint(1)), 147, "power plate mirrors it")
+    t.eq(M.petBlock:GetHeight(), p:GetHeight(), "plates the same height")
     t.eq(p.powerPercent:GetText(), "72% mana", "power percent with its name")
     t.eq(p.nameText:GetText(), "Sylvaeth", "player name")
     t.eq(p.levelText:GetText(), "34", "player level")
@@ -392,6 +403,14 @@ return {
     t.eq(ring.xpLeft:GetValue(), 1, "xp: left half full")
     t.eq(ring.xpRight:GetValue(), 0.5, "xp: right half half")
     t.ok(ring.restRight:IsShown() and math.abs(ring.restRight:GetValue() - 0.7) < 1e-9, "rested ahead of xp")
+    -- XP halves are cropped textures (a reverse-filled StatusBar drew a sliver outside the ring).
+    t.ok(ring.xpRight:GetObjectType() ~= "StatusBar", "right xp half isn't a reverse-filled bar")
+    t.eq(ring.xpRight.fill:GetHeight(), ring.size * 0.5, "right half revealed top-down to its value")
+    t.eq(select(1, ring.xpRight.fill:GetPoint(1)), "TOPRIGHT", "right half fills from the top")
+    _G.UnitXP = function() return 2000 end
+    W.fire("PLAYER_XP_UPDATE", "player")
+    t.ok(not ring.xpRight.fill:IsShown(), "an empty half draws nothing")
+    _G.UnitXP = function() return 7500 end
     W.units.player.level = 60
     W.fire("PLAYER_LEVEL_UP", 60)
     t.ok(not ring.xpLeft:IsShown(), "no xp ring at max level")

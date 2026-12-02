@@ -45,7 +45,7 @@ local M = E.module("units", {
         },
         player = {
             enabled = true, width = 200, numberSize = 20, nameSize = 12,
-            healthText = "current-max", percent = true, bar = false, barHeight = 4,
+            healthText = "current-max", percent = true, bar = true, barHeight = 18,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
             castbar = castbar(184, 4, false, true),
@@ -53,7 +53,7 @@ local M = E.module("units", {
         pet = {
             enabled = true, width = 200, portrait = true, happiness = true,
             power = true, powerText = "current-max", powerPercent = true, powerSize = 20,
-            auras = auras(true, 16, 6, "all", false),
+            auras = { enabled = true, size = 14, max = 4, kind = "all", onlyMine = false, timers = "none" },
         },
         target = {
             enabled = true, width = 310, height = 14, powerHeight = 3,
@@ -98,12 +98,12 @@ local M = E.module("units", {
         { title = "Player", rows = {
             { key = "player.enabled", type = "toggle", label = "Player frame", hint = "Your name, level and health above the left bars.", reload = true },
             { key = "player.width", type = "range", min = 120, max = 360, step = 1, label = "Width" },
-            { key = "player.healthText", type = "select", values = TEXT, label = "Health text", hint = "The big numbers." },
+            { key = "player.healthText", type = "select", values = TEXT, label = "Health text", hint = "The numbers on your health bar." },
             { key = "player.percent", type = "toggle", label = "Health percent", hint = "The small % before the numbers." },
-            { key = "player.numberSize", type = "range", min = 10, max = 32, step = 1, label = "Number size" },
+            { key = "player.numberSize", type = "range", min = 10, max = 32, step = 1, label = "Number size", hint = "Capped to fit inside the bar while the bars are on." },
             { key = "player.nameSize", type = "range", min = 8, max = 20, step = 1, label = "Name size" },
-            { key = "player.bar", type = "toggle", label = "Health bar", hint = "A thin bar under the numbers (the ring shows health too)." },
-            { key = "player.barHeight", type = "range", min = 2, max = 20, step = 1, label = "Health bar height" },
+            { key = "player.bar", type = "toggle", label = "Health and power bars", hint = "Your health and power as bars above the action bars, numbers inside. Off: big numbers over the world." },
+            { key = "player.barHeight", type = "range", min = 8, max = 30, step = 1, label = "Bar height", hint = "Health and power bars alike." },
             { key = "player.combat", type = "toggle", label = "Combat badge", hint = "A red Combat chip while you're fighting." },
             { key = "player.resting", type = "toggle", label = "Resting badge", hint = "A Resting chip in inns and cities." },
             { key = "player.auras.enabled", type = "toggle", label = "Your buffs", hint = "Small buff icons above your name." },
@@ -127,7 +127,7 @@ local M = E.module("units", {
             { key = "pet.happiness", type = "toggle", label = "Happiness bar", hint = "Hunter pets: how happy your pet is." },
             { key = "pet.auras.enabled", type = "toggle", label = "Pet auras", hint = "Your pet's buffs and debuffs above it." },
             { key = "pet.auras.max", type = "range", min = 1, max = 16, step = 1, label = "Most pet auras shown" },
-            { key = "pet.power", type = "toggle", label = "Your power", hint = "Your mana, rage or energy numbers under the pet." },
+            { key = "pet.power", type = "toggle", label = "Your power", hint = "Your mana, rage or energy beside the ring, under the pet." },
             { key = "pet.powerText", type = "select", values = TEXT, label = "Power text" },
             { key = "pet.powerPercent", type = "toggle", label = "Power percent", hint = "The small \"72% mana\" after the numbers." },
             { key = "pet.powerSize", type = "range", min = 10, max = 32, step = 1, label = "Power number size" },

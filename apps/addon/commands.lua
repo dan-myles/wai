@@ -14,6 +14,7 @@ local HELP = table.concat({
     "/reload  " .. MUTED .. "refresh the live session" .. END,
     "/settings  " .. MUTED .. "agent, your wai key, typing speed, TikTok mode, killstreaks, updates" .. END,
     "/update  " .. MUTED .. "update wai to the latest release" .. END,
+    "/ui  " .. MUTED .. "the wai UI: options and profiles (or just ask: \"party frames on the left\")" .. END,
     "",
     GOLD .. "Just ask" .. END,
     MUTED .. "\"Remember I'm saving for a mount.\"  \"What do you remember?\"  \"Forget that.\"" .. END,
@@ -37,6 +38,10 @@ local LIST = {
     { name = "reload", hint = "Refresh the live session", run = function() ns.core.reload() end },
     { name = "settings", hint = "Preferences", run = function() ns.settings.toggle() end },
     { name = "update", hint = "Update wai to the latest release", run = function() ns.core.requestUpdate() end },
+    { name = "ui", hint = "The wai UI: options, layout, profiles", run = function()
+        if not ns.E then return ns.core.note("The wai UI needs a full WoW restart after updating.") end
+        ns.E.options()
+    end },
 }
 
 -- Commands whose name starts with what's typed after "/", for the suggestion list.

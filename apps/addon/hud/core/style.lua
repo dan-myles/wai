@@ -1,0 +1,196 @@
+-- Building blocks for every wai UI surface, on top of theme.lua. The chat window uses rounded,
+-- soft panels; the HUD is denser, so most of it uses square 1px-bordered pieces drawn here. Modules
+-- use these instead of drawing their own, so the whole screen reads as one system (DESIGN.md).
+
+local _, ns = ...
+local E = ns.E
+local T, C = E.T, E.C
+local px = T.px
+
+E.media = {
+    bar = T.SOLID,
+    font = "Fonts\\FRIZQT__.TTF",
+}
+
+local function paint(tex, c)
+    tex:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+end
+E.paint = paint
+
+-- A square 1px border with an optional fill, drawn behind `frame`.
+-- Returns { fill, SetBorder(c), SetFill(c) }.
+function E.border(frame, border, fill, layer)
+    layer = layer or "BACKGROUND"
+    local b = { edges = {} }
+    if fill then
+        b.fill = T.solid(frame, layer, fill, -7)
+        b.fill:SetAllPoints()
+    end
+    local p = px()
+    local function edge(a1, a2, w, h)
+        local t = T.solid(frame, layer, border or C.line, -6)
+        t:SetPoint(a1)
+        t:SetPoint(a2)
+        if w then t:SetWidth(w) else t:SetHeight(h) end
+        b.edges[#b.edges + 1] = t
+    end
+    edge("TOPLEFT", "TOPRIGHT", nil, p)
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, p)
+    edge("TOPLEFT", "BOTTOMLEFT", p)
+    edge("TOPRIGHT", "BOTTOMRIGHT", p)
+    function b:SetBorder(c) for _, t in ipairs(self.edges) do paint(t, c) end end
+    function b:SetFill(c) if self.fill then paint(self.fill, c) end end
+    function b:SetShown(on) for _, t in ipairs(self.edges) do t:SetShown(on) end if self.fill then self.fill:SetShown(on) end end
+    return b
+end
+
+-- A soft drop shadow around a square frame (three stacked rounded rects, like T.panel's).
+function E.shadow(frame, strength)
+    strength = strength or 1
+    for i, a in ipairs({ 0.30, 0.14, 0.06 }) do
+        local spread = i * 3
+        T.shape(frame, "BACKGROUND", -8 + i, -spread, 2 + spread):SetColor(T.alpha(C.shadow, a * strength))
+    end
+end
+
+-- A flat panel: slate fill, hairline border, soft shadow. kind: "panel" | "transparent" | "inset".
+local FILLS = { panel = C.bg, transparent = T.alpha(C.bg, 0.78), inset = C.inset }
+function E.panel(frame, kind, border)
+    if not kind or kind ~= "inset" then E.shadow(frame) end
+    frame.border = E.border(frame, border or C.line, FILLS[kind or "panel"])
+    return frame.border
+end
+
+-- A status bar with a slate track, a 1px border and a faint sheen across the top half.
+-- opts: { color, vertical, reverse, sheen = false, border = false }
+function E.bar(parent, opts)
+    opts = opts or {}
+    local bar = CreateFrame("StatusBar", nil, parent)
+    bar:SetStatusBarTexture(E.media.bar)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+    if opts.vertical then bar:SetOrientation("VERTICAL") end
+    if opts.reverse and bar.SetReverseFill then bar:SetReverseFill(true) end
+    bar.bg = T.solid(bar, "BACKGROUND", T.alpha(C.inset, 0.85), -8)
+    bar.bg:SetAllPoints()
+    if opts.sheen ~= false then
+        local sheen = bar:CreateTexture(nil, "OVERLAY", nil, -1)
+        sheen:SetTexture(T.SOLID)
+        sheen:SetPoint("TOPLEFT")
+        sheen:SetPoint("BOTTOMRIGHT", bar, "RIGHT")
+        T.gradient(sheen, "VERTICAL", { 1, 1, 1, 0 }, { 1, 1, 1, 0.07 })
+        bar.sheen = sheen
+    end
+    if opts.border ~= false then
+        bar.border = E.border(bar, T.alpha(C.shadow, 0.9))
+        for _, t in ipairs(bar.border.edges) do t:SetDrawLayer("OVERLAY", 2) end
+    end
+    function bar:SetColor(c, bgAlpha)
+        self:SetStatusBarColor(c[1], c[2], c[3], c[4] or 1)
+        if bgAlpha then self.bg:SetVertexColor(c[1] * 0.18, c[2] * 0.18, c[3] * 0.18, bgAlpha) end
+    end
+    if opts.color then bar:SetColor(opts.color) end
+    return bar
+end
+
+-- Text for the HUD: Friz for names and numbers (with the drop shadow), Geist for prose.
+-- opts.outline adds a thin outline for text over busy backgrounds (nameplates, cooldowns).
+local outlined = {}
+function E.text(parent, face, size, color, opts)
+    local fs = T.label(parent, face or "display", size or 12, color or C.text, opts and opts.layer)
+    if opts and opts.outline then
+        local key = (face or "display") .. size
+        if not outlined[key] then
+            local f = CreateFont("WaiOutline_" .. key)
+            local path = face == "regular" and T.MEDIA .. "Geist-Regular.ttf" or face == "medium" and T.MEDIA .. "Geist-Medium.ttf" or E.media.font
+            if not f:SetFont(path, size, "OUTLINE") then f:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE") end
+            outlined[key] = f
+        end
+        fs:SetFontObject(outlined[key])
+        fs:SetShadowOffset(0, 0)
+    end
+    fs:SetWordWrap(false)
+    return fs
+end
+
+-- An icon square (auras, items, spells): cropped art, a 1px border to recolour, a cooldown swirl,
+-- a stack count bottom-right and a timer underneath.
+function E.icon(parent, size, opts)
+    opts = opts or {}
+    local f = CreateFrame(opts.button and "Button" or "Frame", nil, parent)
+    f:SetSize(size, size)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetPoint("TOPLEFT", px(), -px())
+    f.icon:SetPoint("BOTTOMRIGHT", -px(), px())
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.border = E.border(f, C.line, C.inset)
+    f.cooldown = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+    f.cooldown:SetAllPoints(f.icon)
+    if f.cooldown.SetDrawEdge then f.cooldown:SetDrawEdge(false) end
+    if f.cooldown.SetSwipeColor then f.cooldown:SetSwipeColor(0, 0, 0, 0.65) end
+    E.cooldownText(f.cooldown, math.max(9, math.floor(size * 0.42)))
+    f.count = E.text(f, "display", math.max(9, math.floor(size * 0.38)), C.text, { outline = true, layer = "OVERLAY" })
+    f.count:SetPoint("BOTTOMRIGHT", 1, 1)
+    f.count:SetJustifyH("RIGHT")
+    f.timer = E.text(f, "regular", 10, C.muted)
+    f.timer:SetPoint("TOP", f, "BOTTOM", 0, -2)
+    f.timer:SetJustifyH("CENTER")
+    function f:SetBorderColor(c) self.border:SetBorder(c) end
+    return f
+end
+
+-- Styles a cooldown swirl's built-in countdown numbers (they accept secret durations, ours can't).
+function E.cooldownText(cd, size)
+    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(false) end
+    if cd.SetCountdownFont then
+        local key = "WaiCooldown" .. size
+        if not _G[key] then
+            local f = CreateFont(key)
+            if not f:SetFont(E.media.font, size, "OUTLINE") then f:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE") end
+            f:SetTextColor(C.text[1], C.text[2], C.text[3])
+        end
+        pcall(cd.SetCountdownFont, cd, key)
+    end
+end
+
+-- Removes the art from a Blizzard frame so a wai panel can show through.
+function E.strip(frame, keep)
+    if not frame or not frame.GetRegions then return end
+    for _, r in ipairs({ frame:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "Texture" and r ~= keep then
+            r:SetTexture(nil)
+            r:SetAlpha(0)
+        end
+    end
+    if type(frame.NineSlice) == "table" then frame.NineSlice:SetAlpha(0) end
+end
+
+-- Gold hover / pressed / checked states for a Blizzard button, kept square and flat.
+function E.buttonStates(b)
+    local function state(setter, color)
+        if not b[setter] then return end
+        local t = b:CreateTexture()
+        t:SetTexture(T.SOLID)
+        t:SetVertexColor(color[1], color[2], color[3], color[4])
+        t:SetPoint("TOPLEFT", px(), -px())
+        t:SetPoint("BOTTOMRIGHT", -px(), px())
+        b[setter](b, t)
+    end
+    state("SetHighlightTexture", T.alpha(C.gold, 0.14))
+    state("SetPushedTexture", T.alpha(C.gold, 0.24))
+    if b.SetCheckedTexture then state("SetCheckedTexture", T.alpha(C.goldSoft, 0.32)) end
+end
+
+-- A flat look for any Blizzard panel: art removed, wai slate behind it.
+function E.skin(frame, kind)
+    if not frame or frame.waiSkinned then return end
+    frame.waiSkinned = true
+    E.strip(frame)
+    E.panel(frame, kind or "panel")
+end
+
+-- Pixel offsets that land on whole physical pixels, so 1px lines never blur.
+function E.snap(v)
+    local p = px()
+    return math.floor(v / p + 0.5) * p
+end

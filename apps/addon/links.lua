@@ -89,6 +89,13 @@ function RENDER.ui(body)
     return ("|cff8c6f3a%s %s|r"):format(verb == "hide" and "Hid" or "Showing", name)
 end
 
+-- [[layout:...]] changes the wai UI (hud/core/layout.lua) when the reply is done.
+function RENDER.layout(body)
+    if body:match("^%s*edit%s*=%s*on") then return "|cff8c6f3aOpened edit mode|r" end
+    if body:match("^%s*profile%s*=") then return "|cff8c6f3aSwitched UI profile|r" end
+    return "|cff8c6f3aUpdated your UI|r"
+end
+
 function RENDER.video(body)
     return "|cff3fa0ffPlaying: " .. body .. "|r"
 end
@@ -175,7 +182,7 @@ function links.render(text)
 end
 
 -- Actions the agent asked for in a finished reply, in order: { kind, body }.
-local ACTIONS = { remember = true, forget = true, setway = true, ui = true, tiktok = true, stream = true, title = true, delmacro = true }
+local ACTIONS = { remember = true, forget = true, setway = true, ui = true, layout = true, tiktok = true, stream = true, title = true, delmacro = true }
 function links.actions(text)
     local list = {}
     for head, body in text:gmatch(MACRO) do

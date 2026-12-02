@@ -379,3 +379,192 @@ function T.tooltip(owner, title, ...)
     end
     GameTooltip:Show()
 end
+
+-- A labelled number: label and hint on the left, a hairline track with a gold fill and knob on the
+-- right, the value in gold Friz beside it. opts: { label, hint, min, max, step, get, set, format }
+function T.slider(parent, opts)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(opts.hint and 40 or 28)
+    row.label = T.label(row, "regular", 13, C.text)
+    row.label:SetPoint("TOPLEFT", 0, opts.hint and -3 or -7)
+    row.label:SetText(opts.label)
+    if opts.hint then
+        row.hint = T.label(row, "regular", 11, C.muted)
+        row.hint:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
+        row.hint:SetWordWrap(false)
+        row.hint:SetText(opts.hint)
+    end
+    local value = T.label(row, "display", 12, C.gold)
+    value:SetPoint("RIGHT")
+    value:SetJustifyH("RIGHT")
+    value:SetWidth(40)
+    local s = CreateFrame("Slider", nil, row)
+    s:SetOrientation("HORIZONTAL")
+    s:SetSize(130, 16)
+    s:SetPoint("RIGHT", value, "LEFT", -8, 0)
+    s:SetMinMaxValues(opts.min, opts.max)
+    s:SetValueStep(opts.step or 1)
+    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+    local track = T.solid(s, "BACKGROUND", C.lineStrong)
+    track:SetHeight(2)
+    track:SetPoint("LEFT")
+    track:SetPoint("RIGHT")
+    local fill = T.solid(s, "BORDER", C.goldSoft)
+    fill:SetHeight(2)
+    fill:SetPoint("LEFT")
+    local thumb = s:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture(T.CIRCLE)
+    thumb:SetSize(12, 12)
+    thumb:SetVertexColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3])
+    s:SetThumbTexture(thumb)
+    if row.hint then row.hint:SetPoint("RIGHT", s, "LEFT", -10, 0) end
+    local fmt = opts.format or function(v) return (opts.step or 1) < 1 and ("%.2f"):format(v) or tostring(math.floor(v + 0.5)) end
+    local quiet = false
+    local function show(v)
+        value:SetText(fmt(v))
+        local span = opts.max - opts.min
+        fill:SetWidth(math.max(1, 130 * (span > 0 and (v - opts.min) / span or 0)))
+    end
+    s:SetScript("OnValueChanged", ns.core.guard(function(_, v)
+        local step = opts.step or 1
+        v = math.floor(v / step + 0.5) * step
+        show(v)
+        if not quiet then opts.set(v) end
+    end))
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, delta)
+        self:SetValue(math.min(opts.max, math.max(opts.min, self:GetValue() + delta * (opts.step or 1))))
+    end)
+    function row:Refresh()
+        local v = opts.get() or opts.min
+        quiet = true
+        s:SetValue(v)
+        quiet = false
+        show(v)
+    end
+    row.slider = s
+    row:Refresh()
+    return row
+end
+
+-- A labelled choice from a list too long for a segmented control: an outline button showing the
+-- current value that opens a slate list under it. opts: { label, hint, options = { { value, text } }, get, set }
+local openList
+function T.dropdown(parent, opts)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(opts.hint and 40 or 28)
+    row.label = T.label(row, "regular", 13, C.text)
+    row.label:SetPoint("TOPLEFT", 0, opts.hint and -3 or -7)
+    row.label:SetText(opts.label)
+    if opts.hint then
+        row.hint = T.label(row, "regular", 11, C.muted)
+        row.hint:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
+        row.hint:SetWordWrap(false)
+        row.hint:SetText(opts.hint)
+    end
+    local function textOf(v)
+        for _, o in ipairs(opts.options) do if o[1] == v then return o[2] end end
+        return tostring(v)
+    end
+    local button = T.button(row, "outline", " ", { width = 150, height = 24, size = 11 })
+    button:SetPoint("RIGHT")
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", 10, 0)
+    button.label:SetPoint("RIGHT", -22, 0)
+    button.label:SetJustifyH("LEFT")
+    button.label:SetWordWrap(false)
+    button.icon = button:CreateTexture(nil, "OVERLAY")
+    button.icon:SetTexture(T.ARROW)
+    button.icon:SetSize(10, 10)
+    button.icon:SetPoint("RIGHT", -8, 0)
+    button.icon:SetRotation(math.pi)
+    if row.hint then row.hint:SetPoint("RIGHT", button, "LEFT", -10, 0) end
+    local function close()
+        if openList then openList:Hide() end
+        openList = nil
+    end
+    button:SetScript("OnClick", ns.core.guard(function()
+        if openList and openList.owner == button then return close() end
+        close()
+        local list = CreateFrame("Frame", nil, button)
+        list.owner = button
+        list:SetFrameStrata("FULLSCREEN_DIALOG")
+        list:SetWidth(150)
+        list:SetHeight(#opts.options * 22 + 8)
+        list:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -4)
+        T.box(list, 8, C.panel, C.lineStrong)
+        local current = opts.get()
+        for i, o in ipairs(opts.options) do
+            local item = CreateFrame("Button", nil, list)
+            item:SetHeight(22)
+            item:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 22)
+            item:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * 22)
+            item.bg = T.box(item, 6, o[1] == current and T.alpha(C.gold, 0.08) or C.clear)
+            local t = T.label(item, "regular", 12, o[1] == current and C.gold or C.text)
+            t:SetPoint("LEFT", 8, 0)
+            t:SetText(o[2])
+            item:SetScript("OnEnter", function() t:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
+            item:SetScript("OnLeave", function()
+                local c = o[1] == current and C.gold or C.text
+                t:SetTextColor(c[1], c[2], c[3])
+            end)
+            item:SetScript("OnClick", ns.core.guard(function()
+                close()
+                opts.set(o[1])
+                row:Refresh()
+            end))
+        end
+        openList = list
+    end))
+    function row:Refresh()
+        button.label:SetText(textOf(opts.get()))
+        button.Paint(false)
+    end
+    row:SetScript("OnHide", close)
+    row:Refresh()
+    return row
+end
+
+-- A labelled colour: a swatch that opens the game's colour picker. opts: { label, hint, get, set }
+function T.swatch(parent, opts)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(opts.hint and 40 or 28)
+    row.label = T.label(row, "regular", 13, C.text)
+    row.label:SetPoint("TOPLEFT", 0, opts.hint and -3 or -7)
+    row.label:SetText(opts.label)
+    if opts.hint then
+        row.hint = T.label(row, "regular", 11, C.muted)
+        row.hint:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
+        row.hint:SetWordWrap(false)
+        row.hint:SetText(opts.hint)
+    end
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(36, 20)
+    b:SetPoint("RIGHT")
+    b.bg = T.box(b, 6, C.clear, C.lineStrong)
+    if row.hint then row.hint:SetPoint("RIGHT", b, "LEFT", -10, 0) end
+    function row:Refresh() b.bg:SetFill(opts.get()) end
+    b:SetScript("OnClick", ns.core.guard(function()
+        local c = opts.get()
+        local function picked()
+            local r, g, bl = ColorPickerFrame:GetColorRGB()
+            opts.set({ r, g, bl, c[4] })
+            row:Refresh()
+        end
+        local function cancel()
+            opts.set(c)
+            row:Refresh()
+        end
+        if ColorPickerFrame.SetupColorPickerAndShow then
+            ColorPickerFrame:SetupColorPickerAndShow({ r = c[1], g = c[2], b = c[3], swatchFunc = picked, cancelFunc = cancel })
+        else
+            ColorPickerFrame.func, ColorPickerFrame.cancelFunc = picked, cancel
+            ColorPickerFrame:SetColorRGB(c[1], c[2], c[3])
+            ColorPickerFrame:Show()
+        end
+    end))
+    b:SetScript("OnEnter", function() b.bg:SetBorder(C.goldSoft) end)
+    b:SetScript("OnLeave", function() b.bg:SetBorder(C.lineStrong) end)
+    row:Refresh()
+    return row
+end

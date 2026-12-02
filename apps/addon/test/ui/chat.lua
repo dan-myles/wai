@@ -1,0 +1,256 @@
+-- Chat: frames stripped and placed, tabs and the edit box styled, message rewriting (never on secret
+-- text), links, the copy box, history, the whisper sound and options re-applying.
+local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture", "LeftTexture", "RightTexture", "BottomTexture", "TopTexture" }
+
+return {
+  stubs = function(W)
+    -- The stub answers any capitalised key with a function, so E.strip's `frame.NineSlice` check
+    -- would call SetAlpha on a function. Plain frames have no NineSlice.
+    if rawget(W.Obj, "NineSlice") == nil then W.Obj.NineSlice = false end
+    W.linkHandlers = {}
+    _G.LinkUtil = _G.LinkUtil or {
+      RegisterLinkHandler = function(kind, fn) W.linkHandlers[kind] = fn end,
+      IsLinkHandlerRegistered = function(kind) return W.linkHandlers[kind] ~= nil end,
+    }
+    _G.NUM_CHAT_WINDOWS = _G.NUM_CHAT_WINDOWS or 2
+    _G.CHAT_FRAMES = _G.CHAT_FRAMES or { "ChatFrame1", "ChatFrame2" }
+    local function named(kind, parent, name)
+      local o = W.new(kind, parent, name)
+      _G[name] = o
+      return o
+    end
+    for i = 1, 2 do
+      local name = "ChatFrame" .. i
+      local chat = _G[name] or named("ScrollingMessageFrame", UIParent, name)
+      if i == 2 then
+        W.chat2 = {}
+        function chat:AddMessage(m) W.chat2[#W.chat2 + 1] = m end
+      end
+      chat.isDocked = true
+      function chat:SetTimeVisible(s) self.timeVisible = s end
+      function chat:SetFading(on) self.fading = on end
+      for _, t in ipairs(TEXTURES) do named("Texture", chat, name .. t).texture = "art" end
+      local tab = CreateFrame("Button", name .. "Tab", UIParent)
+      for _, t in ipairs({ "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight", "Glow" }) do named("Texture", tab, name .. "Tab" .. t).texture = "art" end
+      named("FontString", tab, name .. "TabText").text = i == 1 and "General" or "Guild"
+      local edit = CreateFrame("EditBox", name .. "EditBox", chat)
+      for _, t in ipairs({ "Left", "Mid", "Right" }) do named("Texture", edit, name .. "EditBox" .. t).texture = "art" end
+      named("FontString", edit, name .. "EditBoxHeader")
+      local buttons = CreateFrame("Frame", name .. "ButtonFrame", chat)
+      named("Texture", buttons, name .. "ButtonFrameBackground").texture = "art"
+    end
+    for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }) do
+      if not _G[n] then CreateFrame("Button", n, UIParent) end
+    end
+    _G.GENERAL_CHAT_DOCK = _G.GENERAL_CHAT_DOCK or {}
+    _G.FCFDock_GetSelectedWindow = _G.FCFDock_GetSelectedWindow or function() return W.selectedChat or ChatFrame1 end
+    _G.FCFDock_SelectWindow = _G.FCFDock_SelectWindow or function(_, f) W.selectedChat = f end
+    _G.FCF_SavePositionAndDimensions = _G.FCF_SavePositionAndDimensions or function() W.chatSaved = (W.chatSaved or 0) + 1 end
+    _G.FCF_StartAlertFlash = _G.FCF_StartAlertFlash or function() end
+    _G.FCF_StopAlertFlash = _G.FCF_StopAlertFlash or function() end
+    _G.ChatTypeInfo = _G.ChatTypeInfo or {
+      SAY = { r = 1, g = 1, b = 1, sticky = 1 }, GUILD = { r = 0.25, g = 1, b = 0.25, sticky = 1 },
+      WHISPER = { r = 1, g = 0.5, b = 1, sticky = 1 }, CHANNEL = { r = 1, g = 0.75, b = 0.75, sticky = 0 },
+      PARTY = { r = 0.67, g = 0.67, b = 1, sticky = 1 },
+    }
+    _G.SetChatColorNameByClass = _G.SetChatColorNameByClass or function(kind, on) W.classNames = W.classNames or {}; W.classNames[kind] = on end
+    _G.PlaySound = _G.PlaySound or function(id) W.lastSound = id end
+    _G.Ambiguate = _G.Ambiguate or function(n) return (n:gsub("%-.*$", "")) end
+  end,
+
+  run = function(t)
+    local E, W = t.E, t.W
+    local M = E.modules.chat
+    t.ok(M.running, "chat module running")
+    local db = M.db
+
+    -- Mover and placement
+    local mover = E.movers.Chat
+    t.ok(mover, "Chat mover exists")
+    local p, _, rp, x, y = mover:GetPoint(1)
+    t.eq(p, "BOTTOMLEFT", "mover point")
+    t.eq(x, 22, "mover x")
+    t.eq(y, 60, "mover y")
+    t.eq(WaiChatHolder:GetWidth(), 340, "holder width")
+    t.eq(select(2, ChatFrame1:GetPoint(1)), WaiChatHolder, "ChatFrame1 sits in the holder")
+    t.ok((W.chatSaved or 0) > 0, "position saved through FCF")
+    ChatFrame1:ClearAllPoints() -- Blizzard moving it
+    ChatFrame1:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    t.eq(ChatFrame1:GetPoint(1), "CENTER", "moved away")
+    W.tick(0.01)
+    t.eq(select(2, ChatFrame1:GetPoint(1)), WaiChatHolder, "put back after Blizzard moves it")
+
+    -- Frames stripped
+    t.eq(ChatFrame1Background:GetAlpha(), 0, "background art hidden")
+    t.eq(ChatFrame1Background:GetTexture(), nil, "background texture removed")
+    t.eq(ChatFrame2TopLeftTexture:GetAlpha(), 0, "docked frame stripped too")
+    t.eq(ChatFrame1ButtonFrameBackground:GetAlpha(), 0, "button frame art hidden")
+    t.eq(ChatFrame1TabLeft:GetAlpha(), 0, "tab art hidden")
+    t.eq(ChatFrameMenuButton:GetParent(), E.hidden, "menu button hidden")
+
+    -- Tabs: active gold with underline, inactive muted, selecting repaints, unread flashes gold
+    local gold, muted = E.C.gold, E.C.muted
+    t.eq(ChatFrame1TabText.textColor[1], gold[1], "active tab gold")
+    t.ok(ChatFrame1Tab.waiLine:IsShown(), "active tab underlined")
+    t.eq(ChatFrame1Tab.waiLine.color[1], E.C.goldSoft[1], "underline goldSoft")
+    t.eq(ChatFrame2TabText.textColor[1], muted[1], "inactive tab muted")
+    t.ok(not ChatFrame2Tab.waiLine:IsShown(), "inactive tab has no underline")
+    FCFDock_SelectWindow(GENERAL_CHAT_DOCK, ChatFrame2)
+    t.eq(ChatFrame2TabText.textColor[1], gold[1], "selected tab turns gold")
+    t.eq(ChatFrame1TabText.textColor[1], muted[1], "old tab muted")
+    FCF_StartAlertFlash(ChatFrame1)
+    t.ok(ChatFrame1Tab.waiUnread, "unread marked")
+    t.eq(ChatFrame1TabText.textColor[1], gold[1], "unread tab gold")
+    W.tick(0.1, 3)
+    t.ok(ChatFrame1TabText:GetAlpha() < 1, "unread tab pulses")
+    FCFDock_SelectWindow(GENERAL_CHAT_DOCK, ChatFrame1)
+    t.ok(not ChatFrame1Tab.waiUnread, "selecting clears unread")
+    t.eq(ChatFrame1TabText:GetAlpha(), 1, "pulse stops")
+
+    -- Edit box
+    local box = ChatFrame1EditBox
+    t.ok(box.waiBorder, "edit box has a wai border")
+    t.eq(ChatFrame1EditBoxLeft:GetAlpha(), 0, "edit box art hidden")
+    t.eq(box:GetPoint(1), "TOPLEFT", "edit box below the chat")
+    box.scripts.OnEditFocusGained(box)
+    t.eq(box.waiBorder.edges[1].color[1], E.C.goldSoft[1], "focus border goldSoft")
+    box.scripts.OnEditFocusLost(box)
+    t.eq(box.waiBorder.edges[1].color[1], E.C.line[1], "border back to line")
+
+    -- Short channel names on plain text
+    ChatFrame1:AddMessage("|Hchannel:channel:1|h[1. General - Ashenvale]|h [Bob]: lfg")
+    t.ok(W.chat[#W.chat]:find("|Hchannel:channel:1|h[G]|h", 1, true), "General shortened: " .. W.chat[#W.chat])
+    ChatFrame1:AddMessage("|Hchannel:GUILD|h[Guild]|h Bob: hi")
+    t.ok(W.chat[#W.chat]:find("[G]", 1, true), "Guild shortened")
+    ChatFrame1:AddMessage("|Hchannel:PARTY|h[Party Leader]|h Bob: pull")
+    t.ok(W.chat[#W.chat]:find("[PL]", 1, true), "Party Leader shortened")
+    t.eq(M.abbrev("2. LookingForGroup"), "LFG", "capitals abbreviation")
+    -- ...but a secret message passes through untouched, without throwing
+    local hidden = W.secret("|Hchannel:channel:1|h[1. General]|h [Bob]: secret")
+    ChatFrame1:AddMessage(hidden)
+    t.ok(rawequal(W.chat[#W.chat], hidden), "secret message passed through as is")
+    t.ok(rawequal(M.format(hidden), hidden), "format leaves secrets alone")
+
+    -- URLs
+    local linked = M.linkUrls("see wowhead.com/item=1234, or https://x.io/a!")
+    t.ok(linked:find("|Hwaiurl:wowhead.com/item=1234|h", 1, true), "bare domain linked: " .. linked)
+    t.ok(linked:find("|Hwaiurl:https://x.io/a|h", 1, true), "scheme linked")
+    t.ok(linked:find("|h,", 1, true) and linked:find("|h!", 1, true), "trailing punctuation outside the link")
+    t.eq(M.linkUrls("e.g. 3.5 ok file.lua"), "e.g. 3.5 ok file.lua", "non-addresses untouched")
+    t.eq(M.linkUrls("|cffffffffwww.x.com|r"), "|cffffffffwww.x.com|r", "words with escapes untouched")
+    t.ok(W.linkHandlers.waiurl, "link handler registered")
+    W.linkHandlers.waiurl("waiurl:https://x.io/a", "[https://x.io/a]", {})
+    t.ok(WaiChatCopy:IsShown(), "url opens the copy box")
+    t.eq(WaiChatCopy.edit:GetText(), "https://x.io/a", "copy box holds the url")
+    WaiChatCopy:Hide()
+
+    -- Copy chat: escapes stripped, secret lines left out
+    local lines = { "|cffff0000red|r line", W.secret("hidden"), "|Hitem:1|h[Thing]|h|T123:0|t" }
+    ChatFrame1.GetNumMessages = function() return #lines end
+    ChatFrame1.GetMessageInfo = function(_, i) return lines[i] end
+    M.copyChat(ChatFrame1)
+    t.ok(WaiChatCopy:IsShown(), "copy chat opens")
+    t.eq(WaiChatCopy.edit:GetText(), "red line\n[Thing]", "copied lines")
+    WaiChatCopy:Hide()
+    M.copyChat() -- from the selected tab
+    t.ok(WaiChatCopy:IsShown(), "copy chat from the selected tab")
+    WaiChatCopy:Hide()
+
+    -- History: kept for the chosen kinds only, never secret, replayed dimmed
+    WaiCharDB.chatHistory = nil
+    W.fire("CHAT_MSG_GUILD", "hello guild", "Bob-Forever", "", "")
+    W.fire("CHAT_MSG_CHANNEL", "WTS stuff", "Ann-Forever", "", "2. Trade - City")
+    W.fire("CHAT_MSG_GUILD", W.secret("hush"), "Bob-Forever", "", "")
+    W.fire("CHAT_MSG_WHISPER", "psst", W.secret("Eve"), "", "")
+    local h = WaiCharDB.chatHistory
+    t.eq(#h, 1, "only the plain guild line kept")
+    t.eq(h[1].m, "hello guild", "text stored")
+    t.eq(h[1].l, "G", "tag stored")
+    E.set("chat.history.channels", true)
+    W.fire("CHAT_MSG_CHANNEL", "WTS stuff", "Ann-Forever", "", "2. Trade - City")
+    t.eq(h[#h].l, "T", "channel kept once allowed")
+    E.set("chat.history.lines", 10)
+    for i = 1, 15 do W.fire("CHAT_MSG_GUILD", "line " .. i, "Bob-Forever", "", "") end
+    t.eq(#h, 10, "trimmed to the limit")
+    local before = #W.chat
+    M.replay()
+    t.eq(#W.chat - before, 11, "ten lines plus the divider")
+    t.ok(W.chat[before + 1]:find("[G] |Hplayer:Bob-Forever|hBob|h: line 6", 1, true), "replayed line: " .. W.chat[before + 1])
+    t.ok(not W.chat[before + 1]:find("|Hwaiurl", 1, true), "replay isn't reformatted")
+    E.set("chat.history.enabled", false)
+    before = #W.chat
+    M.replay()
+    t.eq(#W.chat, before, "history off: nothing replayed")
+    W.fire("CHAT_MSG_GUILD", "not kept", "Bob-Forever", "", "")
+    t.ok(h[#h].m ~= "not kept", "history off: nothing kept")
+
+    -- Whisper sound
+    W.lastSound = nil
+    W.fire("CHAT_MSG_WHISPER", "hi", "Bob", "", "")
+    t.eq(W.lastSound, nil, "no sound by default")
+    E.set("chat.whisperSound", "bell")
+    W.tick(1.1)
+    W.fire("CHAT_MSG_WHISPER", "hi", "Bob", "", "")
+    t.eq(W.lastSound, 8959, "bell on whisper")
+
+    -- Mouse wheel
+    local calls = {}
+    for _, m in ipairs({ "ScrollUp", "ScrollDown", "ScrollToTop", "ScrollToBottom" }) do
+      ChatFrame1[m] = function() calls[m] = (calls[m] or 0) + 1 end
+    end
+    local wheel = ChatFrame1.scripts.OnMouseWheel
+    wheel(ChatFrame1, 1)
+    t.eq(calls.ScrollUp, 1, "one line")
+    W.ctrl = true
+    wheel(ChatFrame1, -1)
+    W.ctrl = nil
+    t.eq(calls.ScrollDown, 3, "ctrl scrolls three")
+    W.shift = true
+    wheel(ChatFrame1, 1)
+    W.shift = nil
+    t.eq(calls.ScrollToTop, 1, "shift jumps to the top")
+
+    -- Timestamps, class names, sticky
+    E.set("chat.timestamps", "24")
+    ChatFrame1:AddMessage("plain")
+    t.ok(W.chat[#W.chat]:match("^|cff5f6672%d%d:%d%d|r plain$"), "timestamp added: " .. W.chat[#W.chat])
+    W.cvars = W.cvars or {}
+    W.cvars.showTimestamps = "%H:%M "
+    ChatFrame1:AddMessage("plain")
+    t.eq(W.chat[#W.chat], "plain", "no double timestamps")
+    W.cvars.showTimestamps = nil
+    E.set("chat.timestamps", "off")
+    t.eq(W.classNames.GUILD, true, "class colours on")
+    t.eq(ChatTypeInfo.CHANNEL.sticky, 1, "channels sticky")
+    E.set("chat.sticky", false)
+    t.eq(ChatTypeInfo.CHANNEL.sticky, 0, "sticky restored")
+    E.set("chat.classNames", false)
+    t.eq(W.classNames.GUILD, false, "class colours off")
+
+    -- Options re-apply
+    t.ok(E.set("chat.width", 420), "width set")
+    t.eq(WaiChatHolder:GetWidth(), 420, "holder resized")
+    E.set("chat.editBox", "above")
+    t.eq(box:GetPoint(1), "BOTTOMLEFT", "edit box above")
+    E.set("chat.hideButtons", false)
+    t.ok(ChatFrameMenuButton:GetParent() ~= E.hidden, "menu button back")
+    E.set("chat.fadeTime", 60)
+    t.eq(ChatFrame1.timeVisible, 60, "fade time applied")
+    E.set("chat.fade", false)
+    t.eq(ChatFrame1.fading, false, "fading off")
+    E.set("chat.shortChannels", false)
+    ChatFrame1:AddMessage("|Hchannel:GUILD|h[Guild]|h Bob: hi")
+    t.ok(W.chat[#W.chat]:find("[Guild]", 1, true), "short channels off")
+    t.ok(ChatFrame1.waiWrapper, "still wrapped while links are on")
+    E.set("chat.urls", false)
+    t.ok(not ChatFrame1.waiWrapper and rawget(ChatFrame1, "AddMessage") ~= nil, "wrapper removed once nothing rewrites")
+    ChatFrame1:AddMessage("plain again")
+    t.eq(W.chat[#W.chat], "plain again", "Blizzard's AddMessage back")
+    E.set("chat.boxless", false)
+    W.tick(0.1, 3)
+    t.eq(WaiChatHolder.bg:GetAlpha(), 1, "panel shown when not boxless")
+    -- Back to the defaults key by key (E.resetProfile would re-run every other part too).
+    for k, v in pairs(E.defaults.chat) do t.ok(E.set("chat." .. k, v), "reset " .. k) end
+    t.eq(WaiChatHolder:GetWidth(), 340, "reset re-applies")
+  end,
+}

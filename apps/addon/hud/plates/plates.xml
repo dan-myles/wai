@@ -1,0 +1,8 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="plates.lua"/>
+	<Script file="filters.lua"/>
+	<Script file="plate.lua"/>
+	<Script file="cast.lua"/>
+	<Script file="auras.lua"/>
+	<Script file="manager.lua"/>
+</Ui>

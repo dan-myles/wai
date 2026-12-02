@@ -7,7 +7,19 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   Stockade Hogger, 1033, not Elwynn's, 448). Revisit if a Forever API appears: a `thewowdb` tool
   in `wai mcp` and a second opinion in `verify.ts` before flagging something Wowhead lacks.
 
+- **wai UI gaps compared with ElvUI** (v0.9.4-nightly.5 shipped the rest):
+  - unit frames: party pets and targets, raid pets, tank and assist frames, aura whitelists and aura bars, custom text tags, per-frame fonts
+  - action bars: per-bar backdrop, growth direction
+  - nameplates: power bars, class resources, a full style-filter rule engine
+  - bags: an item-moving sort (only the client's SortBags), bag assignments, other characters' bags
+  - chat: per-tab panels, keyword alerts, spam throttling
+  - skins: alert toasts, achievements and collections pages
+  - text input rows in `/wui`: nameplate filter lists can only be set by asking wai
+  - edit mode: sample frames for parts that are hidden while you're solo
+- **Interrupt announce:** impossible on Forever, because the combat log is closed to addons.
+
 ## Done
+- **wai UI (v0.9.4-nightly.5):** an ElvUI-style interface replacement in `apps/addon/hud/`, changeable by asking wai (`[[layout:...]]`, the `layout` game query).
 - **More Forever sources (v0.9.4-nightly.4):** a `game` tool answered by the client over the link (bundled WhatsTraining Forever training tables; QuestieDB spawns, quests, trainers and services when Questie is installed) and Everloot's Forever-only tools.
 - **Live link (v0.9.4-nightly.3):** screenshots and message slots replaced by bit lanes over helper addons' enabled states in AddOns.txt (`link.lua`/`link.ts`), with acks both ways, deflate and change-only messages (`sync.ts`).
 - **Forever-only facts (v0.9.4-nightly.2):** game data (talent tree, spellbook, trainer and vendor caches) on demand, sources locked to Wowhead and CurseForge, and a Wowhead check of every reply.

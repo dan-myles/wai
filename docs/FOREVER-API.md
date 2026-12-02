@@ -1,0 +1,155 @@
+# WoW: Forever UI API notes
+
+Forever ("Camelot", client 1.60.x, `## Interface: 16001`) is Classic-era content on the Midnight
+(12.x) engine: retail-style frames and mixins, and **secret values**. These notes come from reading
+Forever-compatible addons (EnhanceQoL, Plater, Bagnon) on 2026-12-02. Use them when building the wai
+UI (`apps/addon/hud/`), and verify anything marked "no evidence" defensively (`pcall`, existence checks).
+
+Short names: UF = EnhanceQoLUnitFrames, EQ = EnhanceQoL, RB = EnhanceQoLResourceBars,
+CP = EnhanceQoLCooldownPanels, BG = EnhanceQoLBags, TT = EnhanceQoLTooltip, MV = EnhanceQoLMover,
+CS = EnhanceQoLChatSocial, PL = Plater, DF = Plater's DetailsFramework.
+
+## Rules of thumb
+
+- A secret can't be compared, used in arithmetic, measured or used as a table key. It *can* be
+  passed to widget APIs (`StatusBar:SetValue/SetMinMaxValues`, `FontString:SetText`,
+  `Cooldown:SetCooldownFromDurationObject`, `SetTimerDuration`, `*FromBoolean`) and to Blizzard
+  formatters (`AbbreviateNumbers`, `BreakUpLargeNumbers`, `C_StringUtil.*`), which return secret
+  strings you can concatenate with `..` and `SetText`.
+- Secret booleans: either pass to a `*FromBoolean` API (`SetAlphaFromBoolean`,
+  `SetVertexColorFromBoolean`, `C_CurveUtil.EvaluateColorValueFromBoolean`) or treat as nil:
+  `if issecretvalue(x) then x = nil end`.
+- Predicates: `issecretvalue(v)`, `issecrettable(t)`, `canaccessvalue(v)`,
+  `C_Secrets.ShouldAurasBeSecret()`, `C_Secrets.ShouldUnitIdentityBeSecret(unit)`.
+- **No restricted snippet compiler** (`loadstring_untainted` missing): secure snippets
+  (`SecureHandlerStateTemplate` `_onstate-*`, `SecureHandlerWrapScript`, `Execute`) can't be relied
+  on. Prefer Blizzard's own secure frames (action buttons page themselves) and plain attributes.
+  Group header `initialConfigFunction` snippets: no evidence either way.
+- Frame geometry can be secret on some frames (`GetAlpha`, aura icon `GetHeight`): check first.
+- `UnitName(unit)` returns `name, surname` (not realm).
+- No specializations: fall back to class.
+
+## Health and power
+
+```lua
+local cur, max = UnitHealth(u), UnitHealthMax(u)          -- may be secret
+bar:SetMinMaxValues(0, issecretvalue(max) and max or math.max(max, 1))
+bar:SetValue(cur, Enum.StatusBarInterpolation.ExponentialEaseOut) -- or .Immediate
+local pct = UnitHealthPercent(u, true, CurveConstants.ScaleTo100)  -- secret 0-100
+local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
+```
+- Colour by percent without comparing: `local c = C_CurveUtil.CreateColorCurve(); c:SetType(Enum.LuaCurveType.Linear)`;
+  `c:AddPoint(1, CreateColor(...)); c:AddPoint(0.2, CreateColor(...))`; `UnitHealthPercent(u, true, c):GetRGBA()`.
+  Number curves: `C_CurveUtil.CreateCurve()` + `AddPoint(x, n)`.
+- Text: `AbbreviateNumbers(UnitHealth(u)) .. " / " .. AbbreviateNumbers(UnitHealthMax(u))`;
+  percent `C_StringUtil.RoundToNearestString(pct) .. "%"`; deficit `"-" .. AbbreviateNumbers(UnitHealthMissing(u))`;
+  optional parts `C_StringUtil.WrapString(secret, " (", ")")`. `SetFormattedText` with secrets: no evidence (avoid).
+  Plater does use `string.format("%s", secretString)`.
+- Heal prediction: `local calc = CreateUnitHealPredictionCalculator(); UnitGetDetailedHealPrediction(u, "player", calc)`,
+  then `calc:GetIncomingHeals()`, `calc:GetTotalDamageAbsorbs()` (secret, straight into `SetValue`). Fallback `UnitGetIncomingHeals(u)`.
+- `UnitIsDead/Ghost/Connected/AFK/DND` may be secret: nil them.
+- Class colour for a secret class token: `C_ClassColor.GetClassColor(class):GetRGBA()` (don't index `RAID_CLASS_COLORS` with it).
+- Reaction: `UnitReaction(u, "player")` / `UnitSelectionType(u)` may be secret; fall back to `UnitCanAttack`, `UnitIsEnemy`, `UnitIsFriend`.
+- Tapped: `UnitIsTapDenied(u) and not UnitPlayerControlled(u)`. Threat: `UnitThreatSituation(u)` may be secret (hide the indicator).
+- Events: `UNIT_HEALTH UNIT_MAXHEALTH UNIT_MAX_HEALTH_MODIFIERS_CHANGED UNIT_HEAL_PREDICTION UNIT_ABSORB_AMOUNT_CHANGED UNIT_POWER_UPDATE UNIT_POWER_FREQUENT UNIT_MAXPOWER UNIT_DISPLAYPOWER UNIT_THREAT_SITUATION_UPDATE UNIT_FLAGS UNIT_CONNECTION UNIT_FACTION`.
+
+## Cast bars
+
+- `UnitCastingInfo(u)` -> `name, text, texture, startMS, endMS, isTradeSkill, castGUID, notInterruptible, spellId`;
+  `UnitChannelInfo(u)` -> `name, text, texture, startMS, endMS, isTradeSkill, notInterruptible, spellId`. Times and
+  `notInterruptible` may be secret.
+- Drive the bar with a duration object:
+  ```lua
+  local d = channel and UnitChannelDuration(u) or UnitCastingDuration(u)
+  bar:SetTimerDuration(d, Enum.StatusBarInterpolation.Immediate,
+    channel and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime)
+  ```
+- Time text without OnUpdate: `local b = C_DurationUtil.CreateDurationTextBinding(); b:SetFontString(fs); b:SetDuration(d); b:SetUpdateInterval(0.1)`;
+  formatter `C_StringUtil.CreateNumericRuleFormatter()` with
+  `SetBreakpoints({ { threshold = 0, step = 0.1, rounding = Enum.NumericRuleFormatRounding.Nearest, format = "%.1f" } })`, `b:SetFormatter(f); b:SetEnabled(true)`.
+  Guard every call. `d:GetRemainingDuration()` is secret.
+- Shield for uninterruptible: `shield:SetAlphaFromBoolean(notInterruptible, 1, 0)`, `tex:SetVertexColorFromBoolean(notInterruptible, colorIfTrue, colorIfFalse)`.
+- Events: `UNIT_SPELLCAST_START STOP FAILED INTERRUPTED DELAYED INTERRUPTIBLE NOT_INTERRUPTIBLE CHANNEL_START CHANNEL_STOP CHANNEL_UPDATE`.
+
+## Auras
+
+- `C_Secrets.ShouldAurasBeSecret()`; `UNIT_AURA_BLOCKED` fires when hidden.
+- Scan: `local slots = { C_UnitAuras.GetAuraSlots(unit, filter, max) }` (index 1 is the continuation token; data from 2)
+  then `C_UnitAuras.GetAuraDataBySlot(unit, slot)`. Or `C_UnitAuras.GetUnitAuras(unit, "HARMFUL", max, Enum.UnitAuraSortRule.Expiration)`.
+- `UNIT_AURA` updateInfo: `isFullUpdate`, `addedAuras`, `updatedAuraInstanceIDs`, `removedAuraInstanceIDs`.
+- Filter test: `not C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, id, "HARMFUL|PLAYER")`. Filters: `HELPFUL`, `HELPFUL|PLAYER`,
+  `HELPFUL|RAID`, `HARMFUL`, `HARMFUL|PLAYER`, `HARMFUL|RAID`, `HARMFUL|RAID_PLAYER_DISPELLABLE`, `HARMFUL|CROWD_CONTROL`.
+- Secret fields: `applications`, `dispelName`, `canActivePlayerDispel`, `duration`, `expirationTime`, `points`, `isDebuff`.
+  Readable: `isHelpful`, `isHarmful`, `isRaid`, `isFromPlayerOrPlayerPet`, `isNameplateOnly`, `icon`, `spellId`, `auraInstanceID`.
+- Swirl: `cd:SetCooldownFromDurationObject(C_UnitAuras.GetAuraDuration(unit, id))`; countdown numbers via `cd:SetHideCountdownNumbers(false)`.
+- Stacks: `count:SetText(C_UnitAuras.GetAuraApplicationDisplayCount(unit, id, 2, 1000))` (4th arg required).
+- Dispel colour: step colour curve keyed 0 none, 1 Magic, 2 Curse, 3 Disease, 4 Poison, 5 Bleed;
+  `C_UnitAuras.GetAuraDispelTypeColor(unit, id, curve):GetRGBA()`.
+- Blizzard's native container: `C_AddOns.LoadAddOn("Blizzard_AuraContainer")`, `CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")`,
+  `SetUnit`, `AddAuraGroup(key, filter, { maxFrameCount, sortMethod, sortDirection, layout, initializeFrame })`, `SetEnabled(true)`.
+- Player buffs: nobody uses `SecureAuraHeaderTemplate`; `BuffFrame` / `DebuffFrame` exist (retail style).
+
+## Nameplates
+
+- Events `NAME_PLATE_CREATED`, `NAME_PLATE_UNIT_ADDED`, `FORBIDDEN_NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED`;
+  `C_NamePlate.GetNamePlateForUnit(unit)`, `C_NamePlate.GetNamePlates()`.
+- Hide Blizzard's: hook `plate.UnitFrame:Show`; if protected `ClearAllPoints(); SetParent(nil)`, else `Hide()`.
+- Per plate: `C_NamePlateManager.SetNamePlateSimplified(unit, false)`; hit-test via `plate:CanChangeHitTestPoints()`,
+  `ClearAllHitTestPoints()`, `SetAllHitTestPoints(frame)`. Size `C_NamePlate.SetNamePlateSize(w, h)`.
+- CVars that matter: `nameplateStackingTypes`, `nameplateSimplifiedTypes`, `nameplateShowFriendlyPlayers*`,
+  `nameplateShowOffscreen`. Legacy scale/motion/inset CVars are ignored.
+- Level `UnitLevel` (plain; -1 = "??"), colour `GetCreatureDifficultyColor`/`GetRelativeDifficultyColor`; `UnitClassification`.
+- Secret target/focus states: treat as false.
+
+## Action bars
+
+- Forever's buttons are retail mixin buttons (`ActionBarActionButtonMixin`, `ActionButton_UpdateRangeIndicator`).
+  Bars: `MainMenuBar` or `MainActionBar`, `MultiBarBottomLeft/BottomRight/Right/Left`, `MultiBar5-7`, `PetActionBar`
+  (or `PetActionBarFrame`), `StanceBar` (or `StanceBarFrame`); buttons `ActionButtonN`, `<Bar>ButtonN`,
+  `PetActionButtonN`, `StanceButtonN`; `MicroMenu`, `BagsBar`, `MainMenuBarVehicleLeaveButton`.
+- Nobody builds their own action buttons on Forever. Reusing Blizzard's (they page, cooldown, range-check
+  and bind themselves) is the safe route; hiding is done with alpha/state drivers, not reparenting, in EQoL.
+- Spell cooldowns: `C_Spell.GetSpellCooldownDuration(id)` -> duration object for `SetCooldownFromDurationObject`.
+  `C_Spell.GetSpellCooldown` fields may be secret. Range: `C_Spell.EnableSpellRangeCheck` + `SPELL_RANGE_CHECK_UPDATE`.
+- Cooldown text: Blizzard countdown numbers, `cd:SetCountdownFormatter(formatter)`, `SetCountdownMillisecondsThreshold`.
+
+## Unit frames
+
+- `CreateFrame("Button", name, parent, "SecureUnitButtonTemplate,PingableUnitFrameTemplate")`; attributes
+  `unit`, `*type1 = "target"`, `*type2 = "togglemenu"`; `RegisterUnitWatch(frame)` or `RegisterStateDriver(frame, "visibility", cond)`.
+  Optional: `frame:SetRolesets("unitFrames")`, `ClickCastFrames[frame] = true`.
+- Group headers: `SecureGroupHeaderTemplate` with `showParty showRaid showPlayer showSolo groupBy groupingOrder groupFilter sortMethod
+  unitsPerColumn maxColumns point xOffset yOffset columnSpacing columnAnchorPoint template initialConfigFunction`;
+  visibility `RegisterStateDriver(header, "visibility", "[group:raid] hide; [group:party] show; hide")`.
+- Hide Blizzard: `UnregisterAllEvents()`, `Hide()`, `SetParent(hidden)`, hook `Show`/`SetShown` to re-hide. Frames:
+  `PlayerFrame TargetFrame TargetFrameToT FocusFrame TargetofFocusFrame PetFrame ComboFrame PartyFrame CompactPartyFrame
+  CompactRaidFrameContainer` + `CompactRaidFrameManager_SetSetting("IsShown", "0")`.
+- Combo points belong to the target: `GetComboPoints("player", "target")`; events `UNIT_POWER_FREQUENT` (COMBO_POINTS), `PLAYER_TARGET_CHANGED`.
+- Focus exists. Icons: `GetRaidTargetIndex` + `SetRaidTargetIconTexture`, `UnitIsGroupLeader`, `GetReadyCheckStatus`.
+- Range fade: `frame:SetAlphaFromBoolean(UnitInRange(unit), 1, 0.45)` (secret).
+
+## Bags
+
+- `C_Container.GetContainerNumSlots/GetContainerItemInfo/UseContainerItem/PickupContainerItem/SortBags/GetContainerNumFreeSlots`.
+- Item level: `C_Item.GetCurrentItemLevel(ItemLocation:CreateFromBagAndSlot(bag, slot))`, fallback `C_Item.GetDetailedItemLevelInfo(link)`.
+  `C_Item.GetItemInfo` first, global `GetItemInfo` fallback.
+- Item buttons inherit `ContainerFrameItemButtonTemplate`; the combined-bag slot template is gone (use atlas `bags-item-slot64`).
+- Hide `ContainerFrame1..6`, `ContainerFrameCombinedBags`; post-hook `OpenBag OpenAllBags OpenBackpack ToggleAllBags ToggleBackpack ToggleBag`.
+- Events `BAG_UPDATE BAG_UPDATE_DELAYED BAG_UPDATE_COOLDOWN ITEM_LOCK_CHANGED BANKFRAME_OPENED BANKFRAME_CLOSED PLAYERBANKSLOTS_CHANGED`.
+
+## Tooltips
+
+- `TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes or Enum.TooltipDataType.Unit/Item, fn)`;
+  `data.type` may be secret. `tooltip:GetPrimaryTooltipInfo()`. No `OnTooltipSetUnit/Item` evidence.
+- `hooksecurefunc("GameTooltip_SetDefaultAnchor", fn)`; health bar `GameTooltipStatusBar`; tooltips use NineSlice.
+
+## Chat, minimap, misc
+
+- Chat filters: `ChatFrameUtil.AddMessageEventFilter`; `C_ChatInfo.SendChatMessage`; message text can be secret.
+  Frames `ChatFrameNTab`, `ChatFrameMenuButton`, `ChatFrameChannelButton`, `QuickJoinToastButton`.
+- Minimap is retail-layout: `MinimapCompassTexture`, `Minimap:SetMaskTexture(...)`, define `GetMinimapShape()`;
+  `MinimapCluster.Tracking`, `.IndicatorFrame.MailFrame`, `.ZoneTextButton`, `.BorderTop`, `Minimap.ZoomIn/ZoomOut`, `AddonCompartmentFrame`.
+- `BackdropTemplate` exists. Settings: `Settings.RegisterCanvasLayoutCategory` (fallback `InterfaceOptions_AddCategory`).
+- `C_AddOns.*` for addon metadata. `C_MerchantFrame.GetItemInfo(i)` (no `GetMerchantItemInfo`).
+- `PLAYER_SWING (duration, swingType)` and `Blizzard_SwingTimer` exist. Retail-only frames (garrison, covenant...) are absent.
+- Avoid touching Blizzard menus when `InputUtil.IsGamepadUIEnabled()` (target menu init crashes).

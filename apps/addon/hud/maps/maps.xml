@@ -1,0 +1,5 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="minimap.lua"/>
+    <Script file="buttons.lua"/>
+    <Script file="compass.lua"/>
+</Ui>

@@ -23,6 +23,7 @@ interface Request {
 const annotations = { readOnlyHint: true, openWorldHint: true }
 
 export const GAME_QUERIES = [
+  "layout",
   "training",
   "npc",
   "object",
@@ -63,7 +64,7 @@ const TOOLS = [
     name: "game",
     annotations,
     description:
-      "Ask the player's running WoW: Forever client; it outranks every website. training: the class trainer table bundled for Forever (WhatsTraining's data): every ability and rank by level with its cost, marked known or not for this character; pass from/to levels (default the next 10) or a spell name, and class for another class. With the player's Questie addon (QuestieDB Forever): npc and object (name or id) give spawn zones and coordinates; quest (id) gives givers, turn-ins, objectives and prerequisites; trainers gives class trainers (class optional) and service gives town NPCs by role (Banker, Innkeeper, Flight Master, Auctioneer, Repair, ...), nearest zone first.",
+      "Ask the player's running WoW: Forever client; it outranks every website. training: the class trainer table bundled for Forever (WhatsTraining's data): every ability and rank by level with its cost, marked known or not for this character; pass from/to levels (default the next 10) or a spell name, and class for another class. With the player's Questie addon (QuestieDB Forever): npc and object (name or id) give spawn zones and coordinates; quest (id) gives givers, turn-ins, objectives and prerequisites; trainers gives class trainers (class optional) and service gives town NPCs by role (Banker, Innkeeper, Flight Master, Auctioneer, Repair, ...), nearest zone first. layout: the wai UI (profile, parts, what's changed, where every movable frame is); pass name (a part, e.g. units, bars, plates) for every option it has with limits and current values.",
     inputSchema: {
       type: "object",
       properties: {
@@ -151,9 +152,10 @@ export function activity(tool: string, args: Record<string, unknown> = {}) {
       return "Reading Wowhead"
     }
     case "game": {
-      return args.query === "training"
-        ? "Checking class training"
-        : "Asking the game"
+      if (args.query === "training") {
+        return "Checking class training"
+      }
+      return args.query === "layout" ? "Reading your UI" : "Asking the game"
     }
     case "everloot":
     case "everloot_search": {

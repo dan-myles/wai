@@ -5,7 +5,7 @@
   "private": true,
   "description": "The wai World of Warcraft addon (Lua). Tests run headless against a stub of the WoW API.",
   "scripts": {
-    "test": "luajit test/headless.lua .",
+    "test": "luajit test/headless.lua . && luajit test/ui.lua .",
     "clean": "git clean -xdf .turbo"
   }
 }

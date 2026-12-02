@@ -31,6 +31,12 @@
 
 ## Highlights
 
+<p align="center">
+  <img src="docs/assets/hud-concept.jpg" alt="The wai UI concept: a round minimap at bottom centre inside a health and power ring, action bars either side, the target at top centre under a compass, party on the left, chat bottom left and wai bottom right" width="100%">
+</p>
+
+**The wai UI** replaces the whole default interface, ElvUI-style, in wai's look. That covers unit frames, a health and power ring around a round minimap, action bars, nameplates, buffs, bags, chat, tooltips, info panels and reskinned Blizzard windows. wai is its options window: say "healer layout" or "party frames on the left" and it rearranges. You can also drag things in edit mode (`/wui move`) or open `/wui`. It's off until you turn it on. See [docs/HUD.md](docs/HUD.md).
+
 <table>
   <tr>
     <td width="50%" valign="top">
@@ -188,6 +194,7 @@ flowchart LR
 - **The game answers questions too:** the agent's `game` tool asks the running client over the link. It knows Forever's class trainer table (every ability and rank by level and cost, from [WhatsTraining](https://github.com/fusionpit/WhatsTraining)'s Forever data, MIT) and, if you have Questie, its Forever database: NPC and object spawns, quest givers and turn-ins, class trainers and town services like bankers and flight masters.
 - **Everloot:** `everloot_search` and `everloot` read [Everloot](https://everloot.app)'s player-observed Forever data (what vendors sell, drops, what's near a spot, talent builds, realm prices, official hotfix notes). Only its Forever tools are allowed, with the version pinned to Forever.
 - **Accuracy:** agents can only read wowhead.com and curseforge.com (Claude's permission rules, Codex's search domains), plus Everloot through wai's own tools. The game's own data (talent trees, spellbook, and every trainer and vendor you open) goes with messages about them and beats any website. After each reply the bridge checks the NPCs, items, spells, quests and NPC waypoints it names against Wowhead's Forever database and flags mismatches under the reply.
+- **The wai UI** (`apps/addon/hud/`): an engine with profiles, movers, an options window and a combat queue, plus one module per part of the screen. Every setting is a path in a profile. The agent reads it with the `game` tool's `layout` query and changes it with `[[layout:…]]`, through the same checks the options window uses. Built on Blizzard's own secure action buttons and secret-safe widget APIs (see [docs/FOREVER-API.md](docs/FOREVER-API.md)).
 - **Addons:** `[[addon:ProjectID:Name]]` renders an Install link. Clicking it asks the bridge, which downloads the project's newest Forever build from CurseForge and unpacks it into `Interface/AddOns`. CurseForge is the only source, and wai's own folders are never replaced.
 
 > [!NOTE]

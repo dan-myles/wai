@@ -11,6 +11,7 @@ local ARRIVE_YARDS = 8
 
 local frame, ring, arrow, unknown, title, dist
 local current -- { map, x, y, title, zone, continent, wx, wy, arrivedAt }
+local hidden = false -- the wai UI's compass shows the waypoint instead of the badge
 local maps
 
 local function usable(v) return ns.context.usable(v) end
@@ -163,8 +164,24 @@ function way.set(mapID, x, y, label)
     title:SetText(current.title)
     dist:SetText("")
     frame:Show()
-    T.fadeIn(frame, 0.2)
+    frame:EnableMouse(not hidden)
+    if hidden then frame:SetAlpha(0) else T.fadeIn(frame, 0.2) end
     return true
+end
+
+-- The active waypoint ({ map, x, y, title }, x and y 0..1), for the wai UI's compass.
+function way.target()
+    return current and not current.arrivedAt and WaiCharDB.way or nil
+end
+
+-- The compass can stand in for the badge. The badge keeps running unseen, so arrival still clears it.
+function way.setArrowShown(on)
+    hidden = not on
+    if not frame then return end
+    -- A fade still running from restore() would bring it back.
+    if frame.fader then frame.fader:SetScript("OnUpdate", nil) end
+    frame:SetAlpha(on and 1 or 0)
+    frame:EnableMouse(on)
 end
 
 -- x, y as map percentages (0..100); zone may be empty for your current map.

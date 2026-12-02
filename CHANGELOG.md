@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.4-nightly.5 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files and textures).
+
+- **The wai UI: a full replacement for the default interface**, in wai's style and built around
+  the concept in the README. It's off until you turn it on: a card offers it at login, or use `/wui`.
+  - **Unit frames:**
+    - player, target (round portrait, gold name, ELITE chip), target of target, pet, focus, party, raid and boss frames
+    - cast bars, auras with your own debuffs on the target, heal prediction, range fade, dispel highlights and combo points
+  - **The HUD ring:** your health and power arcs around a round minimap at the bottom centre, with XP inside.
+  - **Action bars:**
+    - Blizzard's own buttons in wai bars, split either side of the ring. They keep native paging, cooldowns and procs.
+    - Keybind mode (`/wui bind`), mouseover and combat visibility, stance, pet, micro and bag bars.
+  - **Nameplates:**
+    - class and reaction colours, a gold glow on your target
+    - cast bars with an uninterruptible shield, your debuffs with timers, threat colours, quest markers, friendly name-only mode
+    - simple highlight rules for important mobs and casts
+  - **Buffs and debuffs:** right-click to cancel, weapon enchants, timers.
+  - **Loot and rolls:** a loot window and roll frames.
+  - **Other panels:** an AFK screen, a combat error filter, raid tools, and movable Blizzard bits.
+  - **Bags and bank:**
+    - search, sort, item levels, quality borders, junk markers
+    - Sell junk and Repair buttons (only when you click them)
+    - Forever Leveling BiS upgrade arrows when you have it
+  - **Chat:**
+    - boxless, wai-style tabs
+    - short channel names, clickable links, copy chat, timestamps
+    - local history of party, guild and whispers
+  - **Info strip:** gold, durability, fps and latency, and free bag slots, plus 10 more readouts and XP and reputation bars.
+  - **Minimap, compass and tooltips:** a round minimap with an addon-button tray, a compass strip with wai's waypoint on it, and restyled tooltips.
+  - **Restyled Blizzard windows:** about 40 of them, from the character sheet to the Esc menu.
+  - **wai is the options window.** Ask "healer layout", "party frames on the left and bigger" or "only show my debuffs on nameplates" and it changes the UI for you. It reads the layout from the game first. You can also drag everything in edit mode (`/wui move`), set things in `/wui`, keep several profiles, and share them as export strings.
+
 ## 0.9.4-nightly.4 (2026-11-09)
 
 **Restart WoW once after updating** (new addon files).

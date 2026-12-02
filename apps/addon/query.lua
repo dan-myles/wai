@@ -267,7 +267,14 @@ local function quest(a)
     return table.concat(lines, "\n")
 end
 
+-- The wai UI's profile, what's changed and where everything is; with a name, that part's options.
+local function layout(a)
+    if not ns.E then return "The wai UI isn't installed in this client yet; it needs a full restart after updating." end
+    return ns.E.describe(a.name)
+end
+
 local QUERIES = {
+    layout = layout,
     training = training,
     npc = function(a) return entities("npc", a) end,
     object = function(a) return entities("object", a) end,

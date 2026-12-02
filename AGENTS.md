@@ -48,6 +48,14 @@ docs/DESIGN.md for the visual language.
 - Game context (`context.lua` -> `apps/cli/src/context.ts`) must fit one message: slow fields are
   remembered by the bridge and sent only on change, keyed to the bridge's `ctxEpoch`; the rest are
   budgeted per field.
+- **The wai UI (`apps/addon/hud/`):** an ElvUI-style interface replacement, off until the player turns
+  it on. `hud/core/engine.lua` owns modules, profiles (sparse diffs in `WaiDB.hud`), the combat queue
+  and option paths (`E.set` validates against defaults and option rows); `movers.lua` places
+  everything; `layout.lua` is the agent's side (`[[layout:...]]`, the `layout` game query). Each part
+  is a module in `hud/<part>/` listed by its `<part>.xml`. Read docs/HUD.md before touching it and
+  docs/FOREVER-API.md for the client (secret values; no restricted snippets, so reuse Blizzard's
+  secure action buttons). `test/ui.lua` runs the UI suites against `test/wow.lua` and scans for
+  secret misuse the stub can't catch.
 - Telemetry is opt-in and anonymous. Never add a field to reports without updating
   docs/TELEMETRY.md and the collector's schema, and never send chat text or names.
 - Agents may only read wowhead.com and curseforge.com (`SOURCES` in `agent.ts`): Claude through

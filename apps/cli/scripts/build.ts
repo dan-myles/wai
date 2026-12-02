@@ -16,7 +16,7 @@ const TARGETS: Record<string, [NodeJS.Platform, NodeJS.Architecture]> = {
 }
 // Player data and dev files that never ship.
 const SKIP =
-  /^(Data\.lua|Generated\.lua|ModuleDefs\.lua|\.manifest\.json|package\.json|\.turbo\/|ui\/|test\/)|\.tmp$|\.DS_Store$/
+  /^(Data\.lua|Generated\.lua|ModuleDefs\.lua|\.manifest\.json|package\.json|\.turbo\/|ui\/|test\/|tools\/)|\.tmp$|\.DS_Store$/
 
 async function addonFiles(dir = ADDON): Promise<string[]> {
   const out: string[] = []

@@ -196,6 +196,8 @@ local function capture(m)
             ns.macros.save(a.body, a.text)
         elseif a.kind == "delmacro" then
             ns.macros.delete(a.body)
+        elseif a.kind == "layout" then
+            if ns.E then ns.E.applyLayout(a.body) end
         elseif a.kind == "ui" then
             local verb, name = a.body:match("^(%a+):(.+)$")
             if name then ns.modules.setShown(name, verb ~= "hide") end

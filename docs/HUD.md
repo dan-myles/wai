@@ -1,0 +1,118 @@
+# The wai UI (hud/)
+
+wai's replacement for the default interface: unit frames, action bars, nameplates, auras, bags, chat,
+minimap, tooltips, info panels and skins, in wai's design language (DESIGN.md), and changeable by
+asking wai. Structured like ElvUI: one engine, one module per part of the screen, every setting a
+path in a profile. It's off until the player turns it on (the login offer or `/wui`).
+
+Read first: `docs/DESIGN.md` (look and feel), `docs/FOREVER-API.md` (what the client allows; secret
+values!), then `hud/core/*.lua`.
+
+## Layout
+
+```
+hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, kill)
+               style.lua (E.border/panel/bar/icon/text/strip/skin/buttonStates/shadow)
+               movers.lua (E.mover, edit mode), options.lua (/wui window), layout.lua (agent + profile strings)
+               install.lua (login offer, setup, the "general" module)
+hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
+test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
+```
+
+## A module
+
+```lua
+local _, ns = ...
+local E = ns.E
+local T, C = E.T, E.C
+
+local M = E.module("plates", {
+    label = "Nameplates",     -- shown in /wui
+    order = 40,               -- init order (maps 20 < units 30 < everything else)
+    secure = false,           -- true if Update touches protected frames (then it waits for combat to end)
+    defaults = { width = 140, health = { height = 10 }, onlyMine = true },
+    options = {
+        { title = "Size", rows = {
+            { key = "width", type = "range", min = 80, max = 260, step = 1, label = "Width", hint = "..." },
+            { key = "health.height", type = "range", min = 4, max = 30, step = 1, label = "Health height" },
+        } },
+        { title = "Auras", rows = {
+            { key = "onlyMine", type = "toggle", label = "Only my debuffs" },
+            { key = "style", type = "select", values = { { "bar", "Bar" }, { "icons", "Icons" } }, label = "Style" },
+            { key = "color", type = "color", label = "Colour" },   -- { r, g, b[, a] } 0-1
+        } },
+    },
+})
+
+function M:Initialize()  -- once at login, only when the wai UI and this part are on
+    -- build frames, E.kill() the Blizzard ones, E.mover(frame, "Name", "Label", { point, relPoint, x, y })
+    self:Update()
+end
+
+function M:Update()      -- re-apply self.db; runs after every option change and profile switch
+end
+```
+
+- Reserved module fields: `db`, `running`, `name`, `label`, `options`, `order`, `secure`, `Initialize`,
+  `Update`. Keep your own state on other fields (or a local table); the engine reads its own name for a
+  module through `E.nameOf(m)`.
+- `M.db` is this module's table in the live profile. Read it in `Update`; never cache sub-tables
+  across calls (a profile switch replaces them).
+- Every option row's `key` must exist in `defaults` with the same type; `E.set` refuses anything
+  else, and so the agent can't break a profile. Mark rows that only apply after a reload `reload = true`.
+- Events: `E.on(event, fn)` for global ones (guarded for you); unit events on your own frames with
+  `RegisterUnitEvent`, wrapping handlers in `ns.core.guard`.
+- Protected frames (secure buttons, Blizzard action bars) can't be created, moved, resized, shown or
+  hidden in combat: build them in `Initialize` (login is out of combat), and use `E.afterCombat(key, fn)`.
+- Blizzard frames: `E.kill(frame)` (reparents to a hidden frame and unregisters events), or
+  `E.strip` + `E.skin` to restyle in place.
+- Positions: `E.mover` only, so edit mode and the agent can move everything. Defaults follow the
+  concept (below). Mover names are `PascalCase`, unique, stable (they're saved).
+- Use the style.lua / theme.lua primitives for anything visual; add a primitive to style.lua (or
+  theme.lua) rather than one-off drawing.
+- Never automate gameplay: no auto-selling, auto-repair, auto-accept, auto-loot or casting.
+  Buttons the player clicks are fine.
+- Secret values: see FOREVER-API.md. The stub (test/wow.lua) makes health, power and percents secret
+  tables that throw on comparison, arithmetic, indexing and concatenation, so tests catch misuse.
+
+## Testing
+
+`luajit test/ui.lua . <part>` runs one suite; `task ci` runs all. A suite file:
+
+```lua
+return {
+  stubs = function(W) ... end,   -- add client APIs/frames your part needs, before the addon loads
+  run = function(t) ... end,     -- t.W (stub), t.E, t.ns, t.ok(cond, msg), t.eq(a, b, msg)
+}
+```
+
+The stub records everything: `W.fire(event, ...)`, `W.tick(dt, n)`, `W.combat(on)`,
+`W.texts(pattern)` (visible FontStrings), `W.units[unit]` (fake unit data), `W.auras[unit]`,
+`W.secret(v)`, `W.templates[name] = function(frame)` (what an XML template adds). Unknown capitalised
+methods are no-ops, so stub only what you assert on.
+
+## The agent
+
+wai reads the UI with the `layout` game query (`E.describe`, with a part name for its options) and
+changes it with `[[layout:path=value; ...]]` in a reply (`E.applyLayout`). Option labels and hints
+are what it reads, so write them for a player.
+
+## Concept (default layout)
+
+![wai UI concept](assets/hud-concept.jpg)
+
+Reference screen 1365x768 UI units (bottom-centre cluster):
+- Round minimap at bottom centre (~137 across, centre ~96 up), inside a ring: left arc player
+  health, right arc player power, thin inner XP ring; wai's portrait button on top of the ring.
+- Action bars as two 6x2 blocks either side of the ring (buttons ~31, gap ~3): left block buttons
+  1-6 over bar 2's 1-6, right block 7-12 over bar 2's 7-12. Keybinds top-right of each button.
+- Player info right-aligned above the left block (combat badge, level, name, big health numbers and
+  %), player buffs above it; pet and power mirrored above the right block.
+- Player cast bar centred above the cluster (~184 wide).
+- Target at top centre: round portrait, gold name + ELITE chip, "Level 35 · Furbolg · targeting
+  you", a ~310 wide health bar with values and %, thin power bar, target-of-target chip to the
+  right, cast bar and the player's debuffs on it below.
+- Compass strip at the very top with the waypoint ("Astranaar · 212 yd") under it.
+- Party list on the left (PARTY label, round role/class rings, name, %, thin bar, debuff marker).
+- Chat bottom-left, boxless with tabs; wai's chat window bottom-right; info strip (gold,
+  durability, fps · ms, free bag slots) under it.

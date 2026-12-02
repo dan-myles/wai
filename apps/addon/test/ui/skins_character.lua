@@ -487,6 +487,14 @@ return {
     t.eq(stable.modelScene.Background.alpha, 0, "stable backdrop hidden")
     t.eq(stable.expBar.waiSkin, "bar", "stable experience bar skinned")
 
+    -- A list Blizzard hasn't filled yet has no view: the kit waits for its first Update.
+    local empty = CreateFrame("Frame", nil, UIParent)
+    empty.GetView = function() return nil end
+    empty.ForEachFrame = function() error("ScrollBox.lua:595: attempt to index a nil value") end
+    local before = #W.errors
+    t.ns.skinKit.list(empty, function() end)
+    t.eq(#W.errors, before, "a viewless list isn't walked")
+
     t.eq(#W.protected, 0, "protected calls: " .. table.concat(W.protected, ", "))
   end,
 }

@@ -11,7 +11,8 @@ local M = E.modules.skins
 
 local key, hide = K.key, K.hide
 
-local MODEL_ART = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }
+local MODEL_ART = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay",
+    "BGTopLeft", "BGTopRight", "BGBottomLeft", "BGBottomRight" }
 
 local function model(scene)
     if not scene then return end
@@ -61,10 +62,15 @@ M.add("dressup", {
         hide(key(f, "ModelBackground"))
         H.maxmin(key(f, "MaximizeMinimizeFrame"))
         model(key(f, "ModelScene"))
-        local outfit = key(f, "OutfitDetailsPanel")
-        if outfit then
-            K.strip(outfit)
-            H.stripChildren(outfit)
+        -- The appearance list beside the model: its filigree side frame and class backdrop go, it
+        -- becomes a recessed card.
+        for _, k in ipairs({ "OutfitDetailsPanel", "CustomSetDetailsPanel", "SetSelectionPanel" }) do
+            local panel = key(f, k)
+            if panel and not panel.waiCard then
+                K.strip(panel)
+                H.stripChildren(panel)
+                panel.waiCard = K.border(panel, nil, C.line, C.inset)
+            end
         end
     end),
 })

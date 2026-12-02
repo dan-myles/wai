@@ -177,8 +177,14 @@ local function treeHeader(h)
             icon:AddMaskTexture(mask)
         end)
     end
-    K.text(key(h, "Name"), "display", 14, C.gold)
-    K.text(key(h, "Text"), "display", 12, C.text)
+    local name, spent = key(h, "Name"), key(h, "Text")
+    K.text(name, "display", 14, C.gold)
+    -- Points spent sat on the ring's art box; it reads as a muted count after the tree's name.
+    K.text(spent, "display", 12, C.muted)
+    if name and spent then
+        spent:ClearAllPoints()
+        spent:SetPoint("LEFT", name, "RIGHT", 6, 0)
+    end
 end
 
 -- Faded rules between the trees, halfway between neighbouring headers (Blizzard places each header

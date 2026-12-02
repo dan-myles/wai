@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.4-nightly.17 (2026-12-02)
+
+**Restart WoW once after updating** (new addon files: `hud/skins/character_*.lua`).
+
+- **The character sheet, spell book and talents are redone** in wai's look with the wai UI on
+  (`/wui` → Skins), built on Forever's own versions of these windows. No parchment, stone or
+  filigree left.
+  - Character: slate panes split by a faded gold rule, the stats in a recessed card with gold
+    section labels and clean label / value rows, mode tabs as slate tiles (gold when selected), and a
+    ‹ › chevron to fold the stats away.
+  - Gear slots in a quality-coloured hairline with the item level in the item's colour; the gear
+    advisor's upgrade arrows sit in the other corner. Your model (and your pet's) stands on a dark
+    stage with a soft gold floor line.
+  - Reputation, skills and currency: gold headers over faded rules, flat rows with a gold hover
+    wash (red when at war), flat bars in their standing or skill colours. The detail panes and PvP
+    rank (a gold progress ring) match.
+  - Spell book: no book pages; spells are cropped icons in a hairline (passives in a ring) with the
+    name in Friz and the rank muted under it, gold on hover, and ‹ › to turn pages.
+  - Talents: the three trees on a recessed slate, split by faded rules under ringed tree headers.
+    Each talent's border shows its state: gold when maxed, green when you can learn it, soft gold
+    part-way, quiet when locked. Arrows turn gold once their talent is met.
+  - Inspect, the dressing room, the pet stable and the tabard designer use the same pieces.
+  - Equipment, spell and talent buttons are still Blizzard's: only their look changes.
+
 ## 0.9.4-nightly.16 (2026-12-02)
 
 `/reload` is enough.

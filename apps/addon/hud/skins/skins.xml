@@ -1,7 +1,10 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<Script file="kit.lua"/>
 	<Script file="skins.lua"/>
+	<Script file="character_kit.lua"/>
 	<Script file="character.lua"/>
+	<Script file="character_spells.lua"/>
+	<Script file="character_more.lua"/>
 	<Script file="quest.lua"/>
 	<Script file="commerce.lua"/>
 	<Script file="social.lua"/>

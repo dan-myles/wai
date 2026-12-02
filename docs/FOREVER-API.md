@@ -9,6 +9,12 @@ Short names: UF = EnhanceQoLUnitFrames, EQ = EnhanceQoL, RB = EnhanceQoLResource
 CP = EnhanceQoLCooldownPanels, BG = EnhanceQoLBags, TT = EnhanceQoLTooltip, MV = EnhanceQoLMover,
 CS = EnhanceQoLChatSocial, PL = Plater, DF = Plater's DetailsFramework.
 
+Forever's own Blizzard UI is the `Camelot` flavour in Blizzard's shipped interface code (mirrored at
+github.com/Gethe/wow-ui-source): each addon's TOC loads `[Game]` files with `[AllowLoadGameType camelot]`,
+e.g. `Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml` (side mode tabs, left and right panes, a stats
+ScrollBox) and `Blizzard_PlayerSpells/Camelot` (the spell book and the classic trees on the trait frame).
+Read those before skinning a window; the Mainline files are often not what Forever runs.
+
 ## Rules of thumb
 
 - A secret can't be compared, used in arithmetic, measured or used as a table key. It *can* be

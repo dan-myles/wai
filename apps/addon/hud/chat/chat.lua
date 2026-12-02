@@ -1,8 +1,9 @@
 -- Chat: Blizzard's chat frames restyled in place, never replaced, so chat addons, link handlers and
 -- wai's own hooks (ask.lua reads CHAT_MSG_* events and hooks SetItemRef / HandleModifiedItemClick)
--- keep working. The frames lose their art and sit on the "Chat" mover: boxless until hovered, tabs in
--- wai's tab style, the edit box as a wai field. Message rewriting, history and the copy box are in
--- text.lua.
+-- keep working. The frames lose their art and sit on the "Chat" mover in the bottom-left corner:
+-- boxless until hovered, docked tabs in one even row of wai tabs, the edit box a wai field only while
+-- you type, and the whole chat fading out when nothing happens. Message rewriting, history and the
+-- copy box are in text.lua.
 
 local _, ns = ...
 local E = ns.E
@@ -10,16 +11,17 @@ local T, C = E.T, E.C
 local guard = ns.core.guard
 
 local TABS = 22 -- room for the tab strip at the top of the holder
+local TAB_PAD, TAB_GAP = 8, 8 -- each tab is its text plus TAB_PAD a side; TAB_GAP between tabs
 
 local M = E.module("chat", {
     label = "Chat",
     order = 55,
     defaults = {
         width = 340, height = 130,
-        boxless = true, hideButtons = true, editBox = "below",
+        boxless = true, hideButtons = true, editBox = "below", dockAll = true,
         font = "geist", size = 13, outline = false,
         classNames = true, shortChannels = true, urls = true, timestamps = "off",
-        fade = true, fadeTime = 30, sticky = true, whisperSound = "off",
+        fade = true, fadeTime = 30, idle = true, idleTime = 20, sticky = true, whisperSound = "off",
         history = { enabled = true, lines = 50, party = true, guild = true, whisper = true, say = false, channels = false },
     },
     options = {
@@ -29,6 +31,7 @@ local M = E.module("chat", {
             { key = "boxless", type = "toggle", label = "Boxless", hint = "No background until you hover the chat." },
             { key = "hideButtons", type = "toggle", label = "Hide chat buttons", hint = "Hides the menu, channel, social and scroll buttons." },
             { key = "editBox", type = "select", values = { { "below", "Below" }, { "above", "Above" } }, label = "Typing box", hint = "Where the box you type in sits." },
+            { key = "dockAll", type = "toggle", label = "One tab row", hint = "At login, chat windows floating on their own join the tab row." },
         } },
         { title = "Text", rows = {
             { key = "font", type = "select", values = { { "geist", "Geist" }, { "friz", "Friz" } }, label = "Font", hint = "Geist reads easier; Friz looks like the game." },
@@ -42,6 +45,8 @@ local M = E.module("chat", {
         { title = "Behaviour", rows = {
             { key = "fade", type = "toggle", label = "Fade old messages", hint = "Messages fade out after a while; scroll or hover to see them again." },
             { key = "fadeTime", type = "range", min = 5, max = 300, step = 5, label = "Fade after (seconds)" },
+            { key = "idle", type = "toggle", label = "Fade when idle", hint = "The whole chat fades out while nobody types, nothing new arrives and the mouse is away. A message, hovering or Enter brings it back." },
+            { key = "idleTime", type = "range", min = 5, max = 120, step = 5, label = "Fade when idle after (seconds)" },
             { key = "sticky", type = "toggle", label = "Sticky channels", hint = "The typing box remembers the last channel you used, including whispers." },
             { key = "whisperSound", type = "select", values = { { "off", "Off" }, { "tell", "Tell" }, { "bell", "Bell" }, { "ping", "Ping" } }, label = "Whisper sound", hint = "An extra sound when someone whispers you." },
         } },
@@ -59,8 +64,9 @@ local M = E.module("chat", {
 
 local FONTS = { geist = T.MEDIA .. "Geist-Regular.ttf", friz = E.media.font }
 local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture", "LeftTexture", "RightTexture", "BottomTexture", "TopTexture" }
--- Blizzard's chat buttons that the "Hide chat buttons" option removes (and can put back).
-local BUTTONS = { "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton", "TextToSpeechButtonFrame" }
+-- Blizzard's chat buttons that the "Hide chat buttons" option removes (and can put back). The dock's
+-- overflow arrow is one: our tab row has no scrolling strip for it to page.
+local BUTTONS = { "GeneralDockManagerOverflowButton", "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton", "TextToSpeechButtonFrame" }
 
 local holder
 local tabs, boxes = {}, {}
@@ -165,6 +171,61 @@ local function styleTab(chat)
     tabs[#tabs + 1] = tab
 end
 
+-- The docked windows in dock order.
+local function docked()
+    if FCFDock_GetChatFrames and GENERAL_CHAT_DOCK then
+        local ok, list = pcall(FCFDock_GetChatFrames, GENERAL_CHAT_DOCK)
+        if ok and type(list) == "table" and #list > 0 then return list end
+    end
+    local out = {}
+    for _, chat in ipairs(M.frames()) do
+        if chat.isDocked then out[#out + 1] = chat end
+    end
+    return out
+end
+
+-- Blizzard's dock sizes tabs for its own font and splits them into fixed tabs and a scrolling strip
+-- after them (the gap, and a second row once it overflows). After each of its updates the docked
+-- tabs go in one row across the top of the holder, each as wide as its text. They're parented to our
+-- strip so the strip's clipping can't hide them and the idle fade carries them; Blizzard parents them
+-- back on its next update and we follow it again.
+function M.layoutTabs()
+    if not holder then return end
+    local inRow = {}
+    local x = 0
+    for _, chat in ipairs(docked()) do
+        local tab = _G[(chat:GetName() or "") .. "Tab"]
+        if tab and tab.waiLine and tab:IsShown() then
+            inRow[tab] = true
+            if tab:GetParent() ~= holder.tabs then tab:SetParent(holder.tabs) end
+            local w = math.ceil(tab.waiText and tab.waiText:GetStringWidth() or 40) + TAB_PAD * 2
+            tab:ClearAllPoints()
+            tab:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", x, -TABS)
+            tab:SetSize(w, TABS)
+            if tab.waiText then
+                tab.waiText:ClearAllPoints()
+                tab.waiText:SetPoint("CENTER", tab, "CENTER", 0, 1)
+            end
+            x = x + w + TAB_GAP
+        end
+    end
+    -- A tab dragged out of the dock goes back to its own window.
+    for _, tab in ipairs(tabs) do
+        if not inRow[tab] and tab:GetParent() == holder.tabs then tab:SetParent(UIParent) end
+    end
+end
+
+-- Windows the player left floating (a Party window over the chat) join the tab row. Once per login and
+-- when the option is turned on, so a tab dragged out afterwards stays out.
+function M.dockAll()
+    if not (M.db.dockAll and FCF_DockFrame) then return end
+    for _, chat in ipairs(M.frames()) do
+        if chat ~= ChatFrame1 and not chat.isDocked and chat:IsShown() then
+            pcall(FCF_DockFrame, chat, #docked() + 1, false)
+        end
+    end
+end
+
 local function flash(chat, on)
     local tab = type(chat) == "table" and chat.GetName and _G[(chat:GetName() or "") .. "Tab"]
     if not (tab and tab.waiLine) then return end
@@ -180,10 +241,20 @@ local function styleBox(chat)
     E.strip(box)
     box.waiChat = chat
     box.waiBorder = E.border(box, C.line, T.alpha(C.inset, 0.92))
+    -- Classic chat style keeps the box shown while nobody types: only the focused box has a field.
+    box.waiBorder:SetShown(false)
     box.waiHeader = part(box, "header", "Header")
     if box.SetTextInsets then box:SetTextInsets(8, 8, 0, 0) end
-    box:HookScript("OnEditFocusGained", guard(function(self) self.waiBorder:SetBorder(C.goldSoft) end))
-    box:HookScript("OnEditFocusLost", guard(function(self) self.waiBorder:SetBorder(C.line) end))
+    box:HookScript("OnEditFocusGained", guard(function(self)
+        self.waiBorder:SetShown(true)
+        self.waiBorder:SetBorder(C.goldSoft)
+        M.wake()
+    end))
+    box:HookScript("OnEditFocusLost", guard(function(self)
+        self.waiBorder:SetBorder(C.line)
+        self.waiBorder:SetShown(false)
+        M.wake()
+    end))
     boxes[#boxes + 1] = box
 end
 
@@ -270,16 +341,52 @@ end
 
 local shown, clock, beat = 0, 0, 0
 local function focused()
+    if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return true end
     for _, box in ipairs(boxes) do
         if box.HasFocus and box:HasFocus() then return true end
     end
     return false
 end
 
+-- Idle fade: the last time anything happened (a message, typing, the mouse over the chat), on the
+-- holder's own clock (summed OnUpdate elapsed).
+local awake, faded = 0, 1
+function M.wake() awake = clock end
+
+local function hovered()
+    if holder:IsMouseOver() then return true end
+    for _, chat in ipairs(docked()) do
+        if chat:IsShown() and chat:IsMouseOver() then return true end
+    end
+    for _, box in ipairs(boxes) do
+        if box:IsShown() and box:IsMouseOver() then return true end
+    end
+    return false
+end
+
+-- Alpha goes on the frames themselves (Blizzard fades only their textures and tabs, which sit on our
+-- strip), re-applied each beat because Blizzard resets the edit boxes' alpha when chat activates.
+local function applyFade()
+    holder:SetAlpha(faded)
+    for _, chat in ipairs(docked()) do chat:SetAlpha(faded) end
+    for _, box in ipairs(boxes) do box:SetAlpha(faded) end
+end
+M.applyFade = applyFade
+
+-- Quick to come back (0.2s), slow to go (1.5s).
+local function idleStep(elapsed)
+    local db = M.db
+    if not db.idle or focused() or hovered() then M.wake() end
+    local want = (not db.idle or clock - awake < db.idleTime) and 1 or 0
+    if faded == want then return end
+    faded = want > faded and math.min(1, faded + elapsed / 0.2) or math.max(0, faded - elapsed / 1.5)
+end
+
 local function tick(_, elapsed)
     clock = clock + elapsed
     beat = beat + elapsed
     local db = M.db
+    idleStep(elapsed)
     local want = (not db.boxless or holder:IsMouseOver() or focused()) and 1 or 0
     if shown ~= want then
         local step = elapsed / 0.2
@@ -290,6 +397,7 @@ local function tick(_, elapsed)
     end
     if beat < 0.05 then return end
     beat = 0
+    applyFade()
     local pulse = 0.55 + 0.45 * math.abs(math.sin(clock * 3))
     for _, tab in ipairs(tabs) do
         if tab.waiUnread and tab.waiText then tab.waiText:SetAlpha(pulse) end
@@ -317,9 +425,13 @@ function M:Initialize()
     holder.copy:SetAlpha(0)
     holder.copy:HookScript("OnEnter", function(b) T.tooltip(b, "Copy chat", "Opens the recent lines of this tab in a box you can copy from.") end)
     holder.copy:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    holder.tabs = CreateFrame("Frame", nil, holder)
+    holder.tabs:SetAllPoints()
+    holder.tabs:SetFrameLevel(holder:GetFrameLevel() + 5)
     holder:SetScript("OnUpdate", guard(tick))
     M.holder = holder
-    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", 22, 60 })
+    -- Pinned to the corner; the typing box (26 tall with its gap) fits under it.
+    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", 12, 34 })
 
     hooksecurefunc(ChatFrame1, "SetPoint", function() moved() end)
     -- Tabs stay visible when the mouse is away, like the concept (Blizzard reads these on each fade).
@@ -328,6 +440,28 @@ function M:Initialize()
     for _, name in ipairs({ "FCF_Tab_OnClick", "FCFDock_SelectWindow", "FCFTab_UpdateColors", "FCF_DockUpdate", "FCF_Close" }) do
         hook(name, M.paintTabs)
     end
+    for _, name in ipairs({ "FCF_DockUpdate", "FCFDock_UpdateTabs", "FCF_DockFrame", "FCF_UnDockFrame", "FCF_Close" }) do
+        hook(name, M.layoutTabs)
+    end
+    hook("ChatEdit_ActivateChat", M.wake)
+    -- Any chat event wakes the chat: the events Blizzard's chat frames listen to, by group.
+    local wakers = CreateFrame("Frame")
+    local seen = {}
+    for _, list in pairs(type(ChatTypeGroup) == "table" and ChatTypeGroup or {}) do
+        for _, e in ipairs(type(list) == "table" and list or {}) do
+            if not seen[e] then
+                seen[e] = true
+                pcall(wakers.RegisterEvent, wakers, e)
+            end
+        end
+    end
+    for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID",
+        "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_WHISPER",
+        "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_CHANNEL", "CHAT_MSG_SYSTEM", "CHAT_MSG_INSTANCE_CHAT" }) do
+        if not seen[e] then pcall(wakers.RegisterEvent, wakers, e) end
+    end
+    wakers:SetScript("OnEvent", function() M.wake() end)
+    M.wake()
     hook("FCF_StartAlertFlash", function(chat) flash(chat, true) end)
     hook("FCF_StopAlertFlash", function(chat) flash(chat, false) end)
     -- Whisper windows and new tabs are made later; style them as they appear.
@@ -339,8 +473,13 @@ function M:Initialize()
 
     M.listen()
     self:Update()
-    -- After Blizzard's own login setup of the chat windows, so the lines aren't lost.
-    C_Timer.After(1, guard(M.replay))
+    -- After Blizzard's own login setup of the chat windows, so the lines aren't lost and the windows
+    -- it restored are there to dock.
+    C_Timer.After(1, guard(function()
+        M.dockAll()
+        M.layoutTabs()
+        M.replay()
+    end))
 end
 
 function M:Update()
@@ -360,6 +499,16 @@ function M:Update()
     for _, box in ipairs(boxes) do placeBox(box, db) end
     for _, name in ipairs(BUTTONS) do stash(_G[name], db.hideButtons) end
     place()
+    if db.dockAll ~= M.lastDockAll then
+        if M.lastDockAll == false then M.dockAll() end
+        M.lastDockAll = db.dockAll
+    end
+    M.layoutTabs()
     M.paintTabs()
+    if not db.idle then
+        M.wake()
+        faded = 1
+        applyFade()
+    end
     M.applyText(db)
 end

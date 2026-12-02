@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.4-nightly.9 (2026-12-02)
+
+- The wai UI's chat sits in the bottom-left corner. Its tabs are one evenly spaced row, and a
+  floating window like Party docks as a tab ("One tab row", on by default). The dark band under
+  it is gone: the typing box only shows while you type.
+- The chat fades out after 20 seconds with nobody typing, no new messages and the mouse away. It
+  comes back on a new message, on hover and on Enter. Turn it off or change the delay under
+  `/wui` → Chat.
+- The info strip in the bottom right (gold, durability, fps, free slots) is off by default. Turn it
+  back on under `/wui` → Info.
+
 ## 0.9.4-nightly.8 (2026-12-02)
 
 **Restart WoW once after updating** (new addon files).

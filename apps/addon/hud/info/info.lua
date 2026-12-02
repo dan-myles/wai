@@ -28,7 +28,7 @@ local function slotRows(panel, count)
 end
 
 local stripRows = {
-    { key = "strip.enabled", type = "toggle", label = "Show the info strip", hint = "The row of gold, durability, fps and bag space at the bottom right." },
+    { key = "strip.enabled", type = "toggle", label = "Show the info strip", hint = "The row of gold, durability, fps and bag space at the bottom right. Off by default." },
     { key = "strip.width", type = "range", min = 120, max = 800, step = 1, label = "Width" },
     { key = "strip.backdrop", type = "toggle", label = "Background", hint = "A slate panel behind the strip." },
 }
@@ -45,7 +45,7 @@ local M = E.module("info", {
     order = 56,
     defaults = {
         font = "geist", size = 11, glyphs = true,
-        strip = { enabled = true, width = 280, backdrop = false, slot1 = "gold", slot2 = "durability", slot3 = "system", slot4 = "bags", slot5 = "none" },
+        strip = { enabled = false, width = 280, backdrop = false, slot1 = "gold", slot2 = "durability", slot3 = "system", slot4 = "bags", slot5 = "none" },
         left = { enabled = false, width = 340, backdrop = true, slot1 = "clock", slot2 = "coords", slot3 = "xp", slot4 = "none" },
         clock = { realm = false, hours24 = true },
         bars = { text = "hover" },
@@ -326,7 +326,7 @@ function M:Initialize()
     driver:SetScript("OnEvent", guard(onEvent))
     driver:SetScript("OnUpdate", guard(onUpdate))
     panel("InfoStrip", "Info strip", "strip", { "BOTTOMRIGHT", "BOTTOMRIGHT", -24, 10 })
-    panel("InfoLeft", "Left info panel", "left", { "BOTTOMLEFT", "BOTTOMLEFT", 22, 40 })
+    panel("InfoLeft", "Left info panel", "left", { "BOTTOMLEFT", "BOTTOMLEFT", 12, 6 })
     M.buildBars()
     self:Update()
 end

@@ -114,5 +114,5 @@ Reference screen 1365x768 UI units (bottom-centre cluster):
   right, cast bar and the player's debuffs on it below.
 - No compass strip (the concept had one; it was removed). wai's own waypoint arrow sits at the top.
 - Party list on the left (PARTY label, round role/class rings, name, %, thin bar, debuff marker).
-- Chat bottom-left, boxless with tabs; wai's chat window bottom-right; info strip (gold,
-  durability, fps · ms, free bag slots) under it.
+- Chat pinned bottom-left, boxless, its docked tabs in one row, fading out when idle; wai's chat window
+  bottom-right; info strip (off by default: gold, durability, fps · ms, free bag slots) under it.

@@ -12,27 +12,28 @@ return {
       RegisterLinkHandler = function(kind, fn) W.linkHandlers[kind] = fn end,
       IsLinkHandlerRegistered = function(kind) return W.linkHandlers[kind] ~= nil end,
     }
-    _G.NUM_CHAT_WINDOWS = _G.NUM_CHAT_WINDOWS or 2
-    _G.CHAT_FRAMES = _G.CHAT_FRAMES or { "ChatFrame1", "ChatFrame2" }
+    _G.NUM_CHAT_WINDOWS = _G.NUM_CHAT_WINDOWS or 3
+    _G.CHAT_FRAMES = _G.CHAT_FRAMES or { "ChatFrame1", "ChatFrame2", "ChatFrame3" }
     local function named(kind, parent, name)
       local o = W.new(kind, parent, name)
       _G[name] = o
       return o
     end
-    for i = 1, 2 do
+    -- ChatFrame3 is a "Party" window the player left floating (undocked) over the chat.
+    for i = 1, 3 do
       local name = "ChatFrame" .. i
       local chat = _G[name] or named("ScrollingMessageFrame", UIParent, name)
       if i == 2 then
         W.chat2 = {}
         function chat:AddMessage(m) W.chat2[#W.chat2 + 1] = m end
       end
-      chat.isDocked = true
+      chat.isDocked = i < 3
       function chat:SetTimeVisible(s) self.timeVisible = s end
       function chat:SetFading(on) self.fading = on end
       for _, t in ipairs(TEXTURES) do named("Texture", chat, name .. t).texture = "art" end
       local tab = CreateFrame("Button", name .. "Tab", UIParent)
       for _, t in ipairs({ "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight", "Glow" }) do named("Texture", tab, name .. "Tab" .. t).texture = "art" end
-      named("FontString", tab, name .. "TabText").text = i == 1 and "General" or "Guild"
+      named("FontString", tab, name .. "TabText").text = ({ "General", "Combat Log", "Party" })[i]
       local edit = CreateFrame("EditBox", name .. "EditBox", chat)
       for _, t in ipairs({ "Left", "Mid", "Right" }) do named("Texture", edit, name .. "EditBox" .. t).texture = "art" end
       named("FontString", edit, name .. "EditBoxHeader")
@@ -46,6 +47,9 @@ return {
     _G.FCFDock_GetSelectedWindow = _G.FCFDock_GetSelectedWindow or function() return W.selectedChat or ChatFrame1 end
     _G.FCFDock_SelectWindow = _G.FCFDock_SelectWindow or function(_, f) W.selectedChat = f end
     _G.FCF_SavePositionAndDimensions = _G.FCF_SavePositionAndDimensions or function() W.chatSaved = (W.chatSaved or 0) + 1 end
+    -- Docking marks the frame docked and re-lays out the dock, as Blizzard's does.
+    _G.FCF_DockUpdate = _G.FCF_DockUpdate or function() end
+    _G.FCF_DockFrame = _G.FCF_DockFrame or function(f) f.isDocked = true; FCF_DockUpdate() end
     _G.FCF_StartAlertFlash = _G.FCF_StartAlertFlash or function() end
     _G.FCF_StopAlertFlash = _G.FCF_StopAlertFlash or function() end
     _G.ChatTypeInfo = _G.ChatTypeInfo or {
@@ -69,8 +73,8 @@ return {
     t.ok(mover, "Chat mover exists")
     local p, _, rp, x, y = mover:GetPoint(1)
     t.eq(p, "BOTTOMLEFT", "mover point")
-    t.eq(x, 22, "mover x")
-    t.eq(y, 60, "mover y")
+    t.eq(x, 12, "pinned to the left edge")
+    t.eq(y, 34, "pinned to the bottom, the typing box under it")
     t.eq(WaiChatHolder:GetWidth(), 340, "holder width")
     t.eq(select(2, ChatFrame1:GetPoint(1)), WaiChatHolder, "ChatFrame1 sits in the holder")
     t.ok((W.chatSaved or 0) > 0, "position saved through FCF")
@@ -87,6 +91,69 @@ return {
     t.eq(ChatFrame1ButtonFrameBackground:GetAlpha(), 0, "button frame art hidden")
     t.eq(ChatFrame1TabLeft:GetAlpha(), 0, "tab art hidden")
     t.eq(ChatFrameMenuButton:GetParent(), E.hidden, "menu button hidden")
+
+    -- Tabs: one row across the top of the holder, each as wide as its text, evenly spaced. The floating
+    -- Party window joined the row at login (after Blizzard restored the windows).
+    W.tick(1.1) -- the login timer that docks floating windows
+    t.ok(ChatFrame3.isDocked, "floating window docked")
+    local row = { ChatFrame1Tab, ChatFrame2Tab, ChatFrame3Tab }
+    local left
+    for i, tab in ipairs(row) do
+      local p, rel, rp, tx, ty = tab:GetPoint(1)
+      t.ok(p == "BOTTOMLEFT" and rel == WaiChatHolder and rp == "TOPLEFT", "tab " .. i .. " on the holder's top edge")
+      t.eq(ty, -22, "tab " .. i .. " in the one row")
+      t.eq(tab:GetWidth(), #tab.waiText.text * 6 + 16, "tab " .. i .. " sized to its text")
+      t.eq(tab:GetParent(), WaiChatHolder.tabs, "tab " .. i .. " on our strip")
+      if left then t.eq(tx, left, "tab " .. i .. " evenly spaced") end
+      left = tx + tab:GetWidth() + 8
+    end
+    -- Blizzard's dock lays them out again (its own widths and parents): we follow it.
+    ChatFrame2Tab:SetParent(UIParent)
+    ChatFrame2Tab:SetWidth(120)
+    FCF_DockUpdate()
+    t.eq(ChatFrame2Tab:GetWidth(), #"Combat Log" * 6 + 16, "re-laid out after the dock")
+    t.eq(ChatFrame2Tab:GetParent(), WaiChatHolder.tabs, "back on our strip")
+    -- No dark band: the typing box has no field until you type.
+    t.ok(not ChatFrame1EditBox.waiBorder.fill:IsShown(), "no typing field while nobody types")
+
+    -- Idle fade: everything fades after idleTime with nothing happening; a message, hovering or
+    -- typing brings it back. Driven through the holder's OnUpdate, so the stub's clock (and other
+    -- suites' pending login timers) don't move.
+    local function step(dt, n)
+      for _ = 1, n or 1 do WaiChatHolder.scripts.OnUpdate(WaiChatHolder, dt) end
+    end
+    local function idle() step(1, db.idleTime + 3) step(0.1) end
+    W.fire("CHAT_MSG_SAY", "hi", "Bob", "", "")
+    step(0.1, 3)
+    t.eq(WaiChatHolder:GetAlpha(), 1, "awake after a message")
+    idle()
+    t.eq(WaiChatHolder:GetAlpha(), 0, "tabs (on the holder) faded when idle")
+    t.eq(ChatFrame1:GetAlpha(), 0, "text faded when idle")
+    t.eq(ChatFrame3:GetAlpha(), 0, "docked Party window faded too")
+    t.eq(ChatFrame1EditBox:GetAlpha(), 0, "typing box faded")
+    W.fire("CHAT_MSG_GUILD", "back", "Ann", "", "")
+    step(0.1, 3)
+    t.eq(ChatFrame1:GetAlpha(), 1, "a new message brings it back")
+    idle()
+    WaiChatHolder.IsMouseOver = function() return true end
+    step(0.1, 3)
+    t.eq(ChatFrame1:GetAlpha(), 1, "hovering brings it back")
+    WaiChatHolder.IsMouseOver = nil
+    idle()
+    t.eq(ChatFrame1:GetAlpha(), 0, "faded again")
+    ChatFrame1EditBox.scripts.OnEditFocusGained(ChatFrame1EditBox)
+    ChatFrame1EditBox.HasFocus = function() return true end
+    t.ok(ChatFrame1EditBox.waiBorder.fill:IsShown(), "typing field while typing")
+    step(0.1, 3)
+    t.eq(ChatFrame1EditBox:GetAlpha(), 1, "Enter to type brings it back")
+    idle()
+    t.eq(ChatFrame1:GetAlpha(), 1, "never fades while typing")
+    ChatFrame1EditBox.HasFocus = nil
+    ChatFrame1EditBox.scripts.OnEditFocusLost(ChatFrame1EditBox)
+    E.set("chat.idle", false)
+    idle()
+    t.eq(ChatFrame1:GetAlpha(), 1, "idle fade off: always shown")
+    E.set("chat.idle", true)
 
     -- Tabs: active gold with underline, inactive muted, selecting repaints, unread flashes gold
     local gold, muted = E.C.gold, E.C.muted

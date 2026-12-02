@@ -84,8 +84,11 @@ return {
     t.eq(text, "20%", "worst item drives it")
     t.ok(color and color[1] > 0.9 and color[2] < 0.5, "red under 25%")
 
-    -- The strip shows them
+    -- The strip is off by default (nothing floats at the bottom right); turned on, it shows them.
     M.refresh()
+    t.ok(not WaiInfoInfoStrip:IsShown(), "strip off by default")
+    t.eq(#W.texts("^14g 32s$"), 0, "no gold on screen while off")
+    t.ok(E.set("info.strip.enabled", true), "turn the strip on")
     t.ok(WaiInfoInfoStrip:IsShown(), "strip shown")
     t.eq(#W.texts("^14g 32s$"), 1, "gold on screen")
     t.eq(#W.texts("^20%%$"), 1, "durability on screen")
@@ -186,7 +189,7 @@ return {
     t.ok(not WaiInfoInfoStrip:IsShown(), "strip off")
     -- Back to the defaults key by key (E.resetProfile would re-run every other part too).
     for k, v in pairs(E.defaults.info) do t.ok(E.set("info." .. k, v), "reset " .. k) end
-    t.ok(WaiInfoInfoStrip:IsShown() and not WaiInfoXPBar:IsShown(), "reset re-applies")
+    t.ok(not WaiInfoInfoStrip:IsShown() and not WaiInfoXPBar:IsShown(), "reset re-applies")
     restore()
   end,
 }

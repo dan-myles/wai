@@ -486,6 +486,10 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     dressup = { panel("DressUpFrame") },
     bags = { call("OpenAllBags") },
     map = { function() ns.worldmap.open() end, call("ToggleWorldMap") },
+    -- wai's map on a fixed place, wherever the player is: Elwynn Forest framed, and Goldshire at street
+    -- level (the minimap tiles mixed in).
+    waimap = { function() ns.worldmap.open(1429) end },
+    waimapdeep = { function() ns.worldmap.open(1429, 42, 65) end },
 }
 
 local function devAnswer(id, text)

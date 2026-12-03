@@ -51,6 +51,8 @@ export const WINDOWS = [
   "dressup",
   "bags",
   "map",
+  "waimap",
+  "waimapdeep",
 ] as const
 
 export const REGIONS = [

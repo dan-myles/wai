@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.85 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- For coding agents: `wai dev open waimap` shows wai's map on Elwynn Forest and `waimapdeep` zooms it
+  to street level over Goldshire, wherever the player is, so map work can be checked in game.
+
 ## 0.9.4-nightly.84 (2026-12-03)
 
 A `/reload` is enough: no new files.

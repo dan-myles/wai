@@ -18,14 +18,15 @@ local function addAuras(b)
 end
 
 -- The player's and pet's plates ---------------------------------------------------------------------
--- Either side of the minimap, over the action bars (HUD.md, "Design"): your round portrait (level on
--- a badge) at the outer end of a name row over a 20-tall health bar with the numbers inside; your
--- power mirrored on the right, under your pet's row, with your pet's round portrait (its ring is its
--- mood, two thin bars under it are its health and focus) at that plate's outer end.
+-- Either side of the minimap, over the action bars (HUD.md, "Design"). Left: your portrait in wai's
+-- bevelled frame (level on a badge) beside your name over a 20-tall health bar with the numbers
+-- inside, and under it your pet as a second, slimmer bar with its own small portrait (its frame
+-- tinted by its mood). Right, level with them: your experience over your power bar, and your pet's
+-- command and autocasts under it.
 
 local CL = E.cluster
-local NAME_H, BAR_H = 16, 20
-local PLATE_H = NAME_H + 4 + BAR_H
+local NAME_H, BAR_H, PET_H, GAP = 16, 20, 12, 4
+local PLATE_H = NAME_H + GAP + BAR_H + GAP + PET_H
 local PORTRAIT = 46
 
 -- Text above a frame's children: its own frame, so nothing draws over it.
@@ -64,15 +65,31 @@ local function badges(self, event)
     self.resting:SetShown(conf.resting and not fighting and IsResting() == true)
 end
 
+-- "31% to 35 · 12% rested" over the power bar; blank at the level cap.
+local function experience(self)
+    local fs = self.xpText
+    if not fs then return end
+    local cur, max = plain(UnitXP and UnitXP("player")), plain(UnitXPMax and UnitXPMax("player"))
+    local level = plain(UnitLevel("player")) or 0
+    local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or MAX_PLAYER_LEVEL or 60
+    if not (cur and max and max > 0) or level >= cap then return fs:SetText("") end
+    local text = ("%d%% to %d"):format(math.floor(cur / max * 100), level + 1)
+    local rested = plain(GetXPExhaustion and GetXPExhaustion())
+    if rested and rested > 0 then
+        local c = E.colors.rested
+        text = text .. "  |cff" .. M.hexOf(c[1], c[2], c[3]) .. ("%d%% rested"):format(math.floor(rested / max * 100)) .. "|r"
+    end
+    fs:SetText(text)
+end
+
 local function buildPlayer()
     local b = M.button("player", "player", "WaiUnitPlayer", UIParent, false)
     b.always = true
     b:SetSize(CL.width, PLATE_H)
     b.health = E.vital(b, 12)
-    b.health.rim:SetPoint("BOTTOMLEFT")
-    b.health.rim:SetPoint("BOTTOMRIGHT")
+    b.health.rim:SetPoint("TOPLEFT", 0, -(NAME_H + GAP))
+    b.health.rim:SetPoint("TOPRIGHT", 0, -(NAME_H + GAP))
     b.health.rim:SetHeight(BAR_H)
-    b.health.tag:SetText("HEALTH")
     b.healthValue, b.healthPercent = b.health.left, b.health.right
     -- Health always reads as health: green, whatever the class colour.
     b.healthColor = function() return E.colors.health end
@@ -88,9 +105,9 @@ local function buildPlayer()
     b.resting = M.chip(top, 8)
     b.resting:SetPoint("LEFT", b.nameText, "RIGHT", 8, 0)
     b.resting:Set("Resting", C.muted, T.alpha(C.panel, 0.8))
-    -- Your face at the plate's outer end, level on its badge.
-    b.portrait = T.portrait(b, PORTRAIT, noop)
-    b.portrait:SetPoint("RIGHT", b, "LEFT", -10, 0)
+    -- Your face at the plate's outer end, beside your name and health; level on its badge.
+    b.portrait = E.frame(T.portrait(b, PORTRAIT, noop))
+    b.portrait:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, 6)
     b.badge = badge(b.portrait, "LEFT")
     b.levelText = b.badge.text
     M.addMark(b, top, 14):SetPoint("CENTER", b.portrait, "TOPLEFT", 6, -6)
@@ -102,6 +119,7 @@ local function buildPlayer()
     M.update(b, M.power, M.POWER)
     M.update(b, function(self) self.portrait:SetShown(M.db.player.portrait ~= false); M.portrait(self, "portrait") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
     M.update(b, badges, { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING" })
+    M.update(b, experience, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION" })
     b:on("PLAYER_LEVEL_UP", M.title)
     addAuras(b)
     M.player = b
@@ -109,19 +127,18 @@ local function buildPlayer()
 
     M.playerCast = M.castbar("player", UIParent, castConf("player"))
     -- Over the minimap and its zone line, between the buff and debuff rows.
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.map + 34 })
+    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.margin + CL.map + 40 })
 end
 
 local function applyPlayer(db)
     local b, conf = M.player, db.player
     local h = conf.bar and conf.barHeight or 0
-    b:SetSize(conf.width, NAME_H + 4 + math.max(h, 14))
+    b:SetSize(conf.width, PLATE_H)
     M.font(b.nameText, conf.nameSize)
     b.health.rim:SetShown(conf.bar)
     b.health.rim:SetHeight(math.max(h, 1))
     M.font(b.health.left, conf.numberSize)
     b.health.right:SetShown(conf.percent)
-    b.health.tag:SetShown(conf.percent and h >= 16)
     M.sizePrediction(b, conf.width, h)
     b.auras.width = conf.width
     b.auras:SetWidth(conf.width)
@@ -130,10 +147,10 @@ local function applyPlayer(db)
 end
 
 -- Pet ---------------------------------------------------------------------------------------------------
--- What a hunter glances at: its round portrait at the power plate's outer end (the ring is its mood,
--- a health line and a focus line under it), its name and level over your power bar, and its command
--- and autocasts in words at the row's far end ("Passive · Growl"; an autocast that's off in grey).
--- Dead and "No pet" say so in words.
+-- Your pet is a second bar under your health: its name and level inside on the left, its percent on
+-- the right, a focus line along its foot, and a small portrait at its outer end whose frame is its
+-- mood (green happy, yellow content, red unhappy). Its command and autocasts sit level with it on the
+-- power side ("Passive · Growl"; an autocast that's off in grey). Dead and "No pet" say so.
 
 local MOOD = {
     { E.colors.reaction[1], "Unhappy", "It deals 75% damage and may run away. Feed it." },
@@ -141,7 +158,8 @@ local MOOD = {
     { E.colors.health, "Happy", "It deals 125% damage." },
 }
 local STANCES = { PET_MODE_AGGRESSIVE = "Aggressive", PET_MODE_DEFENSIVE = "Defensive", PET_MODE_PASSIVE = "Passive", PET_MODE_ASSIST = "Assist" }
-local PIPS = 2
+local PIPS = 3
+local PET_GREEN = { 0.25, 0.62, 0.36 } -- a deeper green than yours, so the two never read as one
 
 local function mood()
     if not (M.db.pet.happiness and GetPetHappiness) then return nil end
@@ -175,9 +193,13 @@ local function strip(self)
     local ring = m and m[1] or C.goldSoft
     self.portrait.ring:SetVertexColor(ring[1], ring[2], ring[3])
     local dead = plain(UnitIsDead("pet")) == true
-    self.dead:SetShown(dead)
-    self.levelText:SetShown(not dead)
     self.portrait.art:SetDesaturated(dead)
+    -- Name and level inside the bar; "Dead" in place of the percent.
+    local name = plain((UnitName("pet"))) or ""
+    local level = plain(UnitLevel("pet"))
+    self.health.left:SetText(name .. ((level and level > 0) and ("  |cff9298a3" .. level .. "|r") or ""))
+    self.dead:SetShown(dead)
+    self.health.right:SetShown(not dead)
     local stance, pips = petActions()
     local parts = {}
     if stance then parts[#parts + 1] = "|cff" .. M.hexOf(C.muted[1], C.muted[2], C.muted[3]) .. stance.name .. "|r" end
@@ -194,48 +216,35 @@ local function petFocus(self)
     M.paint(self.focus, M.powerColor("pet"))
 end
 
--- A hairline bar under the pet's portrait.
-local function thin(parent, h)
-    local bar = E.bar(parent, { sheen = false, border = false })
-    bar:SetHeight(h)
-    return bar
-end
-
 local function buildPet()
-    local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
-    block:SetSize(CL.width, PLATE_H)
-    -- The pet's row is a secure unit button over the power bar; its portrait hangs off the outer end.
-    local b = M.button("pet", "pet", "WaiUnitPet", block)
-    b:SetPoint("TOPLEFT", block, "TOPLEFT")
-    b:SetPoint("TOPRIGHT", block, "TOPRIGHT")
-    b:SetHeight(NAME_H)
-    b.nameText = E.text(b, "display", 13, C.gold)
-    b.nameText:SetPoint("LEFT", 1, 0)
-    b.nameText:SetWordWrap(false)
-    b.levelText = E.text(b, "display", 11, C.muted)
-    b.levelText:SetPoint("LEFT", b.nameText, "RIGHT", 5, 0)
-    b.dead = E.text(b, "display", 11, C.red)
-    b.dead:SetPoint("LEFT", b.nameText, "RIGHT", 6, 0)
+    local p = M.player
+    -- The pet's bar is its own secure unit button (click targets your pet) under your health.
+    local b = M.button("pet", "pet", "WaiUnitPet", p)
+    b:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT")
+    b:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT")
+    b:SetHeight(PET_H)
+    b.health = E.vital(b, 10)
+    b.health.rim:SetAllPoints(b)
+    b.healthPercent = b.health.right
+    b.healthColor = function() return PET_GREEN end
+    b.focus = E.bar(b.health, { sheen = false, border = false })
+    b.focus:SetPoint("BOTTOMLEFT", b.health.rim, "BOTTOMLEFT", 1, 1)
+    b.focus:SetPoint("BOTTOMRIGHT", b.health.rim, "BOTTOMRIGHT", -1, 1)
+    b.focus:SetHeight(2)
+    b.focus:SetFrameLevel(b.health:GetFrameLevel() + 2)
+    b.dead = E.text(b.health.top, "display", 10, C.red)
+    b.dead:SetPoint("RIGHT", b.health.rim, "RIGHT", -7, 0)
     b.dead:SetText("Dead")
     b.dead:Hide()
-    b.tags = E.text(b, "medium", 10, C.muted)
-    b.tags:SetPoint("RIGHT", b, "RIGHT", -1, 0)
-    b.tags:SetJustifyH("RIGHT")
-    b.portrait = T.portrait(b, 40, noop)
-    b.portrait:SetPoint("LEFT", block, "RIGHT", 10, 3)
-    b.health = thin(b, 3)
-    b.health:SetPoint("TOPLEFT", b.portrait, "BOTTOMLEFT", 2, -3)
-    b.health:SetPoint("TOPRIGHT", b.portrait, "BOTTOMRIGHT", -2, -3)
-    b.focus = thin(b, 2)
-    b.focus:SetPoint("TOPLEFT", b.health, "BOTTOMLEFT", 0, -1)
-    b.focus:SetPoint("TOPRIGHT", b.health, "BOTTOMRIGHT", 0, -1)
+    -- Under the right half of your portrait, clear of your level badge on its left.
+    b.portrait = E.frame(T.portrait(b, 24, noop))
+    b.portrait:SetPoint("RIGHT", b, "LEFT", -10, -2)
     b.auras = M.auras(b, "pet", auraConf("pet"), { grow = "RIGHT", up = true, width = CL.width })
-    b.auras:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 6)
+    b.auras:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -4)
     M.update(b, M.health, M.HEALTH)
     M.update(b, petFocus, M.POWER)
-    M.update(b, M.title, M.NAME)
     M.update(b, function(self) self.portrait:SetShown(M.db.pet.portrait); M.portrait(self, "portrait") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
-    M.update(b, strip, { "UNIT_HAPPINESS", "PET_UI_UPDATE", "PET_BAR_UPDATE", "UNIT_FLAGS" })
+    M.update(b, strip, { "UNIT_HAPPINESS", "PET_UI_UPDATE", "PET_BAR_UPDATE", "UNIT_FLAGS", "UNIT_NAME_UPDATE", "UNIT_LEVEL" })
     b:on("UNIT_PET", function(self) self:Refresh() end, "player")
     -- The unit tooltip, plus its mood, command and autocasts.
     b:HookScript("OnEnter", guard(function()
@@ -243,8 +252,8 @@ local function buildPet()
         local m = mood()
         if m then GameTooltip:AddLine(m[2] .. ". " .. m[3], m[1][1], m[1][2], m[1][3], true) end
         if b.stance then GameTooltip:AddLine(b.stance.name .. ": what it does when you fight.", C.muted[1], C.muted[2], C.muted[3], true) end
-        for _, p in ipairs(b.autocasts or {}) do
-            GameTooltip:AddLine(p.name .. (p.on and ": autocast on" or ": autocast off") .. " (right-click it on the pet bar to change).", C.muted[1], C.muted[2], C.muted[3], true)
+        for _, a in ipairs(b.autocasts or {}) do
+            GameTooltip:AddLine(a.name .. (a.on and ": autocast on" or ": autocast off") .. " (right-click it on the pet bar to change).", C.muted[1], C.muted[2], C.muted[3], true)
         end
         GameTooltip:AddLine("Your pet's bar shows while you point here.", C.subtle[1], C.subtle[2], C.subtle[3], true)
         GameTooltip:Show()
@@ -253,15 +262,11 @@ local function buildPet()
     M.pet = b
 
     -- Hunters and warlocks without their pet see that it's gone (dismissed, or dead and gone).
-    b.none = CreateFrame("Frame", nil, block)
+    b.none = CreateFrame("Frame", nil, p)
     b.none:SetAllPoints(b)
-    b.none.ring = b.none:CreateTexture(nil, "ARTWORK")
-    b.none.ring:SetTexture(T.RING)
-    b.none.ring:SetSize(40, 40)
-    b.none.ring:SetPoint("LEFT", block, "RIGHT", 10, 3)
-    E.paint(b.none.ring, C.lineStrong)
-    b.none.text = E.text(b.none, "display", 12, C.subtle)
-    b.none.text:SetPoint("LEFT", 1, 0)
+    b.none.box = E.border(b.none, T.alpha(C.lineStrong, 0.7), T.alpha(C.inset, 0.6))
+    b.none.text = E.text(b.none, "display", 10, C.subtle)
+    b.none.text:SetPoint("LEFT", 7, 0)
     b.none.text:SetText("No pet")
     b:HookScript("OnShow", function() b.none:Hide() end)
     b:HookScript("OnHide", guard(function()
@@ -270,25 +275,31 @@ local function buildPet()
     end))
     b.none:Hide()
 
-    -- The player's power, mirroring health across the minimap; the player button drives it, so it
-    -- shows with or without a pet.
-    local p = M.player
+    -- Right of the minimap, level with the left plate: experience over your power bar (the player
+    -- button drives it, so it shows with or without a pet), then the pet's command and autocasts.
+    local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
+    block:SetSize(CL.width, PLATE_H)
+    local top = textLayer(block)
+    p.xpText = E.text(top, "medium", 10, C.muted)
+    p.xpText:SetPoint("TOPLEFT", block, "TOPLEFT", 1, -3)
     p.power = E.vital(block, 12)
-    p.power.rim:SetPoint("BOTTOMLEFT")
-    p.power.rim:SetPoint("BOTTOMRIGHT")
+    p.power.rim:SetPoint("TOPLEFT", 0, -(NAME_H + GAP))
+    p.power.rim:SetPoint("TOPRIGHT", 0, -(NAME_H + GAP))
     p.power.rim:SetHeight(BAR_H)
-    p.powerValue, p.powerPercent, p.powerTag = p.power.left, p.power.right, p.power.tag
+    p.powerValue, p.powerPercent = p.power.left, p.power.right
     p.powerPercentBare = true
     p.powerPercentColored = true
     p.powerMode = function() return M.db.pet.powerText end
+    b.tags = E.text(top, "medium", 10, C.muted)
+    b.tags:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT", 1, 1)
     M.petBlock = block
-    E.mover(block, "Pet", "Pet and power", { "BOTTOMLEFT", "BOTTOM", CL.side, CL.info })
+    E.mover(block, "Pet", "Power and pet", { "BOTTOMLEFT", "BOTTOM", CL.side, CL.info })
 end
 
 local function applyPet(db)
     local conf, b, block, p = db.pet, M.pet, M.petBlock, M.player
     local h = db.player.bar and db.player.barHeight or 0
-    block:SetSize(conf.width, NAME_H + 4 + math.max(h, 14))
+    block:SetSize(conf.width, PLATE_H)
     b.auras.width = conf.width
     b.auras:SetWidth(conf.width)
     M.watch(b, conf.enabled)
@@ -296,7 +307,6 @@ local function applyPet(db)
     p.power.rim:SetHeight(math.max(h, 1))
     M.font(p.power.left, conf.powerSize)
     p.powerPercent:SetShown(conf.power and conf.powerPercent)
-    p.power.tag:SetShown(conf.power and h >= 16)
 end
 
 -- Target -----------------------------------------------------------------------------------------------------
@@ -359,7 +369,7 @@ end
 local function buildTarget()
     local b = M.button("target", "target", "WaiUnitTarget")
     b:SetSize(310 + TPORTRAIT + 12, 64)
-    b.portrait = T.portrait(b, TPORTRAIT, noop)
+    b.portrait = E.frame(T.portrait(b, TPORTRAIT, noop))
     b.portrait:SetPoint("TOPLEFT", 0, 0)
     b.badge = badge(b.portrait, "LEFT")
     b.levelText = b.badge.text
@@ -451,7 +461,7 @@ end
 local function buildToT()
     local b = M.button("targettarget", "targettarget", "WaiUnitTargetTarget", UIParent, false)
     b:SetSize(136, 40)
-    b.portrait = T.portrait(b, 34, noop)
+    b.portrait = E.frame(T.portrait(b, 34, noop))
     b.portrait:SetPoint("LEFT", 0, 0)
     b.label = E.text(b, "medium", 8, C.subtle)
     b.label:SetPoint("TOPLEFT", 42, -2)

@@ -187,6 +187,13 @@ Always-on frames outside Edit Mode:
 | `TotemFrame`, combo points | Replace | overhaul (units) |
 | Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
 
+## Art (tools/hud_art.lua)
+
+The HUD's own textures are generated, never drawn by hand: `luajit tools/hud_art.lua` writes
+`media/vital.tga` (bar fill), `media/frame.tga` (portrait frame) and `hud/maps/media/rim.tga`
+(minimap rim). They're white with the shading in brightness and alpha, so the game tints them. New
+or regenerated textures need a full client restart.
+
 ## Layout renderer (test/render.lua)
 
 Eyes for when the game isn't open. `luajit test/render.lua . [--size 1920x1080] [--scale 0.71]
@@ -269,21 +276,24 @@ default position there derives from it, so parts line up and can't drift into ea
   reads as its own bar. Bars 3/4 from 14 up, bars 1/2 at 90, the health and power bars at 166; the
   160 minimap sits on the same 14 baseline, as tall as the two blocks; everything beside it starts
   100 from the centre.
-- **The minimap** stands alone: map art fills a round mask that sits right on a gold rim, over a
-  dark band and a soft shadow, with an inner shade at the edge so the map looks set in. The
+- **The minimap** stands alone: map art fills a round mask whose edge sits in the dark channel of
+  wai's rim (`hud/maps/media/rim.tga`: a bevelled gold ring with diamond marks at the compass points),
+  over a soft shadow, with an inner shade at the edge so the map looks set in. The
   client's own frame round the map (its backdrop and any art on Minimap) is removed. No wai button:
   the chat has its key and settings `/wai`. The zone and clock are a quiet line over the rim.
 - **Plates.** Health over the left action bars, power over the right, each a 20-tall `E.vital` bar
-  as wide as the bars under it: a black-rimmed dark track, the fill with a gloss on top, a shade
-  under it and a bright edge where it ends, the numbers inside on the left (maximum muted) and
-  "HEALTH" / "MANA" plus the percent on the right. Health is always green (class colours read as
-  mana for some classes). Your round portrait sits at the left plate's outer end, your level on its
-  badge, your name (class colour) over the bar.
-- **The pet** mirrors you: its round portrait at the power plate's outer end, its ring its mood
-  (green, yellow, red; the tooltip says what it means), a health line and a focus line under it; its
-  name and level over your power bar, and its command and autocasts in words at the row's far end
-  ("Passive · Growl", one that's off in grey). "Dead" and "No pet" say so. The pet bar stays hidden
-  until you point at its row or its spot; its keys always work.
+  as wide as the bars under it: a black-rimmed dark track, the fill in wai's bevelled bar texture
+  (`media/vital.tga`) with a bright edge where it ends, the numbers inside on the left (maximum
+  muted) and the percent on the right; no "HEALTH" words, the colour and side say it. Health is
+  always green (class colours read as mana for some classes). Your portrait sits at the left
+  plate's outer end in wai's bevelled frame (`media/frame.tga`, `E.frame`), your level on its
+  badge, your name (class colour) over the bar; your experience sits over the power bar.
+- **The pet** is a second, slimmer (12) bar under your health, in a deeper green: its name and level
+  inside, the percent at the end, a focus line along its foot, and a small framed portrait whose
+  frame is its mood (green, yellow, red; the tooltip says what it means). Its command and autocasts
+  sit level with it under your power bar ("Passive · Growl", one that's off in grey). "Dead" and
+  "No pet" say so. The pet bar stays hidden until you point at the pet's bar or its spot; its keys
+  always work.
 - **Target** (top centre): a 54 portrait with a level badge in the difficulty colour, the name in its
   class or reaction colour, ELITE and HORDE / ALLIANCE chips, a muted line ("Level 35 · Night Elf
   Hunter · targeting you", the last in red), a 22-tall vital bar with the numbers inside and a slim

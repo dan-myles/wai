@@ -276,8 +276,9 @@ function M:BuildMinimap()
     holder:SetFrameStrata("LOW")
     holder:SetSize(self.db.size, self.db.size)
     self.holder = holder
-    -- The frame is discs under the map, each a little wider: a soft shadow, a dark band, then a gold
-    -- rim that the map's edge sits right on. The slate disc shows while map tiles load.
+    -- The frame: a soft shadow under everything, a slate disc while map tiles load, and wai's rim
+    -- (tools/hud_art.lua: a dark channel the map's edge sits in, a bevelled gold ring, diamond marks
+    -- at the compass points) on top of the map's edge.
     local function disc(sub, color)
         local t = holder:CreateTexture(nil, "BACKGROUND", nil, sub)
         t:SetTexture(MASK)
@@ -286,8 +287,6 @@ function M:BuildMinimap()
         return t
     end
     holder.shadow = { disc(-8, T.alpha(C.shadow, 0.18)), disc(-8, T.alpha(C.shadow, 0.28)) }
-    holder.band = disc(-7, T.alpha(C.bg, 0.96))
-    holder.ring = disc(-6, T.alpha(C.goldSoft, 0.9))
     holder.back = disc(-5, C.bg)
 
     Minimap:SetParent(holder)
@@ -325,6 +324,10 @@ function M:BuildMinimap()
     overlay.shade:SetTexture(MEDIA .. "shade.tga")
     overlay.shade:SetAllPoints()
     overlay.shade:SetVertexColor(0, 0, 0, 1)
+    holder.ring = overlay:CreateTexture(nil, "BORDER")
+    holder.ring:SetTexture(MEDIA .. "rim.tga")
+    holder.ring:SetPoint("CENTER", Minimap, "CENTER")
+    E.paint(holder.ring, C.goldSoft)
     buildChip()
     coords = E.text(overlay, "regular", 10, C.text, { outline = true })
     coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 14)
@@ -357,10 +360,11 @@ function M:UpdateMinimap()
     local s = db.size
     holder:SetSize(s, s)
     Minimap:SetSize(s, s)
-    holder.shadow[1]:SetSize(s + 22, s + 22)
-    holder.shadow[2]:SetSize(s + 14, s + 14)
-    holder.band:SetSize(s + 8, s + 8)
-    holder.ring:SetSize(s + 3, s + 3)
+    -- The rim's channel starts at 0.875 of its radius (tools/hud_art.lua): that's the map's edge.
+    local rim = math.floor(s / 0.875 + 0.5)
+    holder.shadow[1]:SetSize(rim + 16, rim + 16)
+    holder.shadow[2]:SetSize(rim + 8, rim + 8)
+    holder.ring:SetSize(rim, rim)
     holder.back:SetSize(s, s)
     -- The client redraws the map at a new size on the next zoom change.
     if holder.size ~= s and Minimap.GetZoom and Minimap.SetZoom then
@@ -374,7 +378,7 @@ function M:UpdateMinimap()
 
     -- Just over the map's rim.
     chip:ClearAllPoints()
-    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, 9)
+    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, math.floor(db.size * (1 / 0.875 - 1) / 2) + 6)
     M.updateChip()
     M.updateCoords()
 

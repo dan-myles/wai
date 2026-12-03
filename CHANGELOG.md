@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.4-nightly.42 (2026-12-02)
+
+**Restart the game client fully**: this adds wai's own art (the bar texture, the portrait frame and
+the minimap rim). Until then the bars and frames fall back to blank.
+
+- Your pet is a second, slimmer bar right under your health: its name and level inside, its percent
+  at the end, a focus line along its foot and a small portrait whose frame is its mood. Its command
+  and autocasts sit level with it under your power bar; your experience ("30% to 35 · 12% rested")
+  sits over the power bar.
+- No more HEALTH and MANA words in the bars: the colours, sides and percentages say it.
+- wai's own art: health and power fill with a bevelled bar texture, portraits sit in a bevelled gold
+  frame, and the minimap has a bevelled gold rim with diamond marks at north, east, south and west.
+
 ## 0.9.4-nightly.41 (2026-12-02)
 
 `/reload` is enough.

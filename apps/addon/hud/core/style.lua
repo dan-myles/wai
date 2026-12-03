@@ -9,6 +9,8 @@ local px = T.px
 
 E.media = {
     bar = T.SOLID,
+    vital = T.MEDIA .. "vital.tga", -- tools/hud_art.lua: the health and power fill
+    frame = T.MEDIA .. "frame.tga", -- tools/hud_art.lua: the bevelled portrait frame
     font = "Fonts\\FRIZQT__.TTF",
 }
 
@@ -315,9 +317,9 @@ function E.hover(b, color)
 end
 
 -- A vital bar (health, power): a soft shadow, a black hairline rim round a dark track with a little
--- depth, the fill with a gloss on its top half, a shade on its bottom and a bright edge where it ends,
--- and text inside: bar.left (the numbers), bar.right (the percent) and bar.tag (what it is, muted,
--- just before the percent). Returns the StatusBar; size and place bar.rim.
+-- depth, the fill in wai's bevelled bar texture with a bright edge where it ends, and text inside:
+-- bar.left (the numbers), bar.right (the percent) and bar.tag (optional, muted, before the percent).
+-- Returns the StatusBar; size and place bar.rim.
 function E.vital(parent, size)
     size = size or 12
     local p = px()
@@ -329,23 +331,14 @@ function E.vital(parent, size)
     track:SetPoint("TOPLEFT", p, -p)
     track:SetPoint("BOTTOMRIGHT", -p, p)
     T.gradient(track, "VERTICAL", T.alpha(C.inset, 1), T.alpha(C.panel, 1))
+    -- The fill is wai's own texture (a lip, a glossy top half, a deeper lower half), tinted.
     local bar = CreateFrame("StatusBar", nil, rim)
-    bar:SetStatusBarTexture(E.media.bar)
+    bar:SetStatusBarTexture(E.media.vital)
     bar:SetPoint("TOPLEFT", p, -p)
     bar:SetPoint("BOTTOMRIGHT", -p, p)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(1)
     local fill = bar:GetStatusBarTexture()
-    local gloss = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-    gloss:SetTexture(T.SOLID)
-    gloss:SetPoint("TOPLEFT", fill, "TOPLEFT")
-    gloss:SetPoint("BOTTOMRIGHT", fill, "RIGHT")
-    T.gradient(gloss, "VERTICAL", { 1, 1, 1, 0.06 }, { 1, 1, 1, 0.26 })
-    local shade = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-    shade:SetTexture(T.SOLID)
-    shade:SetPoint("TOPLEFT", fill, "LEFT")
-    shade:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
-    T.gradient(shade, "VERTICAL", { 0, 0, 0, 0.34 }, { 0, 0, 0, 0 })
     local edge = bar:CreateTexture(nil, "ARTWORK", nil, 3)
     edge:SetTexture(T.SOLID)
     edge:SetVertexColor(1, 1, 1, 0.55)
@@ -374,4 +367,12 @@ function E.vital(parent, size)
     bar.tag:SetJustifyH("RIGHT")
     bar.rim, bar.top = rim, top
     return bar
+end
+
+-- Puts wai's bevelled frame (tools/hud_art.lua) on a T.portrait, in place of the flat ring.
+function E.frame(portrait, color)
+    color = color or C.goldSoft
+    portrait.ring:SetTexture(E.media.frame)
+    portrait.ring:SetVertexColor(color[1], color[2], color[3])
+    return portrait
 end

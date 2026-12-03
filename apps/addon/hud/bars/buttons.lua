@@ -91,6 +91,12 @@ local function keyFor(b, s)
     return key
 end
 
+-- The key bound to a skinned button, or nil.
+function M.keyOf(b)
+    local s = state[b]
+    return s and keyFor(b, s) or nil
+end
+
 function M.keys()
     if not M.db then return end
     for b, s in pairs(state) do

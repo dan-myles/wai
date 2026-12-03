@@ -227,6 +227,8 @@ return {
     end
     eq(CL.row1 - CL.row2, CL.height + CL.layer, "bar 1's block just above bar 3's")
     ok(CL.row1 + CL.height <= CL.margin + CL.map, "the blocks stand within the minimap's height")
+    -- By slot: Blizzard's button numbers, 1-6 over 7-12.
+    E.set("bars.order", "slots")
     for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton" }) do
       for i = 1, 12 do
         local _, rel, _, x, y = _G[prefix .. i]:GetPoint(1)
@@ -235,6 +237,42 @@ return {
         ok(rel and rel:GetName():match("^WaiBar"), prefix .. i .. " on its wai bar")
       end
     end
+    -- By key (the default): the player's own bindings decide. These are the real ones that read as
+    -- "scrambled" in game: keys bound by position under Blizzard's bottom-up Edit Mode grid, so key 1
+    -- points at button 7 and SHIFT-1 at bar 2's button 9.
+    E.set("bars.order", "keys")
+    local saved = {}
+    for k, v in pairs(W.bindings) do saved[k] = v end
+    for k in pairs(W.bindings) do W.bindings[k] = nil end
+    local real = { "7", "8", "9", "10", "11", "12", "1", "2", "3", "4", "5", "6" }
+    local keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "NUMPADPLUS", "NUMPADMINUS" }
+    local shift = { "9", "10", "11", "12", "5", "6", "7", "8", "1", "2", "3", "4" }
+    for i, key in ipairs(keys) do
+      W.bindings[key] = "ACTIONBUTTON" .. real[i]
+      W.bindings["SHIFT-" .. key] = "MULTIACTIONBAR1BUTTON" .. shift[i]
+    end
+    W.fire("UPDATE_BINDINGS")
+    W.tick(0.01)
+    for i, key in ipairs(keys) do
+      local x, y = ((i - 1) % 6) * 36, i <= 6 and 0 or -36
+      local b = _G["ActionButton" .. real[i]]
+      eq(select(4, b:GetPoint(1)), x, "key " .. key .. " at column " .. ((i - 1) % 6 + 1))
+      eq(select(5, b:GetPoint(1)), y, "key " .. key .. " on row " .. (i <= 6 and 1 or 2))
+      local s2 = _G["MultiBarBottomLeftButton" .. shift[i]]
+      eq(select(4, s2:GetPoint(1)), x, "SHIFT-" .. key .. " at column " .. ((i - 1) % 6 + 1))
+      eq(select(5, s2:GetPoint(1)), y, "SHIFT-" .. key .. " on row " .. (i <= 6 and 1 or 2))
+    end
+    eq(M.state[ActionButton7].key:GetText(), "1", "and the label still says the key")
+    eq(M.keyRank("SHIFT-0"), 10, "0 after 9")
+    eq(M.keyRank("MINUS"), 11, "- eleventh")
+    eq(M.keyRank("EQUALS"), 12, "= twelfth")
+    ok(M.keyRank("Q") > 12, "letters after the number row")
+    for k in pairs(W.bindings) do W.bindings[k] = nil end
+    for k, v in pairs(saved) do W.bindings[k] = v end
+    W.fire("UPDATE_BINDINGS")
+    W.tick(0.01)
+    E.set("bars.order", "slots")
+
     -- Bars 5 and 6: columns on the right edge, shown on mouseover.
     for _, name in ipairs({ "Bar5", "Bar6" }) do
       local point, _, rel = E.movers[name]:GetPoint(1)

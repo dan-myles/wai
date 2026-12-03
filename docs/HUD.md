@@ -283,7 +283,9 @@ default position there derives from it, so parts line up and can't drift into ea
   the tooltip says what it means), name, level, a health line over a focus line, then its command and
   autocasts in words ("Defensive · Growl", one that's off in grey). "Dead" and "No pet" say so. The
   pet bar stays hidden until you point at the strip or its spot; its keys always work.
-- **Bars.** Each 12-button bar is a whole 6x2 block on one side, 1-6 over 7-12: bar 1 left, bar 2
+- **Bars.** Each 12-button bar is a whole 6x2 block on one side, laid out by the keys bound to its
+  buttons (1-9, 0, -, = across then down; `bars.order`), because players' keys often point at
+  other slots (bound by position under Blizzard's bottom-up Edit Mode grid); by slot it's 1-6 over 7-12: bar 1 left, bar 2
   (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
   right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
   bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium, ASCII

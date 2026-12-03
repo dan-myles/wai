@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.39 (2026-12-02)
+
+`/reload` is enough.
+
+- Action bars read 1 to = left to right, by your keys. The "scrambled" order was never the layout:
+  wai placed every button in Blizzard's slot order, but your keys had been bound by position under
+  Blizzard's bottom-up Edit Mode grid (key 1 on slot 7, Shift-1 on bar 2's slot 9). Each bar is now
+  laid out in the order of the keys bound to it, so your number row reads across the top row of
+  each block. Action bars → Button order → By slot brings Blizzard's numbering back.
+
 ## 0.9.4-nightly.38 (2026-12-02)
 
 `/reload` is enough.

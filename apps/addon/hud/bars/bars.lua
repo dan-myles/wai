@@ -56,6 +56,7 @@ end
 local VISIBILITY = { { "always", "Always" }, { "mouseover", "On mouseover" }, { "combat", "In combat" }, { "hidden", "Hidden" } }
 
 local defaults = {
+    order = "keys",
     hotkeys = true,
     macros = false,
     cooldownText = true,
@@ -96,6 +97,7 @@ end
 
 local options = {
     { title = "General", rows = {
+        { key = "order", type = "select", values = { { "keys", "By key (1 to =)" }, { "slots", "By slot" } }, label = "Button order", hint = "By key lays each bar out in the order of the keys bound to it, so 1 to = always read left to right. By slot follows Blizzard's button numbers." },
         { key = "hotkeys", type = "toggle", label = "Show key bindings", hint = "Small key labels in each button's corner. Type /wai bind to change keys by pointing at a button." },
         { key = "macros", type = "toggle", label = "Show macro names", hint = "The macro's name along the bottom of its button." },
         { key = "cooldownText", type = "toggle", label = "Cooldown numbers", hint = "Seconds left on a cooldown, over the icon." },
@@ -196,6 +198,42 @@ local function put(bar, b, x, y, size)
     if not (near(w, size) and near(h, size)) then b:SetSize(size, size) end
 end
 
+-- Where a key sorts in a row: 1-9, 0, then - (or numpad +) and = (or numpad -), the number row's
+-- twelve; then numpad digits, F-keys, then anything else. Modifiers don't count: each bar is one
+-- modifier layer.
+local MODS = { ALT = true, CTRL = true, SHIFT = true, META = true }
+local RANK = { ["0"] = 10, MINUS = 11, ["-"] = 11, NUMPADPLUS = 11, EQUALS = 12, ["="] = 12, NUMPADMINUS = 12 }
+function M.keyRank(key)
+    if type(key) ~= "string" or key == "" then return nil end
+    local base = key
+    while true do
+        local mod, rest = base:match("^(%u+)%-(.+)$")
+        if not (mod and MODS[mod]) then break end
+        base = rest
+    end
+    if RANK[base] then return RANK[base] end
+    if base:match("^%d$") then return tonumber(base) end
+    local n = base:match("^NUMPAD(%d)$")
+    if n then return 20 + tonumber(n) end
+    n = base:match("^F(%d+)$")
+    if n then return 40 + tonumber(n) end
+    return 100
+end
+
+-- A bar's buttons in the order they're laid out. By key (the default): the player's own bindings
+-- decide, so a bar reads 1 to = left to right even when the keys point at other slots (players who
+-- bound keys under Blizzard's bottom-up Edit Mode grid have exactly that). Unbound buttons keep
+-- their slot order after the bound ones.
+function M.sequence(bar, n)
+    local list = {}
+    for i = 1, math.min(n, #bar.buttons) do list[i] = bar.buttons[i] end
+    if M.db.order ~= "keys" or not bar.def.action or not M.keyOf then return list end
+    local rank = {}
+    for i, b in ipairs(list) do rank[b] = (M.keyRank(M.keyOf(b)) or 1000) * 100 + i end
+    table.sort(list, function(a, b) return rank[a] < rank[b] end)
+    return list
+end
+
 local function place(bar)
     local db = M.db[bar.def.id]
     local n = shown(bar, db)
@@ -212,16 +250,15 @@ local function place(bar)
         end
         if bar.parent:GetScale() ~= 1 then bar.parent:SetScale(1) end
     end
-    for i, b in ipairs(bar.buttons) do
-        local p = i <= n and points[i]
-        if p then
-            put(bar, b, p[1], p[2], db.size)
-            M.restyle(b, db.size)
-        else
-            -- Parked buttons stay hidden whatever Blizzard's "show bar" settings do to them.
-            M.spot[b] = nil
-            b:SetParent(E.hidden)
-        end
+    for i, b in ipairs(M.sequence(bar, n)) do
+        put(bar, b, points[i][1], points[i][2], db.size)
+        M.restyle(b, db.size)
+    end
+    -- Parked buttons stay hidden whatever Blizzard's "show bar" settings do to them.
+    for i = n + 1, #bar.buttons do
+        local b = bar.buttons[i]
+        M.spot[b] = nil
+        if b:GetParent() ~= E.hidden then b:SetParent(E.hidden) end
     end
 end
 
@@ -507,7 +544,11 @@ local function init()
     M.retire()
     M.hook()
     if M.buildMenus then M.buildMenus() end
-    E.on("UPDATE_BINDINGS", M.keys)
+    E.on("UPDATE_BINDINGS", function()
+        M.keys()
+        -- New keys can mean a new order.
+        if M.db.order == "keys" then M.relayout() end
+    end)
     E.on("PLAYER_REGEN_DISABLED", function()
         M.fighting = true
         M.fadeAll()

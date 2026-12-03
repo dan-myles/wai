@@ -152,8 +152,10 @@ draws it on the `Meter` mover (bottom right, on the cluster's baseline).
   show (GUID, else name), so a new rank slides the same row; plain bars and numbers are eased by
   the meter, secret bars by the client (`Enum.StatusBarInterpolation`), and secret rows (no key)
   stay in place. `motion` off lands everything at once.
-- Controls only show on hover: the title opens the mode menu (`E.menu`), the right side the fights,
-  right-click the actions. Reports go out only on that click, only to the player's group (solo:
+- Hover changes nothing but the controls, inline in the resting type: a caret on the title (the mode
+  menu, `E.menu`), the fight's name on the right (the fights), three dots at the end (the actions;
+  right-click anywhere on the header too). No panel or wash comes up. Always visible unless the
+  player turns on `fade`. Reports go out only on that click, only to the player's group (solo:
   their own chat frame), never in combat.
 
 ## Inventory: Blizzard's HUD with the wai UI on

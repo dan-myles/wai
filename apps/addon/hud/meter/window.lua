@@ -1,12 +1,13 @@
--- The meter's window: minimal at rest (a caps header over a faded gold rule, then one line per player,
--- name and amount over a thin class-coloured bar, no panel), with its controls revealed on hover: the
--- mode menu on the title, recent fights on the right, report and reset on a right-click. A click on a
--- player lists their spells; a click on the header goes back.
+-- The meter's window: minimal (a caps header over a faded gold rule, then one line per player, name
+-- and amount over a thin class-coloured bar, no panel), and it stays that way on hover: only a caret
+-- after the title (the mode menu), the fight's name on the right (recent fights) and three dots at
+-- the end (report, reset, options) ease in, in the same type. A click on a player lists their
+-- spells; a click on the header goes back.
 --
 -- Motion runs from one OnUpdate on the holder that idles when nothing moves: bars glide to their new
 -- length, plain numbers count up, rows slide to a new rank (rows are keyed by who they show), new rows
--- fade in from the right and leaving ones fade out, and the whole meter comes up in combat and fades
--- after. Secret values (in combat) can't be tweened or keyed by us: their bars use the client's own
+-- fade in from the right and leaving ones fade out, and (if the player turns fading on) the whole
+-- meter comes up in combat and fades after. Secret values (in combat) can't be tweened or keyed by us: their bars use the client's own
 -- interpolation and their rows stay in place.
 
 local _, ns = ...
@@ -93,10 +94,6 @@ end
 local function newRow()
     local r = CreateFrame("Button", nil, body)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.wash = T.solid(r, "BACKGROUND", T.alpha(C.gold, 0.05))
-    r.wash:SetPoint("TOPLEFT", -4, 2)
-    r.wash:SetPoint("BOTTOMRIGHT", 4, -2)
-    r.wash:Hide()
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetPoint("TOPLEFT", 0, 0)
     r.rank = E.text(r, "regular", 10, C.subtle)
@@ -124,13 +121,9 @@ local function newRow()
     r.tip:SetPoint("BOTTOM", fill, "BOTTOMRIGHT")
     r:SetScript("OnEnter", function(self)
         if M.db.locked then return end
-        self.wash:Show()
         tooltip(self)
     end)
-    r:SetScript("OnLeave", function(self)
-        self.wash:Hide()
-        GameTooltip:Hide()
-    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnClick", guard(function(self, button)
         if button == "RightButton" then
             if state.drill then return M.back() end
@@ -438,6 +431,21 @@ local function buildHeader()
     header.clock = E.text(header, "regular", 10, C.subtle)
     header.clock:SetPoint("RIGHT", 0, 0)
     header.clock:SetJustifyH("RIGHT")
+    -- The actions: three small dots at the right end, shown on hover (the clock steps aside for them).
+    header.dots = CreateFrame("Button", nil, header)
+    header.dots:SetSize(12, HEADER)
+    header.dots:SetPoint("RIGHT", 0, 0)
+    header.dots:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    header.dots.marks = {}
+    for i = 1, 3 do
+        local d = T.dot(header.dots, 3, C.muted, "OVERLAY")
+        d:SetPoint("CENTER", (i - 2) * 4, 0)
+        header.dots.marks[i] = d
+    end
+    header.dots:SetScript("OnEnter", function(self) for _, d in ipairs(self.marks) do d:SetVertexColor(C.gold[1], C.gold[2], C.gold[3]) end end)
+    header.dots:SetScript("OnLeave", function(self) for _, d in ipairs(self.marks) do d:SetVertexColor(C.muted[1], C.muted[2], C.muted[3]) end end)
+    header.dots:SetScript("OnClick", guard(function(self) M.actions(self) end))
+    header.dots:SetAlpha(0)
     header.segment = E.text(header, "regular", 10, C.muted)
     header.segment:SetPoint("RIGHT", header.clock, "LEFT", -8, 0)
     header.segment:SetJustifyH("RIGHT")
@@ -462,7 +470,8 @@ local function buildHeader()
     header.modeArea:SetPoint("BOTTOMRIGHT", header, "BOTTOM")
     header.segArea = area(function(self) M.segmentMenu(self) end)
     header.segArea:SetPoint("TOPLEFT", header, "TOP")
-    header.segArea:SetPoint("BOTTOMRIGHT")
+    header.segArea:SetPoint("BOTTOMRIGHT", -16, 0)
+    header.dots:SetFrameLevel(header.segArea:GetFrameLevel() + 2)
 end
 
 -- Menus ----------------------------------------------------------------------------------------------
@@ -647,11 +656,17 @@ function M.paintHover()
         local a, b = C.goldDim, C.goldSoft
         header.title:SetTextColor(a[1] + (b[1] - a[1]) * h, a[2] + (b[2] - a[2]) * h, a[3] + (b[3] - a[3]) * h)
     end
-    -- The panel: the player's opacity, lifted to a faint slate while pointed at.
+    -- The dots ease in at the right end and the clock steps aside for them; nothing else changes,
+    -- so pointing at the meter keeps its resting look.
+    header.dots:SetAlpha(h)
+    header.clock:SetPoint("RIGHT", -16 * h, 0)
+end
+
+-- The panel behind it: only ever the player's own opacity (0 by default), never a hover flash.
+function M.paintPanel()
     local a = M.db.opacity
-    local shown = math.max(a, 0.55 * h)
-    bg:SetFill(T.alpha(C.bg, shown))
-    bg:SetBorder(T.alpha(C.line, math.min(1, shown * 1.4)))
+    bg:SetFill(T.alpha(C.bg, a))
+    bg:SetBorder(T.alpha(C.line, math.min(1, a * 1.4)))
 end
 
 -- Build and settings ---------------------------------------------------------------------------------
@@ -664,11 +679,12 @@ function M.layout()
     body:SetScale(db.scale)
     holder:SetSize(w * db.scale, h * db.scale)
     local mouse = not db.locked
-    for _, f in ipairs({ header.modeArea, header.segArea }) do f:EnableMouse(mouse) end
+    for _, f in ipairs({ header.modeArea, header.segArea, header.dots }) do f:EnableMouse(mouse) end
     body:EnableMouseWheel(mouse)
     for _, r in ipairs(live) do r:EnableMouse(mouse) end
     for _, r in ipairs(pool) do r:EnableMouse(mouse) end
     M.paintHover()
+    M.paintPanel()
     if not db.fade then state.alpha = 1 holder:SetAlpha(1) end
 end
 
@@ -690,12 +706,13 @@ function M.build()
     holder:SetFrameStrata("LOW")
     body = CreateFrame("Frame", nil, holder)
     body:SetPoint("TOPLEFT")
-    -- No panel at rest: a soft rounded slate that the hover (or the opacity option) brings up.
+    -- No panel unless the player asks for one (the opacity option); hovering never brings one up.
     local p = CreateFrame("Frame", nil, body)
     p:SetPoint("TOPLEFT", -8, 6)
     p:SetPoint("BOTTOMRIGHT", 8, -4)
     p:SetFrameLevel(math.max(0, (body:GetFrameLevel() or 1) - 1))
     bg = T.box(p, 8, T.alpha(C.bg, 0), T.alpha(C.line, 0))
+    M.panel = p
     buildHeader()
     empty = E.text(body, "regular", 11, C.subtle)
     empty:SetPoint("TOP", 0, -(HEADER + 10))

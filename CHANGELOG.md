@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.51 (2026-12-03)
+
+No restart needed: `/reload` is enough.
+
+- The damage meter stays up: it no longer fades after a fight. Fading is still there in its options
+  (wai UI → Damage meter → Fade out of combat) if you want it.
+- Pointing at the meter keeps it as clean as at rest: no panel comes up behind it. Only its controls
+  ease in, in the same type: a small caret after the title (what it shows), the fight's name on the
+  right (older fights) and three dots at the end (report, reset, options).
+
 ## 0.9.4-nightly.50 (2026-12-03)
 
 A `/reload` is enough: no new files.

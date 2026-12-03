@@ -209,7 +209,29 @@ return {
     t.ok(W.sent[2][1]:find("^1%. "), "ranked lines")
     W.group = nil
 
+    -- Always visible by default; fading is the player's choice
+    W.tick(0.1, 120)
+    t.eq(_G.WaiMeter:GetAlpha(), 1, "no fade unless asked for")
+
+    -- Hover: the dots ease in and the clock steps aside; no panel comes up
+    local panel = {}
+    for _, f in ipairs(W.frames) do
+      if f.kind == "Texture" and f.parent == M.panel then panel[#panel + 1] = f end
+    end
+    _G.WaiMeter.IsMouseOver = function() return true end
+    W.tick(0.05, 30)
+    t.eq(M.header.dots:GetAlpha(), 1, "actions dots on hover")
+    t.ok(#panel > 0, "found the panel")
+    for _, tex in ipairs(panel) do t.eq(tex.color[4], 0, "no panel on hover") end
+    _G.WaiMeter.IsMouseOver = nil
+    W.tick(0.05, 30)
+    t.eq(M.header.dots:GetAlpha(), 0, "dots go with the pointer")
+    M.header.dots.scripts.OnClick(M.header.dots)
+    t.ok(_G.WaiHudMenu:IsShown(), "dots open the actions")
+    E.closeMenu()
+
     -- Fade out of combat, back in combat
+    E.set("meter.fade", true)
     E.set("meter.fadeDelay", 1)
     W.tick(0.1, 80)
     t.ok(math.abs(_G.WaiMeter:GetAlpha() - M.db.fadeAlpha) < 0.02, "fades when idle")

@@ -50,7 +50,7 @@ local M = E.module("meter", {
         mode = "DamageDone", segment = "current", autoCurrent = true,
         rows = 5, width = 220, scale = 1, textSize = 11, thickness = 3,
         opacity = 0, icons = false, rank = true, rate = true, percent = false,
-        fade = true, fadeAlpha = 0.25, fadeDelay = 8, motion = true, locked = false,
+        fade = false, fadeAlpha = 0.25, fadeDelay = 8, motion = true, locked = false,
     },
     options = {
         { title = "Meter", rows = {
@@ -71,7 +71,7 @@ local M = E.module("meter", {
         } },
         { title = "Look", rows = {
             { key = "opacity", type = "range", min = 0, max = 1, step = 0.05, label = "Background",
-                hint = "A panel behind the bars; 0 leaves just the bars, with a faint one while you point at it." },
+                hint = "A panel behind the bars; 0 leaves just the bars." },
             { key = "icons", type = "toggle", label = "Class icons" },
             { key = "rank", type = "toggle", label = "Rank numbers" },
             { key = "rate", type = "toggle", label = "Per second", hint = "DPS or HPS beside each total." },

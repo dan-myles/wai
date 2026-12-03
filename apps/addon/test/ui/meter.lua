@@ -75,6 +75,10 @@ return {
     t.eq(you.amount:GetText(), "12.4K", "amount abbreviated")
     t.eq(you.rate:GetText(), "310", "per second beside it")
     t.ok(you.y < war.y and war.y < pri.y, "ranked top to bottom")
+    local step = M.db.textSize + 5 + M.db.thickness + 6
+    t.eq(pri.y, (M.db.rows - 1) * step, "the list hugs the bottom edge")
+    local top3 = (M.db.rows - 3) * step
+    t.eq(M.state.top, top3, "the header sits right over it")
     t.eq(you.bar:GetValue(), 1, "the top bar fills")
     t.ok(math.abs(war.bar:GetValue() - 9800 / 12400) < 0.01, "others in proportion")
 
@@ -82,10 +86,10 @@ return {
     W.meter.sources[3].totalAmount = 20000
     refresh()
     t.ok(pri.val > 3100 and pri.val < 20000, "the number counts up rather than jumping")
-    t.ok(pri.y > 0, "the row is still sliding up")
+    t.ok(pri.y > top3, "the row is still sliding up")
     settle(80)
     t.eq(row("Elune"), pri, "the same row follows the player")
-    t.eq(pri.y, 0, "and lands at the top")
+    t.eq(pri.y, top3, "and lands at the top")
     t.eq(pri.amount:GetText(), "20.0K", "number settles on the total")
     t.ok(math.abs(you.bar:GetValue() - 12400 / 20000) < 0.01, "the old leader's bar shrinks to its share")
 
@@ -96,6 +100,8 @@ return {
     t.ok(mage and mage.a < 1, "new row starts faded")
     settle(80)
     t.eq(mage.a, 1, "and fades in")
+    t.eq(M.state.top, top3 - step, "a fourth player grows the list upward")
+    t.eq(mage.y, (M.db.rows - 1) * step, "and the bottom stays put")
     table.remove(W.meter.sources, 4)
     refresh()
     settle(80)
@@ -105,7 +111,7 @@ return {
     E.set("meter.motion", false)
     W.meter.sources[2].totalAmount = 30000
     refresh()
-    t.eq(row("Brannock").y, 0, "no motion: straight to the new rank")
+    t.eq(row("Brannock").y, top3, "no motion: straight to the new rank")
     table.insert(W.meter.sources, src("Tamsin", "MAGE", 500, 20, "Player-1-0004"))
     refresh()
     t.eq(row("Tamsin"):GetAlpha(), 1, "no motion: a new row shows at once")

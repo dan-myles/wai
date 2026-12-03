@@ -142,7 +142,8 @@ call is pcall'd and secret-checked.
 
 wai's own meter over `C_DamageMeter` (the combat log is closed to addons; it's the data behind
 Blizzard's meter). `data.lua` reads sessions, sources and spells and owns the options; `window.lua`
-draws it on the `Meter` mover (bottom right, on the cluster's baseline).
+draws it on the `Meter` mover, over the minimap's footprint (its frame plus `maps.headroom()`, the zone
+line over its rim). The list hugs the meter's bottom edge and grows upward, the header sliding with it.
 - Blizzard's meter is an Edit Mode system: it's never touched, only switched off with its own
   `damageMeterEnabled` CVar. The player's value is kept in `WaiDB.hud.global.meterCVar` and put back
   when the meter part or the UI is off.

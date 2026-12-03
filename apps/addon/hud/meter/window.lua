@@ -187,6 +187,12 @@ local function place(r)
     r:SetPoint("TOPLEFT", body, "TOPLEFT", (r.slide or 0), -(HEADER + 4 + r.y))
 end
 
+function M.placeHeader()
+    header:ClearAllPoints()
+    header:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(state.top or 0))
+    header:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -(state.top or 0))
+end
+
 local function numbers(r)
     local e = r.entry
     if r.val then r.amount:SetText(e.clock and M.clock(r.val) or M.short(r.val)) end
@@ -347,6 +353,11 @@ function M.render()
     end
     local step = rowHeight(db)
     local keep = {}
+    -- The list hugs the meter's bottom edge (its spot is over the minimap), so more players grow it
+    -- upward; the header slides up with them.
+    local lift = (db.rows - math.max(#shown, 1)) * step
+    state.topGoal = lift
+    if not motion or state.top == nil then state.top = lift; M.placeHeader() end
     -- Rows keep their player; when the keys change kind (a fight starts and hides who's who, or
     -- ends and shows it again), a row stays with its slot instead of crossfading with a new one.
     local rows = {}
@@ -357,7 +368,7 @@ function M.render()
     for i, e in ipairs(shown) do
         if not rows[i] then
             for k, r in pairs(byKey) do
-                if r.ty == (i - 1) * step and (k:sub(1, 1) == "#" or e.key:sub(1, 1) == "#") then
+                if r.slot == i and (k:sub(1, 1) == "#" or e.key:sub(1, 1) == "#") then
                     rows[i] = r
                     r.key = e.key
                     byKey[k] = nil
@@ -371,11 +382,12 @@ function M.render()
         if not r then
             r = take()
             r.key = e.key
-            r.y = (i - 1) * step
+            r.y = lift + (i - 1) * step
             if not motion then r.a, r.slide = 1, 0 end
         end
         r.leaving = nil
-        r.ty = (i - 1) * step
+        r.ty = lift + (i - 1) * step
+        r.slot = i
         if not motion then r.y = r.ty end
         fill(r, e, db, motion)
         -- The driver moves rows from here; this puts them right when nothing will move.
@@ -611,6 +623,12 @@ local function drive(_, dt)
     local tickText = textClock >= 0.04
     if tickText then textClock = 0 end
     local still = true
+    if state.topGoal and state.top ~= state.topGoal then
+        state.top = state.top + (state.topGoal - state.top) * kSlow
+        if math.abs(state.top - state.topGoal) < 0.3 then state.top = state.topGoal end
+        M.placeHeader()
+        still = false
+    end
     for i = #live, 1, -1 do
         local r = live[i]
         local aGoal = r.leaving and 0 or 1
@@ -716,8 +734,10 @@ function M.home()
     end
     local size = mm.frame:GetWidth() or 0
     local w = holder:GetWidth() or 0
-    -- 40 clears the minimap's zone and clock line, which sits over its rim outside its frame.
-    return { "BOTTOMRIGHT", "BOTTOMRIGHT", math.floor(d[3] - size / 2 + w / 2 + 0.5), d[4] + (mm.frame:GetHeight() or 0) + 40 }
+    -- Over the minimap's whole footprint: its frame and the zone and clock line above it.
+    local maps = E.modules.maps
+    local headroom = maps and maps.running and maps.headroom and maps.headroom() or 0
+    return { "BOTTOMRIGHT", "BOTTOMRIGHT", math.floor(d[3] - size / 2 + w / 2 + 0.5), d[4] + (mm.frame:GetHeight() or 0) + headroom + 6 }
 end
 
 function M.build()
@@ -734,7 +754,7 @@ function M.build()
     M.panel = p
     buildHeader()
     empty = E.text(body, "regular", 11, C.subtle)
-    empty:SetPoint("TOP", 0, -(HEADER + 10))
+    empty:SetPoint("TOP", header, "BOTTOM", 0, -6)
     empty:SetJustifyH("CENTER")
     body:SetScript("OnMouseWheel", guard(function(_, delta)
         state.offset = math.max(0, state.offset - delta)

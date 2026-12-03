@@ -205,9 +205,17 @@ end
 
 -- The zone and clock as a quiet line of text over the map's rim, never on the map itself: gold Friz
 -- zone, a muted dot and the time in Geist.
+local CHIP_H = 16
+
+-- How far the zone line reaches above the minimap's frame: its footprint is the frame plus this, so
+-- parts placed over the minimap (the damage meter) clear it.
+function M.headroom()
+    return math.floor(M.db.size * (1 / 0.875 - 1) / 2) + 6 + CHIP_H
+end
+
 local function buildChip()
     chip = CreateFrame("Frame", "WaiMinimapZone", overlay)
-    chip:SetHeight(16)
+    chip:SetHeight(CHIP_H)
     chip.zone = E.text(chip, "display", 11, C.gold)
     chip.zone:SetPoint("LEFT", 0, 0)
     chip.dot = E.text(chip, "regular", 10, C.subtle)
@@ -382,7 +390,7 @@ function M:UpdateMinimap()
 
     -- Just over the map's rim.
     chip:ClearAllPoints()
-    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, math.floor(db.size * (1 / 0.875 - 1) / 2) + 6)
+    chip:SetPoint("BOTTOM", Minimap, "TOP", 0, M.headroom() - CHIP_H)
     M.updateChip()
     M.updateCoords()
 

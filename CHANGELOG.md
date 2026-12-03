@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.57 (2026-12-03)
+
+No restart needed: `/reload` is enough.
+
+- The damage meter now stands on the minimap's zone and clock line instead of hanging over it: the
+  list sits at its bottom edge and grows upward as players join, so no number of bars can reach the
+  zone line. Its spot comes from the minimap's own size (if you moved the meter yourself, it stays
+  where you put it).
+
 ## 0.9.4-nightly.56 (2026-12-03)
 
 **Restart the game client fully**: the combat timeline is new files.

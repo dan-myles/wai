@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.81 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's Skills page lists each profession once (it showed every profession and
+  secondary skill twice).
+
 ## 0.9.4-nightly.80 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -114,7 +114,8 @@ return {
     })
     local SKILLS = {
       { name = "Professions", isHeader = true, skillID = 11 },
-      { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0 },
+      { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0, skillID = 393, parentSkillLineID = 0 },
+      { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0, skillID = 2557, parentSkillLineID = 393 },
       { name = "Leatherworking", rank = 130, maxRank = 150, skillLineCategoryID = 11, modifier = 5 },
       { name = "Armor Proficiencies", isHeader = true, skillID = 8 },
       { name = "Mail", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
@@ -327,6 +328,7 @@ return {
     t.ok(not Pg.rep.frame:IsShown() and Pg.skills_.frame:IsShown(), "one page at a time")
     t.ok(has(W.texts("PROFESSIONS"), "^PROFESSIONS$") and has(W.texts("Skinning"), "^Skinning$"), "a card per group")
     t.ok(has(W.texts("142"), "^142 / 150$"), "rank and cap")
+    t.eq(#W.texts("^Skinning$"), 1, "a skill's child line isn't listed again")
     t.ok(not has(W.texts("Hidden Class"), "Hidden Class"), "class skills stay hidden, as Forever's page does")
     local mail = Pg.skills_.cards[2].rowsUsed[1]
     t.ok(not mail.track:IsShown(), "a proficiency has no bar")

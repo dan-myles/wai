@@ -748,7 +748,9 @@ function Pg.skills()
                     group = { name = plain(d.name), index = i, collapsed = plain(d.isCollapsed) == true, skills = {} }
                     groups[#groups + 1] = group
                 end
-            elseif group and not HIDDEN[n(d.skillLineCategoryID) or -1] then
+            -- A skill's own child lines (Forever lists one under each profession) are skipped, as
+            -- Forever's page does: only top-level skills.
+            elseif group and not HIDDEN[n(d.skillLineCategoryID) or -1] and (n(d.parentSkillLineID) or 0) == 0 then
                 group.kind = n(d.skillLineCategoryID)
                 group.skills[#group.skills + 1] = { name = plain(d.name), rank = n(d.rank) or 0, max = n(d.maxRank) or 0,
                     mod = n(d.modifier) or 0, description = plain(d.description) }

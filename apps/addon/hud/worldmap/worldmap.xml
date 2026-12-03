@@ -1,9 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
     <Script file="worldmap.lua"/>
-    <Script file="data.lua"/>
     <Script file="view.lua"/>
-    <Script file="stitch.lua"/>
+    <Script file="art.lua"/>
     <Script file="pins.lua"/>
-    <Script file="questlog.lua"/>
     <Script file="window.lua"/>
 </Ui>

@@ -135,7 +135,7 @@ return {
     t.eq(p.health.orientation, "VERTICAL", "it fills bottom-up")
     t.eq(p.health.barTexture, E.media.orb, "in wai's orb art")
     t.ok(issecretvalue(p.health:GetValue()), "the orb holds the secret")
-    t.eq(bare(tg.healthValue:GetText()), "1,148 / 2,800", "target health inside the bar")
+    t.eq(tg.healthValue:GetText(), "1,148 / 2,800", "target health inside the bar, all in one colour")
     t.eq(tg.healthPercent:GetText(), "41%", "target percent")
     t.ok(issecretvalue(tg.health:GetValue()) and issecretvalue(select(2, tg.health:GetMinMaxValues())), "target bar secret value and max")
     t.eq(bare(p.powerValue:GetText()), "3,456 / 4,800", "mana numbers")
@@ -146,20 +146,45 @@ return {
     t.eq(M.pet.portrait.model:GetObjectType(), "PlayerModel", "your pet's portrait is its 3D model")
     t.eq(M.pet.portrait.ring:GetTexture(), E.media.square, "in wai's square frame")
     t.eq(M.pet.portrait.art.portraitOf, "pet", "with its 2D portrait under the model")
+    -- The client fires OnModelLoaded again when a model frame is shown: that must not loop.
+    local model = M.pet.portrait.model
+    model:Hide()
+    model.Show = function(self)
+      W.Obj.Show(self)
+      local loaded = self.scripts.OnModelLoaded
+      if loaded then loaded(self) end
+    end
+    t.ok(pcall(model.scripts.OnModelLoaded, model), "a model shown from its load handler doesn't recurse")
+    t.ok(model:IsShown(), "and it's shown")
+    model.Show = nil
+    -- Setting the same unit again doesn't reload its model.
+    local sets = 0
+    model.SetUnit = function() sets = sets + 1 end
+    M.pet.portrait:SetUnit("pet")
+    M.pet.portrait:SetUnit("pet")
+    t.eq(sets, 0, "same pet: the model is left alone")
+    M.pet.portrait:SetUnit("pet", true)
+    t.eq(sets, 1, "its model changed: set once")
+    model.SetUnit = nil
     t.eq(tg.nameText:GetText(), "Thistlefur Shaman", "target name")
-    t.ok(tg.classChip:IsShown() and tg.classChip.text:GetText() == "ELITE", "elite chip")
+    -- No pills: an elite gets the gold wing round its portrait and the word in its line.
+    t.ok(tg.wing:IsShown(), "elite wing")
+    t.eq(tg.wing:GetTexture(), E.media.wing, "wai's wing art")
+    t.ok(tg.wing.color[1] > 0.9 and tg.wing.color[3] < 0.5, "in gold")
+    t.ok(tg.sub:GetText():find("Elite"), "and 'Elite' in its line")
     t.ok(tg.sub:GetText():find("Level") and tg.sub:GetText():find("35") and tg.sub:GetText():find("Humanoid"), "target line: " .. tg.sub:GetText())
     t.ok(tg.sub:GetText():find("targeting you"), "target is on you")
     t.eq(tg.health.rim:GetHeight(), 22, "target bar 22 tall")
     t.eq(select(2, tg.healthValue:GetPoint(1)), tg.health.rim, "target numbers inside its bar")
-    t.ok(not tg.faction:IsShown(), "no faction chip on a creature")
+    t.ok(not tg.faction:IsShown(), "no faction crest on a creature")
     -- Players show their faction.
     local factionFn = _G.UnitFactionGroup
     _G.UnitFactionGroup = function(u) return W.units[u] and W.units[u].faction end
     W.units.target = { name = "Gorbash", level = 33, class = "WARRIOR", className = "Warrior", race = "Orc", player = true, faction = "Horde", health = 900, maxHealth = 1800, power = 10, maxPower = 100, powerType = 1, powerToken = "RAGE", guid = "Player-2-1", reaction = 2, canAttack = true }
     W.fire("PLAYER_TARGET_CHANGED")
-    t.ok(tg.faction:IsShown() and tg.faction.text:GetText() == "HORDE", "Horde chip on a Horde player")
-    t.ok(tg.faction.text.textColor[1] > 0.7, "in Horde red")
+    t.ok(tg.faction:IsShown(), "a faction crest on a player")
+    t.ok(tg.faction:GetTexture():find("Horde"), "the Horde's")
+    t.ok(not tg.wing:IsShown(), "no wing on a normal unit")
     _G.UnitFactionGroup = factionFn
     W.units.target = { name = "Thistlefur Shaman", level = 35, classification = "elite", creatureType = "Humanoid", health = 1148, maxHealth = 2800, power = 900, maxPower = 1000, powerType = 0, powerToken = "MANA", guid = "Creature-0-1", reaction = 2, canAttack = true }
     W.fire("PLAYER_TARGET_CHANGED")
@@ -291,14 +316,14 @@ return {
 
     -- A label's width can come back secret (an elite NPC in an instance): the target still updates
     -- everything, not just its name.
-    local chipText = tg.classChip.text
+    local chipText = tg.sub
     local before = W.units.target
     chipText.GetStringWidth = function() return W.secret(30) end
     W.units.target = { name = "Scarlet Sentry", level = 31, classification = "elite", creatureType = "Humanoid", health = 3924, maxHealth = 3924, power = 0, maxPower = 0, powerType = 0, powerToken = "MANA", guid = "Creature-0-9", reaction = 2, canAttack = true }
     W.fire("PLAYER_TARGET_CHANGED")
-    t.ok(tg.classChip:IsShown(), "ELITE chip despite a secret width")
+    t.ok(tg.wing:IsShown(), "elite wing despite a secret width")
     t.ok(tg.sub:GetText():find("Humanoid"), "the line under the name is the new target's: " .. tg.sub:GetText())
-    t.ok(not tg.faction:IsShown(), "no faction chip on an NPC")
+    t.ok(not tg.faction:IsShown(), "no faction crest on an NPC")
     t.ok(tg.power.barColor ~= nil, "the power bar painted (not a blank white strip)")
     chipText.GetStringWidth = nil
     W.units.target = before
@@ -310,7 +335,7 @@ return {
     W.units.targettarget = nil
     W.fire("PLAYER_TARGET_CHANGED")
     t.eq(tg.nameText:GetText(), "Brannoc", "new target's name")
-    t.ok(not tg.classChip:IsShown(), "no chip for a normal unit")
+    t.ok(not tg.wing:IsShown(), "no wing for a normal unit")
     t.ok(tg.sub:GetText():find("Dwarf Warrior") and not tg.sub:GetText():find("targeting you"), "player target line: " .. tg.sub:GetText())
     t.eq(tg.healthPercent:GetText(), "90%", "new target's percent")
     t.eq(tg.portrait.model:GetObjectType(), "PlayerModel", "an animated portrait")

@@ -1,8 +1,6 @@
--- The world map: its keys, the view maths (cursor-anchored zoom, clamping, pan bounds), the stitched
--- world (zones in place, explored and unexplored pieces, culling, cities, labels), every pin layer,
--- wai's waypoint, secret and nil facing, the floating quest log, search, the continent switch, fading
--- and settings. C_Map is a small Kalimdor: Azeroth > Kalimdor > Ashenvale, Darkshore, Darnassus (a
--- city), and an instance that isn't on the world.
+-- The world map: its key, the view maths (cursor-anchored zoom, clamping, pan bounds), art tiles and
+-- explored areas, going in and out of zones, every pin layer, wai's waypoint, secret and nil facing,
+-- search, fading and settings. C_Map is a small Kalimdor: Azeroth > Kalimdor > Ashenvale, Darkshore.
 
 local MAPS = {
   [946] = { name = "Cosmic", mapType = 0, parentMapID = 0 },
@@ -10,14 +8,11 @@ local MAPS = {
   [1414] = { name = "Kalimdor", mapType = 2, parentMapID = 947 },
   [1440] = { name = "Ashenvale", mapType = 3, parentMapID = 1414 },
   [1439] = { name = "Darkshore", mapType = 3, parentMapID = 1414 },
-  [1457] = { name = "Darnassus", mapType = 3, parentMapID = 1414 },
-  [9999] = { name = "Ragefire Chasm", mapType = 4, parentMapID = 1440 },
 }
 -- Where each map sits on another: l, r, t, b.
 local RECTS = {
   ["1440:1414"] = { 0.40, 0.55, 0.30, 0.45 },
   ["1439:1414"] = { 0.40, 0.50, 0.15, 0.30 },
-  ["1457:1414"] = { 0.30, 0.34, 0.10, 0.14 },
   ["1414:947"] = { 0.00, 0.50, 0.00, 1.00 },
   ["1440:947"] = { 0.20, 0.275, 0.30, 0.45 },
 }
@@ -63,15 +58,7 @@ return {
       if m then return { mapID = id, name = m.name, mapType = m.mapType, parentMapID = m.parentMapID } end
       return { name = "Ashenvale", mapType = 3 } -- the shared stub's answer, for other suites
     end
-    C_Map.GetBestMapForUnit = function() return W.wm.map or 1440 end
-    C_Map.GetMapChildrenInfo = function(id, mapType)
-      local out = {}
-      for child, m in pairs(MAPS) do
-        if m.parentMapID == id and (not mapType or m.mapType == mapType) then out[#out + 1] = C_Map.GetMapInfo(child) end
-      end
-      table.sort(out, function(a, b) return a.mapID < b.mapID end)
-      return out
-    end
+    C_Map.GetBestMapForUnit = function() return 1440 end
     C_Map.GetMapArtLayers = function(id)
       local m = MAPS[id]
       if m and m.mapType >= 1 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
@@ -89,7 +76,7 @@ return {
       for key, r in pairs(RECTS) do
         local child, parent = key:match("^(%d+):(%d+)$")
         child, parent = tonumber(child), tonumber(parent)
-        if parent == id and MAPS[child].parentMapID == id and child ~= 1457 and u >= r[1] and u <= r[2] and t >= r[3] and t <= r[4] then
+        if parent == id and MAPS[child].parentMapID == id and u >= r[1] and u <= r[2] and t >= r[3] and t <= r[4] then
           return C_Map.GetMapInfo(child)
         end
       end
@@ -112,20 +99,17 @@ return {
     _G.C_MapExplorationInfo = {
       GetExploredMapTextures = function(id)
         if id ~= 1440 then return {} end
-        local list = { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, isShownByMouseOver = false, fileDataIDs = { 7001, 7002 } },
+        return { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, isShownByMouseOver = false, fileDataIDs = { 7001, 7002 } },
           { textureWidth = 64, textureHeight = 64, offsetX = 0, offsetY = 0, isShownByMouseOver = true, fileDataIDs = { 7003 } } }
-        if W.wm.explored then list[#list + 1] = { textureWidth = 256, textureHeight = 256, offsetX = 272, offsetY = 251, isShownByMouseOver = false, fileDataIDs = { 8073181 } } end
-        return list
       end,
     }
     _G.C_TaxiMap = {
       GetAllTaxiNodes = function(id)
-        if id ~= 1414 then return {} end
+        if id ~= 1440 then return {} end
         return {
-          { nodeID = 1, name = "Astranaar", position = vec(0.45, 0.37), faction = 2, atlasName = "TaxiNode_Alliance" },
-          { nodeID = 2, name = "Splintertree Post", position = vec(0.51, 0.39), faction = 1, atlasName = "TaxiNode_Horde" },
-          { nodeID = 3, name = "Talrendis Point", position = vec(0.42, 0.40), faction = 0 },
-          { nodeID = 3, name = "Talrendis Point", position = vec(0.42, 0.40), faction = 0 },
+          { nodeID = 1, name = "Astranaar", position = vec(0.34, 0.48), faction = 2, atlasName = "TaxiNode_Alliance" },
+          { nodeID = 2, name = "Splintertree Post", position = vec(0.73, 0.61), faction = 1, atlasName = "TaxiNode_Horde" },
+          { nodeID = 3, name = "Talrendis Point", position = vec(0.12, 0.70), faction = 0 },
         }
       end,
     }
@@ -191,10 +175,8 @@ return {
         return unpack(keys)
       end
     end
-    W.bindings.L = "TOGGLEQUESTLOG"
     W.fire("UPDATE_BINDINGS")
     t.eq(W.overrides.M, "WaiWorldMapToggle", "M opens wai's map")
-    t.eq(W.overrides.L, "WaiQuestLogToggle", "L opens its quest log")
     t.eq(W.bindings.M, "TOGGLEWORLDMAP", "the player's binding untouched")
     W.fire("UPDATE_BINDINGS")
     t.eq(W.overrides.M, "WaiWorldMapToggle", "still bound after a bindings update")
@@ -203,7 +185,6 @@ return {
     t.eq(W.overrides.M, "WaiWorldMapToggle", "waits for combat to end")
     W.combat(false)
     t.eq(W.overrides.M, nil, "the game's map again")
-    t.eq(W.overrides.L, nil, "and quest log")
     E.set("worldmap.mapKey", true)
     t.eq(W.overrides.M, "WaiWorldMapToggle", "and back")
 
@@ -242,116 +223,61 @@ return {
     while not V.step(v, goal, 1 / 60) and steps < 600 do steps = steps + 1 end
     t.ok(steps < 120 and v.zoom == 2 and v.cu == 0.3, "eases to its goal in well under 2s: " .. steps)
 
-    -- Opening: the whole world on one canvas, on you, your zone framed and then some (the opening zoom).
+    -- Opening: your zone, on you, at the opening zoom.
     WaiWorldMapToggle.scripts.OnClick(WaiWorldMapToggle)
     t.ok(M.frame:IsShown(), "the map key opens it")
     M.viewport.left, M.viewport.bottom = 0, 0
-    local w = M.world()
-    t.eq(M.root, 947, "the world")
-    t.eq(w.cw, 8016, "canvas in world-art units")
-    t.eq(#w.zones, 3, "every zone stitched in")
-    t.eq(w.byID[1457].kind, "city", "a zone map without pieces is a city")
-    t.eq(w.byID[1440].kind, "zone", "Ashenvale's pieces from the table")
-    t.eq(M.frame:GetWidth(), 1229, "nearly the whole screen")
-    t.eq(M.view.w, 1227, "the map is the window")
-    local zu, zt = M.toCanvas(1440, 0.36, 0.49)
-    t.ok(near(zu, 0.227) and near(zt, 0.3735), "a zone point onto the world")
-    settle()
-    t.ok(near(M.view.cu, zu) and near(M.view.cv, zt), "centred on you")
-    local fz = V.frame(M.view, M.canvasRect(1440))
-    t.ok(near(M.view.zoom, fz * 1.5, 1e-3), "your zone framed, at the opening zoom: " .. M.view.zoom)
-    t.ok(near(M.frame:GetAlpha(), 1, 0.01), "faded in")
-    t.ok(M.place:IsShown() and M.place.title:GetText() == "Ashenvale", "where you're looking")
-    t.eq(M.place.where:GetText(), "Kalimdor", "and on which continent")
+    t.eq(M.mapID, 1440, "your zone")
+    t.eq(M.title:GetText(), "Ashenvale", "gold title")
     t.eq(#W.texts("^Level 18%-30$"), 1, "level range")
+    local crumbs = {}
+    for _, c in ipairs(M.crumbs) do if c:IsShown() then crumbs[#crumbs + 1] = c.label:GetText() end end
+    t.eq(table.concat(crumbs, " > "), "Azeroth > Kalimdor > Ashenvale", "breadcrumb")
+    t.eq(M.view.zoom, 1.5, "opening zoom")
+    t.ok(near(M.view.cu, 0.36) and near(M.view.cv, 0.49), "centred on you")
+    t.eq(M.view.w, 936, "viewport fills the window")
+    t.eq(M.view.h, 624, "at the map's 3:2")
+    settle()
+    t.ok(near(M.frame:GetAlpha(), 1, 0.01), "faded in")
+    t.eq(M.readout.text:GetText(), "1.5x", "zoom readout")
 
-    -- The stitch: Ashenvale's pieces in place on its frame, the unexplored ones dimmed, culled zones unbuilt.
-    local ash = w.byID[1440]
-    t.ok(ash.frame:IsShown() and ash.loaded, "your zone drawn and loaded")
-    t.ok(near(ash.scale, 0.6), "its art scaled to its rect")
-    local tex = {}
-    for _, r in ipairs(ash.frame.regions) do if r.kind == "Texture" then tex[r.texture] = r end end
-    t.ok(tex[8073181] and tex[8073182], "the table's pieces")
-    t.eq(tex[8073181].color[1], 0.52, "unexplored: dimmed")
-    t.eq(select(4, tex[8073181]:GetPoint(1)), 272, "at its offset on the zone's art")
-    t.ok(tex[7001] and tex[7002], "an explored piece the table doesn't know, drawn too")
-    t.eq(tex[7001].color[1], 1, "explored: as it is")
-    t.eq(tex[7002].w, 44, "its last tile is the remainder")
-    t.ok(near(tex[7002].texCoord[2], 44 / 64) and near(tex[7002].texCoord[4], 200 / 256), "cropped to a power of two")
-    t.ok(not tex[7003], "mouseover pieces skipped")
-    local under = 0
-    for _, r in ipairs(ash.under.regions) do if r.kind == "Texture" and r.masks and r.texture then under = under + 1 end end
-    t.eq(under, 12, "the zone's base art under its land, feathered")
-    t.ok(ash.under:IsShown() and ash.under:GetFrameLevel() < w.byID[1439].frame:GetFrameLevel(), "under every zone's pieces")
-    W.wm.explored = true
-    W.fire("MAP_EXPLORATION_UPDATED")
-    t.eq(tex[8073181].color[1], 1, "explored since: lit")
-    E.set("worldmap.fog", "hide")
-    t.ok(not tex[8073182].shown and tex[8073181].shown, "unexplored hidden")
-    E.set("worldmap.fog", "show")
-    t.ok(tex[8073182].shown and tex[8073182].color[1] == 1, "or shown as they are")
-    E.set("worldmap.fog", "dim")
-    t.eq(tex[8073182].color[1], 0.52, "dimmed again")
-    local dark = w.byID[1439]
-    M.glide(zu, 0.42, fz * 1.5)
-    settle()
-    t.ok(not dark.frame:IsShown() and #dark.frame.points == 0, "a zone out of view is hidden and let go")
-    t.ok(not w.byID[1457].frame:IsShown(), "a city too small to read stays out")
-
-    -- Zone names show by how big the zone is on screen.
-    M.glide(zu, zt, 3)
-    settle()
-    t.ok(ash.label:IsShown() and ash.label:GetText() == "Ashenvale", "zone name at a middle zoom")
-    t.ok(ash.label.levels:IsShown(), "with its levels")
-    M.fit()
-    settle()
-    t.ok(not ash.label:IsShown(), "too small on the whole world")
-    E.set("worldmap.layers.labels", false)
-    M.glide(zu, zt, 3)
-    settle()
-    t.ok(not ash.label:IsShown(), "names off")
-    E.set("worldmap.layers.labels", true)
-
-    -- Cities come in, round-feathered, once they're big enough to read.
-    local city = w.byID[1457]
-    local cz, ccu, ccv = V.frame(M.view, M.canvasRect(1457))
-    M.glide(ccu, ccv, cz * 1.5)
-    settle()
-    t.ok(city.frame:IsShown(), "a city up close")
-    local masked = false
-    for _, r in ipairs(city.frame.regions) do if r.kind == "Texture" and r.masks then masked = true end end
-    t.ok(masked, "through its feather")
-    t.ok(M.view.max > cz * 1.5, "the zoom goes deep enough for a city's plan")
+    -- Art: twelve 256 tiles, the last column and row cropped to the art; explored areas on top.
+    local tiles = {}
+    for _, r in ipairs(M.art.regions) do if r.shown then tiles[#tiles + 1] = r end end
+    t.eq(#tiles, 12, "every tile")
+    t.eq(tiles[1].texture, 144001, "first tile")
+    t.eq(tiles[4].w, 234, "last column cut to the art's width")
+    t.ok(near(tiles[4].texCoord[2], 234 / 256), "and its texture cropped to match")
+    t.eq(tiles[12].h, 156, "last row cut to its height")
+    local explored = {}
+    for _, r in ipairs(M.explored.regions) do if r.shown then explored[#explored + 1] = r end end
+    t.eq(#explored, 2, "explored overlay tiles (mouseover ones skipped)")
+    t.eq(explored[2].w, 44, "its last tile is the remainder")
+    t.ok(near(explored[2].texCoord[2], 44 / 64) and near(explored[2].texCoord[4], 200 / 256), "cropped to a power of two")
+    t.eq(select(4, explored[2]:GetPoint(1)), 356, "placed after the first tile")
 
     -- The wheel zooms about the cursor, eased; the point under it stays put.
-    M.fit()
-    settle()
-    -- (The world is wider than the view only past 1.19x, so the anchor sits on the middle column.)
-    local mx = M.view.w / 2
-    cursor(mx, 150)
-    local before = { V.toMap(M.view, mx, 150) }
+    cursor(200, 150)
+    local before = { V.toMap(M.view, 200, 150) }
     M.wheel(1)
-    t.ok(near(M.goal.zoom, 1.5), "one notch")
+    t.ok(near(M.goal.zoom, 2.25), "one notch")
     W.tick(0.016, 3)
-    t.ok(M.view.zoom > 1 and M.view.zoom < 1.5, "eased, not jumped")
-    local mid = { V.toMap(M.view, mx, 150) }
+    t.ok(M.view.zoom > 1.5 and M.view.zoom < 2.25, "eased, not jumped")
+    local mid = { V.toMap(M.view, 200, 150) }
     t.ok(near(mid[1], before[1], 1e-4) and near(mid[2], before[2], 1e-4), "anchored on the way")
     settle()
-    local after = { V.toMap(M.view, mx, 150) }
-    t.eq(M.view.zoom, 1.5, "arrived")
+    local after = { V.toMap(M.view, 200, 150) }
+    t.eq(M.view.zoom, 2.25, "arrived")
     t.ok(near(after[1], before[1], 1e-4) and near(after[2], before[2], 1e-4), "anchored at the end")
-    for _ = 1, 40 do M.wheel(1) end
+    for _ = 1, 10 do M.wheel(1) end
     settle()
-    t.ok(near(M.view.zoom, M.view.max), "zoom in stops at the most")
+    t.eq(M.view.zoom, 6, "zoom in stops at the most")
     t.ok(M.zoomIn.disabled, "+ greys out")
-    for _ = 1, 40 do M.wheel(-1) end
+    M.zoomBy(1 / 1.5)
     settle()
-    t.eq(M.view.zoom, 1, "and out at the whole world")
-    t.ok(M.zoomOut.disabled, "- greys out")
+    t.ok(near(M.view.zoom, 4), "the - button")
 
     -- Drag pans; a drag isn't a click.
-    M.glide(0.3, 0.4, 4)
-    settle()
     cursor(400, 300)
     M.mouseDown("LeftButton")
     local cu0 = M.view.cu
@@ -359,29 +285,20 @@ return {
     W.tick(0.016)
     t.ok(M.view.cu > cu0, "dragging left moves the map left")
     M.mouseUp("LeftButton")
-    t.eq(M.goal.zoom, M.view.zoom, "no zoom from a drag")
+    t.eq(M.mapID, 1440, "still here after a drag")
 
-    -- A click on a zone that's small on screen glides onto it; double-click zooms in; right-click out.
+    -- Double-click zooms in; fit goes back out.
     M.fit()
     settle()
-    local ax, ay = V.toScreen(M.view, M.toCanvas(1440, 0.5, 0.5))
-    cursor(ax, ay)
+    cursor(468, 312)
     M.click("LeftButton")
-    t.ok(near(M.goal.zoom, fz) and near(M.goal.cu, (0.2 + 0.275) / 2), "glides onto the zone")
+    t.eq(M.goal.zoom, 1, "one click on a zone doesn't zoom")
+    M.click("LeftButton")
+    t.eq(M.goal.zoom, 2, "a double-click does")
+    M.fit()
     settle()
-    W.tick(1)
-    cursor(600, 300)
-    M.click("LeftButton")
-    t.ok(near(M.goal.zoom, fz), "a zone that fills the view stays put")
-    M.click("LeftButton")
-    t.ok(near(M.goal.zoom, fz * 2), "a double-click zooms in")
-    settle()
-    M.click("RightButton")
-    t.ok(near(M.goal.zoom, fz * 2 / 2.25), "right-click zooms out")
 
     -- You: the arrow turns with you; nil or secret facing shows a dot.
-    M.open()
-    settle()
     t.ok(M.player:IsShown() and M.player.arrow:IsShown(), "your arrow")
     t.eq(M.player.arrow.rotation, 1.2, "turned with you")
     W.wm.facing = nil
@@ -400,42 +317,31 @@ return {
     W.tick(0.1, 2)
     t.ok(M.player:IsShown(), "and back")
 
-    -- Coordinates, in the zone under the cursor.
-    M.hoverAt(V.toScreen(M.view, M.toCanvas(1440, 0.5, 0.5)))
+    -- Coordinates.
+    M.hoverAt(468, 312)
     M.updateCoords()
     t.ok(M.coords:GetText():find("You|r  36.0, 49.0", 1, true), "your coordinates: " .. M.coords:GetText())
-    t.ok(M.coords:GetText():find("Cursor|r  50.0, 50.0", 1, true), "the cursor's, in its zone")
+    t.ok(M.coords:GetText():find("Cursor|r  50.0, 50.0", 1, true), "the cursor's")
     E.set("worldmap.layers.coords", false)
     t.ok(not M.coords:IsShown(), "coordinates off")
     E.set("worldmap.layers.coords", true)
 
-    -- On the whole world: the zone under the cursor is named and lit.
-    M.fit()
-    settle()
-    M.hoverAt(V.toScreen(M.view, M.toCanvas(1440, 0.5, 0.5)))
-    t.ok(M.highlight:IsShown() and M.highlight.texture == 5555, "the zone under the cursor lit")
-    t.eq(M.place.title:GetText(), "Ashenvale", "and named")
-    M.hoverAt(nil)
-    t.ok(not M.highlight:IsShown(), "gone when the cursor leaves")
-
-    -- Quests, flights, party: every zone's, onto the world.
+    -- Quests, flights, party.
     t.eq(#M.layerPins("quests"), 2, "quest objectives (a secret position skipped)")
     local q = M.layerPins("quests")[2].f
     t.ok(q.complete and q.glyph:GetText() == "?", "turn-in marked")
     q.scripts.OnEnter(q)
-    t.ok(M.questSpots[1001] and near(M.questSpots[1001].u, 0.2 + 0.5 * 0.075), "each quest's spot on the world")
     E.set("worldmap.layers.quests", false)
     t.eq(#M.layerPins("quests"), 0, "quests off")
     E.set("worldmap.layers.quests", true)
     t.eq(#M.layerPins("quests"), 2, "quests on")
     local flights = M.layerPins("flights")
-    t.eq(#flights, 2, "your faction's flight masters and neutral ones, once each")
+    t.eq(#flights, 2, "your faction's flight masters and neutral ones")
     t.eq(flights[1].f.icon.atlas, "TaxiNode_Alliance", "the game's flight icon")
     t.eq(flights[2].f.data, "Talrendis Point", "neutral one named")
-    t.ok(not flights[1].f.shown, "too many for the whole world")
-    M.glide(zu, zt, fz)
-    settle()
-    t.ok(flights[1].f.shown, "shown once zones are big enough")
+    E.set("worldmap.layers.flights", false)
+    t.eq(#M.layerPins("flights"), 0, "flights off")
+    E.set("worldmap.layers.flights", true)
 
     W.units.party1 = { name = "Thrall", class = "SHAMAN", level = 30 }
     W.units.party2 = { name = "Jaina", class = "MAGE", level = 30 }
@@ -460,19 +366,18 @@ return {
     reply.scripts.OnMouseUp(reply, "LeftButton")
     t.eq(calls[1][1], "setByZone", "clicking a chat pin sets the waypoint")
     t.eq(calls[1][5], "Moonwell", "with its label")
-    local wx, wy = V.toScreen(M.view, M.toCanvas(1440, 0.25, 0.25))
     W.ctrl = true
-    cursor(wx, wy)
+    cursor(234, 156)
     M.mouseDown("LeftButton")
     M.mouseUp("LeftButton")
     W.ctrl = nil
     local set = calls[#calls]
-    t.eq(set[2], 1440, "Ctrl-click sets the waypoint in the zone under it")
-    t.ok(near(set[3], 0.25, 1e-3) and near(set[4], 0.25, 1e-3), "at the cursor")
+    t.eq(set[2], 1440, "Ctrl-click sets the waypoint here")
+    t.ok(near(set[3], 0.25) and near(set[4], 0.25), "at the cursor")
     t.eq(table.concat(kinds("wai"), ","), "reply,waypoint", "gold pin for the waypoint")
     local wp = M.layerPins("wai")[2].f
     t.eq(wp.anchor, "BOTTOM", "the pin's tip on the spot")
-    t.ok(near(select(4, wp:GetPoint(1)), wx, 1e-3), "placed at the spot")
+    t.eq(select(4, wp:GetPoint(1)), 234, "placed at the spot")
     t.ok(wp.head.color[1] > 0.7 and wp.head.color[3] < 0.4, "gold")
     W.wm.way = nil
     W.tick(0.1, 2)
@@ -482,91 +387,67 @@ return {
     wp = M.layerPins("wai")[2].f
     wp.scripts.OnMouseUp(wp, "RightButton")
     t.eq(W.wm.way, nil, "right-click on the pin clears it")
+    t.eq(M.mapID, 1440, "without going up")
 
-    -- The floating quest log: your quests by zone with objectives; a click takes you there.
-    local function inPanel(pattern)
-      local n = 0
-      for _, f in ipairs(W.frames) do
-        if f.kind == "FontString" and type(f.text) == "string" and f:IsVisible() and f.text:find(pattern) then
-          local g = f.parent
-          while g and g ~= M.questPanel do g = g.parent end
-          if g then n = n + 1 end
-        end
-      end
-      return n
-    end
-    W.tick(0.1, 2)
-    t.ok(M.questPanel:IsShown(), "quest log on the map")
-    t.eq(inPanel("^ASHENVALE$"), 1, "grouped by zone")
-    t.eq(inPanel("^Bathran's Hair$"), 1, "your quests")
-    t.ok(inPanel("^Ready to turn in$") >= 1, "finished ones say so")
-    local row
-    for _, r in ipairs(M.questRows) do if r.q and r.q.id == 1001 then row = r end end
+    -- Out to the continent: the wheel past the whole map, starting framed on the zone.
     M.fit()
     settle()
-    row.scripts.OnClick(row)
-    t.ok(near(M.goal.cu, M.questSpots[1001].u) and near(M.goal.cv, M.questSpots[1001].t), "glides to the quest")
-    t.ok(near(M.goal.zoom, fz), "its zone framed")
+    W.tick(0.5)
+    cursor(468, 312)
+    M.wheel(-1)
+    t.eq(M.mapID, 1414, "zoomed out to Kalimdor")
+    t.ok(M.view.zoom > 1, "starts on Ashenvale")
+    W.tick(0.016, 20)
+    M.wheel(-1)
+    t.eq(M.mapID, 1414, "not straight on up in one spin")
     settle()
-    t.ok(M.focusPin:IsShown(), "a pulse over it")
-    t.ok(M.highlight:IsShown(), "its zone lit")
-    W.tick(0.1, 3)
-    t.ok(inPanel("^Bathran's Hair$") == 1 and row.bar.shown, "picked in the list")
-    W.tick(0.5, 12)
-    t.ok(not M.focusPin:IsShown() and not M.highlight:IsShown(), "the pulse fades")
-    for _, r in ipairs(M.questRows) do if r.q and r.q.id == 2002 then row = r end end
-    row.scripts.OnClick(row)
-    t.ok(M.notice and #W.texts("no marker") == 1, "a quest with no marker says so")
-    M.questHead.scripts.OnClick(M.questHead)
-    W.tick(0.1, 2)
-    t.eq(M.questPanel:GetHeight(), 36, "folds to its header")
-    t.eq(inPanel("^Bathran's Hair$"), 0, "quests hidden")
-    WaiQuestLogToggle.scripts.OnClick(WaiQuestLogToggle)
-    W.tick(0.1, 2)
-    t.ok(M.frame:IsShown() and not M.db.questsFolded, "the quest log key unfolds it")
-    WaiQuestLogToggle.scripts.OnClick(WaiQuestLogToggle)
-    t.ok(not M.frame:IsShown(), "and again closes the map")
-    WaiQuestLogToggle.scripts.OnClick(WaiQuestLogToggle)
-    t.ok(M.frame:IsShown(), "and opens it")
-    E.set("worldmap.questLog", false)
-    t.ok(not M.questPanel:IsShown(), "quest log off")
-    E.set("worldmap.questLog", true)
+    t.eq(M.view.zoom, 1, "then shows the continent")
 
-    -- The continent switch, search, and the agent's links all glide on the same canvas.
-    local pills = {}
-    for _, b in ipairs(M.switch.items) do if b:IsShown() then pills[#pills + 1] = b.label:GetText() end end
-    t.eq(table.concat(pills, ","), "World,Kalimdor", "continent switch")
-    M.switch.items[2].scripts.OnClick(M.switch.items[2])
-    local kz, ku, kv = V.frame(M.view, 0, 0.5, 0, 1)
-    t.ok(near(M.goal.zoom, math.max(1, kz)) and near(M.goal.cu, ku), "Kalimdor framed")
-    M.glide(zu, zt, 4)
+    -- On the continent: the zone under the cursor lights up and opens on click.
+    local ax, ay = V.toScreen(M.view, 0.47, 0.37)
+    M.hoverAt(ax, ay)
+    t.ok(M.hoverChip:IsShown() and M.hoverChip.name:GetText() == "Ashenvale", "hovered zone named")
+    t.eq(M.hoverChip.levels:GetText(), "18-30", "with its levels")
+    t.ok(M.highlight:IsShown() and M.highlight.texture == 5555, "and lit")
+    M.hoverAt(nil)
+    t.ok(not M.hoverChip:IsShown() and not M.highlight:IsShown(), "gone when the cursor leaves")
+    t.eq(table.concat(kinds("wai"), ","), "reply", "chat pin shown on the continent too")
+    t.ok(M.player:IsShown(), "and you")
+    W.ctrl = true
+    cursor(ax, ay)
+    M.mouseDown("LeftButton")
+    M.mouseUp("LeftButton")
+    W.ctrl = nil
+    set = calls[#calls]
+    t.ok(set[2] == 1440 and near(set[3], (0.47 - 0.40) / 0.15, 1e-3), "Ctrl-click on a continent sets it in the zone below")
+    M.mouseDown("LeftButton")
+    M.mouseUp("LeftButton")
+    t.ok(M.pending and M.pending.id == 1440, "a click dives into the zone")
     settle()
-    t.eq(M.switch.items[2].tint, E.C.text, "the continent you're on, lit")
-    M.switch.items[1].scripts.OnClick(M.switch.items[1])
-    t.eq(M.goal.zoom, 1, "the whole world")
+    t.eq(M.mapID, 1440, "and opens it")
+
+    -- Right-click goes up; the breadcrumb jumps.
+    M.click("RightButton")
+    t.eq(M.mapID, 1414, "right-click goes up")
+    M.crumbs[1].scripts.OnClick(M.crumbs[1])
+    t.eq(M.mapID, 947, "breadcrumb to Azeroth")
+    M.click("RightButton")
+    t.eq(M.mapID, 947, "nothing above the world")
+
+    -- Search.
     M.search.edit:SetText("Dark")
     t.ok(M.results:IsShown() and M.results.rows[1].name:GetText() == "Darkshore", "finds a zone")
     t.eq(M.results.rows[1].kind:GetText(), "Zone", "with its kind")
     M.search.edit.scripts.OnEnterPressed(M.search.edit)
-    local dz, du = V.frame(M.view, M.canvasRect(1439))
-    t.ok(near(M.goal.zoom, dz) and near(M.goal.cu, du), "Enter glides to it")
+    t.eq(M.mapID, 1439, "Enter opens it")
     t.ok(not M.results:IsShown(), "results close")
-    t.eq(M.root, 947, "never another map")
+
+    -- The agent and chat links open it on a spot.
     t.ok(ns.worldmap.openZone("Ashenvale", 40, 50), "open a zone")
-    local ou, ot = M.toCanvas(1440, 0.4, 0.5)
-    t.ok(near(M.goal.cu, ou) and near(M.goal.cv, ot) and near(M.goal.zoom, fz * 3), "on the spot, zoomed in")
+    t.ok(M.mapID == 1440 and M.goal.zoom == 4, "zoomed in")
+    t.ok(near(M.goal.cu, 0.4) and near(M.goal.cv, 0.5), "on the spot")
     local ok, err = ns.worldmap.openZone("Nowhere")
     t.ok(not ok and err:find("Nowhere"), "unknown zone refused")
-
-    -- In an instance off the world: its own map; back out, the same world.
-    W.wm.map = 9999
-    M.frame:Hide()
-    M.open()
-    t.eq(M.root, 9999, "an instance shows its own map")
-    t.eq(#M.world().zones, 0, "alone")
-    W.wm.map = nil
-    M.open()
-    t.ok(M.root == 947 and M.world() == w, "the world again, built once")
 
     -- Fades while you run, unless switched off.
     W.wm.moving = true
@@ -582,28 +463,26 @@ return {
     W.wm.moving = nil
 
     -- Settings.
-    E.set("worldmap.size", 0.6)
-    t.eq(M.frame:GetWidth(), 819, "smaller")
-    t.eq(M.view.w, 817, "the view follows")
-    t.ok(not E.set("worldmap.size", 5), "size limits")
+    E.set("worldmap.width", 1200)
+    t.eq(M.viewport:GetWidth(), 1176, "wider")
+    t.eq(M.viewport:GetHeight(), 784, "and taller to keep 3:2")
+    t.eq(M.view.w, 1176, "the view follows")
+    E.set("worldmap.scale", 1.2)
+    t.eq(M.frame:GetScale(), 1.2, "scale")
+    t.ok(not E.set("worldmap.width", 5000), "size limits")
     E.set("worldmap.layers.wai", false)
     t.eq(#M.layerPins("wai"), 0, "wai's pins off")
+    t.ok(not M.layersPanel:IsShown(), "layers panel starts closed")
     E.set("worldmap.layers.wai", true)
     for k, val in pairs(E.defaults.worldmap) do E.set("worldmap." .. k, E.copy(val)) end
 
-    -- The layers panel's switches are the options, and the controls show on hover.
-    t.ok(not M.layersPanel:IsShown(), "layers panel starts closed")
+    -- The layers panel's switches are the options.
     M.layersPanel:Show()
-    local lrow = M.layersPanel.rows[2]
-    lrow.scripts.OnClick(lrow)
+    local row = M.layersPanel.rows[2]
+    row.scripts.OnClick(row)
     t.eq(E.get("worldmap.layers.quests"), false, "a switch in the panel")
-    lrow.scripts.OnClick(lrow)
+    row.scripts.OnClick(row)
     t.eq(E.get("worldmap.layers.quests"), true, "and back")
-    settle()
-    t.ok(M.chrome:GetAlpha() > 0.9, "controls show while a panel is open")
-    M.layersPanel:Hide()
-    settle()
-    t.ok(M.chrome:GetAlpha() < 0.05, "and hide when the cursor is off the map")
 
     -- Closing and reopening; nothing ever took the keyboard.
     t.eq(#W.keyEaters(), 0, "no keyboard taken while open")

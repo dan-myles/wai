@@ -310,7 +310,6 @@ function M.amount(u, power, max)
     return UnitHealth(u)
 end
 
-local MAXSEP = "|cff9298a3 / "
 local formats = {
     none = function() return "" end,
     percent = function(u, power)
@@ -319,10 +318,10 @@ local formats = {
         return p
     end,
     current = function(u, power) return M.num(M.amount(u, power)) end,
-    -- The maximum in muted grey, so the current value is what you read.
+    -- Current and maximum in the same white: a dimmed maximum read as broken.
     ["current-max"] = function(u, power)
-        if power then return M.num(UnitPower(u)) .. MAXSEP .. M.num(UnitPowerMax(u)) .. "|r" end
-        return M.num(UnitHealth(u)) .. MAXSEP .. M.num(UnitHealthMax(u)) .. "|r"
+        if power then return M.num(UnitPower(u)) .. " / " .. M.num(UnitPowerMax(u)) end
+        return M.num(UnitHealth(u)) .. " / " .. M.num(UnitHealthMax(u))
     end,
     ["current-percent"] = function(u, power)
         local p = M.percent(u, power)

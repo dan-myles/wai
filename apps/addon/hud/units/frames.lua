@@ -81,13 +81,19 @@ function M.model(parent, size)
     f.ring:SetAllPoints()
     E.paint(f.ring, C.goldSoft)
     f.top = top
-    function f:SetUnit(unit)
+    -- Sets the model only when the unit is someone else (or `force`, on UNIT_MODEL_CHANGED): setting
+    -- it again reloads the model, and showing the frame from its load handler re-entered itself.
+    function f:SetUnit(unit, force)
         local m = self.model
         if SetPortraitTexture then pcall(SetPortraitTexture, self.art, unit) end
         if not plain(UnitExists(unit)) then
-            m:Hide()
+            self.guid = nil
+            if m:IsShown() then m:Hide() end
             return pcall(m.ClearModel, m)
         end
+        local guid = plain(UnitGUID(unit)) or unit
+        if guid == self.guid and not force then return end
+        self.guid = guid
         pcall(m.ClearModel, m)
         pcall(m.SetUnit, m, unit)
         pcall(m.SetPortraitZoom, m, 1)
@@ -96,10 +102,16 @@ function M.model(parent, size)
         local ok, file = pcall(m.GetModelFileID, m)
         local loaded = ok and file ~= nil and not (issecretvalue and issecretvalue(file)) and file ~= 0
         if ok and issecretvalue and issecretvalue(file) then loaded = true end
-        m:SetShown(loaded or not m.GetModelFileID)
+        local want = loaded or not m.GetModelFileID
+        if m:IsShown() ~= want then m:SetShown(want) end
     end
-    -- Models arrive after a moment; check again once it has.
-    f.model:SetScript("OnModelLoaded", function(self) self:Show() end)
+    -- Models arrive after a moment: show it then, once (never from inside a show).
+    f.model:SetScript("OnModelLoaded", function(self)
+        if self.loading or self:IsShown() then return end
+        self.loading = true
+        self:Show()
+        self.loading = false
+    end)
     return f
 end
 
@@ -270,7 +282,7 @@ local function buildPet()
     M.update(b, M.health, M.HEALTH)
     M.update(b, petFocus, M.POWER)
     M.update(b, M.title, M.NAME)
-    M.update(b, function(self) self.portrait:SetShown(M.db.pet.portrait); self.portrait:SetUnit("pet") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
+    M.update(b, function(self, event) self.portrait:SetShown(M.db.pet.portrait); self.portrait:SetUnit("pet", event == "UNIT_MODEL_CHANGED") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
     M.update(b, petState, { "UNIT_HAPPINESS", "PET_UI_UPDATE", "UNIT_FLAGS" })
     b:on("UNIT_PET", function(self) self:Refresh() end, "player")
     -- The unit tooltip, plus its mood.
@@ -317,13 +329,15 @@ end
 -- then a 22-tall health bar with the numbers inside and a thin power bar under it. Its target sits
 -- to the right as a small frame of its own.
 
-local FACTION = { Horde = { "HORDE", T.hex("D8433F") }, Alliance = { "ALLIANCE", T.hex("3F8CFF") } }
+-- Players' side as the game's own crest, set into the portrait frame's corner.
+local FACTION = { Horde = "Interface\\TargetingFrame\\UI-PVP-Horde", Alliance = "Interface\\TargetingFrame\\UI-PVP-Alliance" }
 local TPORTRAIT = 54
 
 local function subline(self)
     local u = self.unit
     local level = plain(UnitLevel(u))
     local parts = { "Level |cff" .. M.hexOf(M.levelColor(level)) .. ((level and level > 0) and level or "??") .. "|r" }
+    if self.kind then parts[1] = parts[1] .. " |cff" .. M.hexOf(self.kind[2][1], self.kind[2][2], self.kind[2][3]) .. self.kind[1] .. "|r" end
     local what
     if M.isPlayer(u) then
         local race, class = plain(UnitRace(u)), plain((UnitClass(u)))
@@ -336,11 +350,9 @@ local function subline(self)
     self.sub:SetText(table.concat(parts, "  ·  "))
     -- Players show which side they're on.
     local faction = M.isPlayer(u) and UnitFactionGroup and plain((UnitFactionGroup(u)))
-    local f = faction and FACTION[faction]
-    if f then self.faction:Set(f[1], f[2]) end
-    self.faction:SetShown(f and true or false)
-    self.faction:ClearAllPoints()
-    self.faction:SetPoint("LEFT", self.classChip:IsShown() and self.classChip or self.nameText, "RIGHT", 6, 0)
+    local crest = faction and FACTION[faction]
+    if crest then self.faction:SetTexture(crest) end
+    self.faction:SetShown(crest and true or false)
     self.badge.text:SetTextColor(M.levelColor(level))
 end
 
@@ -379,9 +391,21 @@ local function buildTarget()
     b.nameText = E.text(b, "display", 14, C.gold)
     b.nameText:SetPoint("TOPLEFT", x, -1)
     b.nameClass, b.nameReaction = true, true
-    b.classChip = M.chip(b, 8)
-    b.classChip:SetPoint("LEFT", b.nameText, "RIGHT", 7, 0)
-    b.faction = M.chip(b, 8)
+    -- Elite, rare and boss: the wing behind the portrait, its pivot under the portrait's centre.
+    local wing = CreateFrame("Frame", nil, b)
+    wing:SetFrameLevel(math.max(0, (b.portrait:GetFrameLevel() or 1) - 1))
+    wing:SetAllPoints(b.portrait)
+    b.wing = wing:CreateTexture(nil, "BACKGROUND")
+    b.wing:SetTexture(E.media.wing)
+    b.wing:SetSize(TPORTRAIT * 1.6, TPORTRAIT * 1.6)
+    b.wing:SetPoint("BOTTOMRIGHT", b.portrait, "CENTER", TPORTRAIT * 1.6 * 28 / 128, -TPORTRAIT * 1.6 * 28 / 128)
+    b.wing:Hide()
+    -- The faction crest, set into the frame's top-right corner.
+    b.faction = b.portrait.top:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.faction:SetSize(30, 30)
+    b.faction:SetPoint("CENTER", b.portrait, "TOPRIGHT", -2, -2)
+    b.faction:SetTexCoord(0.02, 0.62, 0.02, 0.62)
+    b.faction:Hide()
     b.sub = E.text(b, "regular", 10, C.muted)
     b.sub:SetPoint("TOPLEFT", b.nameText, "BOTTOMLEFT", 0, -3)
     b.health = E.vital(b, 11)
@@ -422,10 +446,10 @@ local function buildTarget()
     b.auras:SetPoint("TOP", b.health.rim, "BOTTOM", 0, -14)
     M.update(b, M.health, M.HEALTH)
     M.update(b, M.title, M.NAME)
-    M.update(b, function(self)
+    M.update(b, function(self, event)
         local conf = self:conf()
         self.portrait:SetShown(conf.portrait)
-        self.portrait:SetUnit(self.unit)
+        self.portrait:SetUnit(self.unit, event == "UNIT_MODEL_CHANGED")
     end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
     M.update(b, subline, { "UNIT_TARGET", "UNIT_FACTION" })
     M.update(b, M.power, M.POWER)

@@ -14,6 +14,7 @@ E.media = {
     orb = T.MEDIA .. "orb.tga", -- tools/hud_art.lua: the health orb's liquid
     gloss = T.MEDIA .. "gloss.tga", -- tools/hud_art.lua: the orb's glass
     square = T.MEDIA .. "square.tga", -- tools/hud_art.lua: the animated portraits' frame
+    wing = T.MEDIA .. "wing.tga", -- tools/hud_art.lua: the elite wing round a target's portrait
     font = "Fonts\\FRIZQT__.TTF",
 }
 

@@ -13,6 +13,8 @@
 --                          faint rim light at the bottom, alpha only.
 --   media/square.tga       128x128 square portrait frame: a bevelled gold border with chamfered
 --                          corners and a dark inner line, for the animated 3D portraits.
+--   media/wing.tga         128x128 the elite wing that wraps a target's portrait: bevelled feathers
+--                          fanning up and out from the portrait's left, a curled spine along them.
 
 local function byte(n) return string.char(math.max(0, math.min(255, math.floor(n + 0.5)))) end
 local function short(n) return string.char(n % 256, math.floor(n / 256)) end
@@ -185,4 +187,42 @@ do
     end)
 end
 
-print("wrote media/vital.tga, frame.tga, orb.tga, gloss.tga, square.tga, hud/maps/media/rim.tga")
+-- The wing (128): seven feathers fanning from a pivot near the right edge, longest at the top, each
+-- a tapered blade with a bevel along its length and a dark centre line; a rounded spine joins them.
+do
+    local S = 128
+    local px, py = 100, 100 -- the pivot, behind the portrait
+    local feathers = {}
+    for k = 0, 6 do
+        local a = math.rad(116 + k * 14) -- from up round to left
+        local len = 92 - k * 7
+        feathers[#feathers + 1] = { a = a, len = len, w = 9 - k * 0.6 }
+    end
+    write("media/wing.tga", S, S, function(x, y)
+        local best, lum = nil, 0
+        for _, f in ipairs(feathers) do
+            local dx, dy = math.cos(f.a), -math.sin(f.a)
+            local vx, vy = x - px, y - py
+            local along = vx * dx + vy * dy
+            if along > 6 and along < f.len then
+                local across = vx * -dy + vy * dx
+                local t = along / f.len
+                local half = f.w * (1 - t * t) + 1.2 -- tapering to a point
+                local d = math.abs(across) / half
+                if d < 1 then
+                    local bevel = 0.5 + 0.5 * math.cos(d * math.pi * 0.9)
+                    local v = 0.55 + 0.45 * bevel - 0.18 * t
+                    if d < 0.12 then v = v * 0.55 end -- the shaft
+                    if not best or v > lum then best, lum = f, v end
+                end
+            end
+        end
+        local sx, sy = x - px, y - py
+        local r = math.sqrt(sx * sx + sy * sy)
+        if r < 14 then return 0.7 + 0.3 * (1 - r / 14), 1 end -- the spine's boss
+        if best then return lum, 1 end
+        return 0, 0
+    end)
+end
+
+print("wrote media/vital.tga, frame.tga, orb.tga, gloss.tga, square.tga, wing.tga, hud/maps/media/rim.tga")

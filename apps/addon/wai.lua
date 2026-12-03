@@ -446,8 +446,7 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     skills = { call("ToggleCharacter", "SkillFrame") },
     spellbook = { function() PlayerSpellsUtil.ToggleSpellBookFrame() end, call("ToggleSpellBook", "spell"), panel("SpellBookFrame") },
     talents = { function() PlayerSpellsUtil.ToggleClassTalentFrame() end, call("ToggleTalentFrame"), panel("TalentFrame", "Blizzard_TalentUI"), panel("PlayerTalentFrame", "Blizzard_TalentUI") },
-    -- wai's map (its quest log) when the wai UI runs it, as the player's keys do; else Blizzard's.
-    questlog = { function() ns.worldmap.quests() end, call("ToggleQuestLog") },
+    questlog = { call("ToggleQuestLog") },
     friends = { call("ToggleFriendsFrame") },
     guild = { call("ToggleGuildFrame") },
     lfg = { call("PVEFrame_ToggleFrame"), call("ToggleLFGParentFrame") },
@@ -478,7 +477,7 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     achievements = { call("ToggleAchievementFrame") },
     dressup = { panel("DressUpFrame") },
     bags = { call("OpenAllBags") },
-    map = { function() ns.worldmap.open() end, call("ToggleWorldMap") },
+    map = { call("ToggleWorldMap") },
 }
 
 local function devAnswer(id, text)

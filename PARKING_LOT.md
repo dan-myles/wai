@@ -36,20 +36,14 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   they don't show on wai's map, and wai doesn't reach into other addons. Quest objectives come from
   the client (`C_QuestLog.GetQuestsOnMap`); a wai-owned source for NPCs, vendors and trainers
   (Wowhead data through the bridge) could fill the rest.
-- **World map: quest areas and dungeon floors.** Shaded objective areas need Blizzard's POI blob
-  frames (the quest log shows a pulse over the spot instead); multi-floor maps need a floor picker
-  (`C_Map.GetMapGroupMembersInfo`); instances show their own map alone.
-- **World map: seams the game's art leaves.** A few zones' pieces are opaque rectangles (Burning
-  Steppes, Searing Gorge) and the world art's lettering ("Eastern Kingdoms") shows blurred through the
-  sea between zones up close. Masks baked offline per zone, or a sea texture over the world art past a
-  zoom, would hide them; both mean shipping art cut from Blizzard's, so weigh the size.
-- **World map: street-level detail.** Past a zone's own art the game's minimap tiles are sharper
-  (a table of their file IDs per map, from the game's tables, like `data.lua`).
-- **World map: quest links in chat.** Clicking a quest link still opens Blizzard's quest log: the
-  link handler (`SetItemRef`) can't be replaced without tainting it.
+- **World map: quest areas, dungeon floors and stitching.** Shaded objective areas need Blizzard's
+  POI blob frames; multi-floor maps need a floor picker (`C_Map.GetMapGroupMembersInfo`); drawing
+  neighbouring zones around the edges of a zone map needs each neighbour's rect on the continent.
+- **World map: opening for the quest log.** The quest log lives in Blizzard's map frame, which wai
+  never writes to (Forever's gamepad UI reads it from secure code, so any write taints it). A
+  "Show on wai's map" button would have to sit outside that frame.
 
 ## Done
-- **Stitched world map (v0.9.4-nightly.62):** one canvas for the whole world: every zone's art in place (its land pieces over its base art, unexplored dimmed), cities feathered in up close, zone names by zoom, a floating quest log that takes you to a quest, plain controls on hover. The map key, the quest log key and the micro menu's quest log open it.
 - **Gear advisor (v0.9.4-nightly.12):** wai's own item scoring (`hud/gear/`), upgrade marks everywhere gear shows, best quest reward, and the `gear` game query; no addon dependency.
 - **World map (v0.9.4-nightly.11):** `hud/worldmap/`, wai's own map window drawn from `C_Map` art with eased cursor-anchored zoom, panning, a breadcrumb and search, and layers for wai's pins, quests, flights, party and coordinates. The map key opens it through an override binding; `[[map:...]]` opens it from a reply.
 - **Fishing mode (v0.9.4-nightly.8):** `[[fishing:on]]` or the Fun tab opens a wai fishing panel (skill, lure timer, zone catches and shares, session), quiets music while it's on, feeds fishing state into context and the `fishing` game query, and adds a Fishing skill datatext. It's wai's own, with no third-party addon, and it only reads.

@@ -220,10 +220,14 @@ M.POWER = { "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_D
 
 -- Name, level, classification -----------------------------------------------------------------------------
 
-local SILVER = { 0.78, 0.8, 0.85, 1 }
-local CLASSIFICATION = {
-    elite = { "ELITE", C.goldSoft }, rareelite = { "RARE ELITE", SILVER }, rare = { "RARE", SILVER }, worldboss = { "BOSS", C.red },
+-- Classifications as art, never a pill: a wing wrapped round the portrait, gold for elites and bosses,
+-- silver for rares, and the word in the line under the name.
+local SILVER = { 0.82, 0.85, 0.9, 1 }
+local GOLD = { 0.95, 0.78, 0.36, 1 }
+M.CLASSIFICATION = {
+    elite = { "Elite", GOLD }, rareelite = { "Rare elite", SILVER }, rare = { "Rare", SILVER }, worldboss = { "Boss", GOLD },
 }
+local CLASSIFICATION = M.CLASSIFICATION
 
 -- A FontString's width, never secret: the client can hand back a secret width (a label anchored near
 -- a secret name, in instances), and maths on it throws. Then a fair estimate from the text.
@@ -233,25 +237,6 @@ function M.textWidth(fs, text)
     local size = select(2, fs:GetFont()) or 10
     if secret(size) or type(size) ~= "number" then size = 10 end
     return math.ceil(#tostring(text or "") * size * 0.6)
-end
-
--- A small rounded label: the gold ELITE tag, the red Combat badge.
-function M.chip(parent, size)
-    local f = CreateFrame("Frame", nil, parent)
-    f.box = T.box(f, 7, T.alpha(C.goldSoft, 0.12), C.goldSoft, "ARTWORK")
-    f.text = E.text(f, "display", size or 8, C.goldSoft)
-    f.text:SetPoint("CENTER", 0, 0)
-    f.text:SetJustifyH("CENTER")
-    f:SetSize(30, (size or 8) + 7)
-    function f:Set(text, color, fill)
-        self.text:SetText(text)
-        self.text:SetTextColor(color[1], color[2], color[3])
-        self.box:SetBorder(T.alpha(color, 0.9))
-        self.box:SetFill(fill or T.alpha(color, 0.12))
-        self:SetWidth(M.textWidth(self.text, text) + 12)
-    end
-    f:Hide()
-    return f
 end
 
 function M.title(b)
@@ -268,10 +253,11 @@ function M.title(b)
         b.levelText:SetText((level and level > 0) and tostring(level) or "??")
         if b.levelDifficulty then b.levelText:SetTextColor(M.levelColor(level)) end
     end
-    if b.classChip then
+    if b.wing then
         local kind = CLASSIFICATION[plain(UnitClassification(u)) or "normal"]
-        if kind then b.classChip:Set(kind[1], kind[2]) end
-        b.classChip:SetShown(kind ~= nil)
+        if kind then E.paint(b.wing, kind[2]) end
+        b.wing:SetShown(kind ~= nil)
+        b.kind = kind
     end
 end
 

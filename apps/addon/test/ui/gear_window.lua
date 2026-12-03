@@ -4,7 +4,7 @@
 -- (and its "got it"), the tabs, the level stepper, row clicks, tooltip extras, the tracker and the
 -- ways in (/wai gear, the key, the General page). The stub's player is a level 34 hunter.
 
--- A tiny catalogue in items.lua's format: name|inv|req|ilvl|quality|class|subclass|side|stats|sources.
+-- A tiny catalogue in items.lua's format: name|inv|req|ilvl|quality|class|subclass|side|stats|sources|classes|random.
 local ITEMS = {
   [1001] = "Ranger Cap|1|30|35|3|4|2|3|agi=10,sta=5|d~Boss A~1~100",
   [1002] = "Scout Hood|1|28|30|2|4|2|3|agi=6|q~Hood Quest~500~200",
@@ -12,6 +12,7 @@ local ITEMS = {
   [1004] = "Future Helm|1|36|40|3|4|2|3|agi=30|v~Helm Seller~9~200",
   [1005] = "Far Helm|1|50|55|4|4|2|3|agi=50|w",
   [1006] = "Plate Helm|1|30|35|3|4|4|3|agi=40|w",
+  [1007] = "Warrior Helm|1|30|35|3|4|2|3|agi=45|q~Warrior Quest~503~200|1|0",
   [1010] = "Ring A|11|30|35|3|4|0|3|agi=8|w",
   [1011] = "Ring B|11|30|35|2|4|0|3|agi=6|w",
   [1020] = "Big Axe|17|30|35|3|2|1|3|agi=4,dps=20|c~~~164",
@@ -20,7 +21,8 @@ local ITEMS = {
   [1030] = "Deep Jerkin|5|33|38|3|4|2|3|agi=12|q~Chest Quest~502~100",
 }
 local ZONES = { [100] = "Test Deeps|Dungeon|30|38|Test Vale", [200] = "Test Vale|Zone|28|35|" }
-local QUEST_LEVEL = { [500] = 29, [501] = 30, [502] = 33 }
+local QUESTS = { [500] = "29|Hood Giver|200|40.5|50", [501] = "30||||", [502] = "33||||", [503] = "30||||" }
+local DUNGEONS = { { zone = 100, bosses = { "Boss A|31|1001:25.5", "Boss B|33|1021:10,1022:50" } } }
 
 return {
   stubs = function(W)
@@ -34,9 +36,9 @@ return {
     local win = G.win
     t.ok(M.running and win.frame, "the gear window is built")
 
-    local saved = { ITEMS = G.ITEMS, ZONES = G.ZONES, QUEST_LEVEL = G.QUEST_LEVEL, link = _G.GetInventoryItemLink, container = _G.C_Container, faction = _G.UnitFactionGroup }
+    local saved = { ITEMS = G.ITEMS, ZONES = G.ZONES, QUESTS = G.QUESTS, DUNGEONS = G.DUNGEONS, link = _G.GetInventoryItemLink, container = _G.C_Container, faction = _G.UnitFactionGroup }
     _G.UnitFactionGroup = function() return W.faction or "Alliance", W.faction or "Alliance" end
-    G.ITEMS, G.ZONES, G.QUEST_LEVEL = ITEMS, ZONES, QUEST_LEVEL
+    G.ITEMS, G.ZONES, G.QUESTS, G.DUNGEONS = ITEMS, ZONES, QUESTS, DUNGEONS
     G.resetCatalog()
     local worn = { [1] = "item:1002" }
     _G.GetInventoryItemLink = function(_, slot) return worn[slot] end
@@ -62,6 +64,11 @@ return {
     t.eq(G.sourceText(cap.sources[1]), "Drops from Boss A · Test Deeps", "drop source text")
     t.eq(G.sourceText(G.item(1020).sources[1]), "Crafted · Blacksmithing", "crafted source text")
     t.eq(G.item(9999), nil, "unknown items are nil")
+    t.eq(G.item(1007).classes, 1, "a class mask")
+    local giver = G.questInfo(500)
+    t.ok(giver.level == 29 and giver.giver == "Hood Giver" and giver.zone == 200 and giver.x == 40.5, "where a quest starts")
+    t.eq(win.linkQuality("|cnIQ4:|Hitem:9999::::|h[Epic Thing]|h|r"), 4, "Forever's quality tags in links")
+    t.eq(win.linkQuality("|cff0070dd|Hitem:9998::::|h[Blue Thing]|h|r"), 3, "hex-coloured links")
 
     -- Ranking a slot -------------------------------------------------------------------------------------------
     local function ids(list)
@@ -71,7 +78,7 @@ return {
     end
     local ctx = G.context()
     t.eq(ctx.level, 34, "plans for your level")
-    t.eq(ids(G.ranked(ctx, "Head")), "1004,1001,1002", "best first; no Horde gear, no plate, nothing past the look-ahead")
+    t.eq(ids(G.ranked(ctx, "Head")), "1004,1001,1002", "best first; no Horde gear, no plate, no warrior-only gear, nothing past the look-ahead")
     local head = G.ranked(ctx, "Head")
     t.ok(head[1].later and head[1].need == 36, "look-ahead gear is marked later")
     t.ok(head[3].worn and head[3].gain == 0, "the worn piece gains nothing")
@@ -116,10 +123,11 @@ return {
     local d = G.dungeons()[1]
     t.eq(d.zone.name, "Test Deeps", "a dungeon")
     t.eq(#d.bosses, 2, "its bosses")
+    t.ok(d.bosses[1].name == "Boss A" and d.bosses[1].level == 31 and d.bosses[1].pct[1001] == 25.5, "from the curated table, with levels and drop chances")
     t.eq(d.quests[1].name, "Chest Quest", "the quest filed under it")
     local vale
     for _, z in ipairs(G.questZones()) do if z.zone.name == "Test Vale" then vale = z end end
-    t.ok(vale and #vale.quests == 2, "quests by zone")
+    t.ok(vale and #vale.quests == 3, "quests by zone (the warrior quest too: the zone lists every quest)")
     t.eq(vale.quests[1].level, 29, "lowest level first")
     t.eq(G.crafts()[1].name, "Blacksmithing", "crafted by profession")
 
@@ -193,7 +201,7 @@ return {
     W.tick(0.2, 1)
     win.level = 50
     win.refresh()
-    t.ok(#W.texts("planning for level 50") > 0, "planning ahead")
+    t.ok(#W.texts("^Level 50$") > 0, "planning ahead")
     t.ok(#W.texts("^Far Helm$") > 0, "gear for that level")
     win.level = nil
     win.refresh()
@@ -201,7 +209,8 @@ return {
     -- The other tabs.
     win.setTab("dungeons")
     t.ok(#W.texts("^Test Deeps$") > 0, "dungeons listed")
-    t.ok(#W.texts("^BOSS A$") > 0, "loot by boss")
+    t.ok(#W.texts("^BOSS A  ·  31$") > 0, "loot by boss, with its level")
+    t.ok(#W.texts("26%% drop") > 0, "drop chances")
     t.ok(#W.texts("Test Deeps") > 0 and #W.texts("·  Test Vale") > 0, "where the dungeon is")
     local opened
     local savedMap = ns.worldmap
@@ -217,8 +226,18 @@ return {
     for _, f in ipairs(W.frames) do
       if f.entry and f.entry.header and f.entry.header:find("Chest Quest", 1, true) and f:IsVisible() then f.scripts.OnClick(f, "LeftButton") end
     end
-    t.eq(opened, "Test Vale", "without Questie, a quest header shows its zone on the map")
-    ns.worldmap = savedMap
+    t.eq(opened, "Test Vale", "a quest with no known giver shows its zone on the map")
+    local way
+    local savedWay = ns.way
+    ns.way = { setByZone = function(zone, x, y, label) way = { zone, x, y, label } return true end }
+    win.questZone = 200
+    win.refresh()
+    for _, f in ipairs(W.frames) do
+      if f.entry and f.entry.header and f.entry.header:find("Hood Quest", 1, true) and f:IsVisible() then f.scripts.OnClick(f, "LeftButton") end
+    end
+    t.ok(way and way[1] == "Test Vale" and way[2] == 40.5 and way[3] == 50 and way[4] == "Hood Giver", "a quest header sets a waypoint on its giver")
+    ns.way, ns.worldmap = savedWay, savedMap
+    win.questZone = nil
     win.setTab("crafting")
     t.ok(#W.texts("^Blacksmithing$") > 0, "professions")
     t.ok(#W.texts("^Big Axe$") > 0, "what it makes")
@@ -259,7 +278,13 @@ return {
     if _G.CharacterFrame then
       CharacterFrame:Hide()
       CharacterFrame:Show()
-      t.ok(#W.texts("^Gear$") > 0, "a Gear button on the character sheet")
+      local helm
+      for _, f in ipairs(W.frames) do
+        if f.icon and f.icon.texture == "Interface\\Icons\\INV_Helmet_25" and f:IsVisible() then helm = f end
+      end
+      t.ok(helm, "a helm button on the character sheet")
+      helm.scripts.OnClick(helm, "LeftButton")
+      t.ok(_G.WaiGear:IsShown(), "it opens the gear window")
       CharacterFrame:Hide()
     end
 
@@ -275,7 +300,7 @@ return {
     -- Hand the world back.
     G.wish(1001, false)
     WaiCharDB.gear = nil
-    G.ITEMS, G.ZONES, G.QUEST_LEVEL = saved.ITEMS, saved.ZONES, saved.QUEST_LEVEL
+    G.ITEMS, G.ZONES, G.QUESTS, G.DUNGEONS = saved.ITEMS, saved.ZONES, saved.QUESTS, saved.DUNGEONS
     _G.GetInventoryItemLink, _G.C_Container, _G.UnitFactionGroup = saved.link, saved.container, saved.faction
     G.resetCatalog()
   end,

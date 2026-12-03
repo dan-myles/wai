@@ -387,26 +387,26 @@ from 40, dual wield, shields, relics) and compares it with what's worn in the sl
 ### The gear window
 
 wai's own best-in-slot browser (`WaiGear`): `/wai gear`, the "Toggle the gear window" key, the micro
-menu's shield, the General page's Gear window button and the Gear pill on the character sheet. It's
+menu's shield, the General page's Gear window button and the helm button on the character sheet. It's
 part of the gear part, so it needs the wai UI on.
 
-- **Catalogue** (`items.lua`, generated; `catalog.lua`): every equippable Forever item a player can get,
-  one string per item (name, inventory type, levels, quality, type, faction, stats in score.lua's keys,
-  sources), plus zones (type, level range, the zone a dungeon is in) and quest levels. Regenerate with
-  `bun scripts/gear-items.ts` in `apps/cli` (tooltips from Wowhead's CDN to find the gear, then each
-  item's XML from the site, slowly: its firewall blocks a fast client, and every wai bridge on that
-  machine with it; responses cache in `apps/cli/.cache/`). Candidates are scored from the catalogue's
-  stats at any level; worn gear from the client's (random suffixes).
+- **Catalogue** (`items.lua`, generated; `catalog.lua`): Forever's gear from Forever Leveling BiS's Forever
+  data (credited in README), converted by `luajit tools/gear_flbis.lua <unpacked ForeverLevelingBiS folder>`:
+  one string per item (name, inventory type, the level it's in reach from, item level, quality, type,
+  faction, stats in score.lua's keys, sources, class mask, random suffix), zones (type, level range),
+  quests (level, giver and where), and dungeons in levelling order with bosses, their levels and drop
+  chances. Candidates are scored from the catalogue's stats at any level; worn gear from the client's
+  (random suffixes). Items with a random suffix carry no base stats, so they rank low.
 - **A plan** (`G.context`): class, spec (`gear.specs`), level (the header's stepper; the window's own),
   look-ahead (`gear.ahead`, gear wearable that many levels on, blue), weapon setup (`gear.weapons`:
   from what's worn, else the spec's usual), faction, sources (`gear.sources.*`).
 - **Tabs** (`views.lua`): Best in slot (your slots with how close each is to the best and the gain the
   best brings; a slot's candidates grouped by source, top `gear.top` each, or one list), Dungeons (loot
   by boss and the quests filed under it; Show on map), Quests (zones; "For you now": the best rewards
-  in reach; a quest header sets wai's waypoint on its giver when Questie knows it, else shows its zone),
+  in reach; a quest header sets wai's waypoint on its giver, from the catalogue or Questie, else shows its zone),
   Crafting (by profession, yours first), Wishlist.
 - **Rows**: hover for the item, shift links, ctrl tries on, alt asks wai, the star wishlists,
-  right-click hides (the Hidden chip shows them again). Owned: worn, in bags, in the bank as last seen.
+  right-click hides (the Hidden switch shows them again). Owned: worn, in bags, in the bank as last seen.
 - **Wishlist** (`WaiCharDB.gear`): per character; a tooltip line, an on-screen card (`tracker.lua`,
   `GearWishlist` mover, `gear.tracker`), and a note and sound when one reaches your bags (it leaves).
 - The agent's `gear` query reads the same catalogue (best per slot, a slot's top five).

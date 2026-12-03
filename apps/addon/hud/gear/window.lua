@@ -19,6 +19,7 @@ local plain = G.plain
 
 local W = { tab = "bis", slot = "Head" }
 G.win = W
+local buildGrip -- the resize grip, defined with the scale code at the end
 
 local WIDTH, HEIGHT = 1010, 660
 local HEADER, TABS, FOOTER, PAD = 64, 34, 30, 14
@@ -109,12 +110,19 @@ function W.scoreText(score)
     return score < 100 and ("%.1f"):format(score) or ("%.0f"):format(score)
 end
 
--- "[Name]" in its quality colour, without the link (for text that isn't clickable).
-function W.plainLink(link)
-    if type(link) ~= "string" then return "" end
-    local color = link:match("|c(%x%x%x%x%x%x%x%x)") or "ffffffff"
-    local name = link:match("%[(.-)%]") or link
-    return "|c" .. color .. name .. "|r"
+-- An item link's quality: the client's (Forever's links colour by |cnIQ2: tags, not hex), else the
+-- link's own hex colour, else the catalogue's.
+local HEX_QUALITY = { ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"] = 3, a335ee = 4, ff8000 = 5 }
+function W.linkQuality(link)
+    if type(link) ~= "string" then return 1 end
+    local info = G.itemInfo(link)
+    if info and type(info.quality) == "number" then return info.quality end
+    local tag = tonumber(link:match("|cnIQ(%d):"))
+    if tag then return tag end
+    local hex = link:match("|cff(%x%x%x%x%x%x)")
+    if hex and HEX_QUALITY[hex:lower()] then return HEX_QUALITY[hex:lower()] end
+    local rec = G.item(tonumber(link:match("item:(%d+)")))
+    return rec and rec.quality or 1
 end
 
 -- Shared widgets --------------------------------------------------------------------------------------------------------
@@ -164,29 +172,52 @@ function W.section(parent)
     return f
 end
 
--- A pill that switches something on and off: hairline when off, goldSoft wash and text when on.
-function W.chip(parent, text, get, set, tip)
+-- A switch drawn like the character sheet's pieces, never a pill: a small square (an icon in its
+-- hairline, or a check box) and plain text. On: the icon in full colour in a goldSoft hairline (or a
+-- gold tick), the text gold. Off: the icon greyed and dim, a quiet hairline, muted text.
+-- opts: { icon = texture (else a check box), tip, get, set }.
+function W.switch(parent, text, opts)
     local b = CreateFrame("Button", nil, parent)
-    b.bg = T.box(b, 10, C.clear, C.line)
-    b.label = T.label(b, "medium", 11, C.muted)
-    b.label:SetPoint("CENTER")
-    b.label:SetJustifyH("CENTER")
+    local box = CreateFrame("Frame", nil, b)
+    box:SetSize(opts.icon and 18 or 14, opts.icon and 18 or 14)
+    box:SetPoint("LEFT", 0, 0)
+    b.border = E.border(box, C.line, C.inset)
+    b.mark = box:CreateTexture(nil, "ARTWORK")
+    if opts.icon then
+        b.mark:SetTexture(opts.icon)
+        b.mark:SetPoint("TOPLEFT", 1, -1)
+        b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
+        if type(opts.icon) == "string" and opts.icon:find("Icons") then b.mark:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        E.depth(box, 1, 2, 0.4)
+    else
+        b.mark:SetTexture(W.CHECK)
+        b.mark:SetSize(12, 12)
+        b.mark:SetPoint("CENTER")
+    end
+    b.label = T.label(b, "regular", 11, C.muted)
+    b.label:SetPoint("LEFT", box, "RIGHT", 6, 0)
     b.label:SetText(text)
-    b:SetSize(math.ceil(b.label:GetStringWidth()) + 22, 22)
+    b:SetSize(box:GetWidth() + 6 + math.ceil(b.label:GetStringWidth()) + 4, 20)
     function b:Refresh()
-        local on = get()
+        local on = opts.get() and true or false
         local hover = self:IsMouseOver()
-        self.bg:SetFill(on and C.goldDeep or C.clear)
-        self.bg:SetBorder(on and C.goldSoft or (hover and C.goldDim or C.line))
+        self.border:SetBorder(on and C.goldSoft or (hover and C.goldDim or C.line))
+        if opts.icon then
+            self.mark:SetDesaturated(not on)
+            self.mark:SetAlpha(on and 1 or 0.4)
+        else
+            self.mark:SetShown(on)
+            self.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+        end
         paint(self.label, on and C.gold or (hover and C.text or C.muted))
     end
     b:SetScript("OnClick", guard(function()
-        set(not get())
+        opts.set(not opts.get())
         b:Refresh()
     end))
     b:SetScript("OnEnter", function(self)
         self:Refresh()
-        if tip then T.tooltip(self, text, tip) end
+        if opts.tip then T.tooltip(self, text, opts.tip) end
     end)
     b:SetScript("OnLeave", function(self)
         self:Refresh()
@@ -196,6 +227,18 @@ function W.chip(parent, text, get, set, tip)
     return b
 end
 
+-- The game's own art for each source: the quest "!", a skull for dungeons, a dragon for raids, a map
+-- for the world, an anvil for crafting, a coin for vendors, a PvP banner.
+W.SOURCE_ICON = {
+    quest = "Interface\\GossipFrame\\AvailableQuestIcon",
+    dungeon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+    raid = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+    world = "Interface\\Icons\\INV_Misc_Map_01",
+    crafted = "Interface\\Icons\\Trade_BlackSmithing",
+    vendor = "Interface\\Icons\\INV_Misc_Coin_01",
+    pvp = "Interface\\Icons\\INV_BannerPVP_02",
+}
+
 -- A compact picker: an outline button with the current value and a chevron, opening a slate list.
 local openMenu
 function W.closeMenu()
@@ -204,7 +247,7 @@ function W.closeMenu()
 end
 -- options: { { value, text[, short] } } (short: what the button shows); label(v) overrides it.
 function W.picker(parent, width, options, get, set, label)
-    local b = T.button(parent, "outline", " ", { width = width, height = 26, size = 11, radius = 8 })
+    local b = T.button(parent, "outline", " ", { width = width, height = 26, size = 11, radius = 3 })
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", 10, 0)
     b.label:SetPoint("RIGHT", -22, 0)
@@ -233,14 +276,14 @@ function W.picker(parent, width, options, get, set, label)
         list:SetSize(w, #o * 24 + 8)
         list:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -4)
         E.shadow(list)
-        T.box(list, 8, C.panel, C.lineStrong)
+        E.border(list, C.lineStrong, C.panel)
         local current = get()
         for i, opt in ipairs(o) do
             local item = CreateFrame("Button", nil, list)
             item:SetHeight(24)
             item:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 24)
             item:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * 24)
-            item.bg = T.box(item, 6, opt[1] == current and T.alpha(C.gold, 0.08) or C.clear)
+            item.bg = E.border(item, C.clear, opt[1] == current and T.alpha(C.gold, 0.08) or C.clear)
             local t = T.label(item, "regular", 12, opt[1] == current and C.gold or C.text)
             t:SetPoint("LEFT", 10, 0)
             t:SetText(opt[2])
@@ -386,9 +429,9 @@ function W.makeRow(row)
     row.owned = E.text(row, "medium", 10, C.uncommon)
     row.owned:SetPoint("RIGHT", row.level, "LEFT", -8, 0)
     row.owned:SetJustifyH("RIGHT")
-    row.name = E.text(row, "regular", 12, C.text)
-    row.name:SetPoint("TOPLEFT", row.iconFrame, "TOPRIGHT", 10, -1)
-    row.name:SetPoint("RIGHT", row.owned, "LEFT", -8, 0)
+    row.nameText = E.text(row, "regular", 12, C.text)
+    row.nameText:SetPoint("TOPLEFT", row.iconFrame, "TOPRIGHT", 10, -1)
+    row.nameText:SetPoint("RIGHT", row.owned, "LEFT", -8, 0)
     row.sub = E.text(row, "regular", 10, C.muted)
     row.sub:SetPoint("BOTTOMLEFT", row.iconFrame, "BOTTOMRIGHT", 10, 1)
     row.sub:SetPoint("RIGHT", row.owned, "LEFT", -8, 0)
@@ -442,7 +485,7 @@ function W.makeRow(row)
 end
 
 local function showItemParts(row, on)
-    for _, k in ipairs({ "rank", "iconFrame", "star", "gain", "score", "level", "owned", "name", "sub", "rule" }) do row[k]:SetShown(on) end
+    for _, k in ipairs({ "rank", "iconFrame", "star", "gain", "score", "level", "owned", "nameText", "sub", "rule" }) do row[k]:SetShown(on) end
     for _, k in ipairs({ "head", "headCount", "headLine", "headSub" }) do row[k]:SetShown(not on) end
 end
 
@@ -467,8 +510,8 @@ function W.drawRow(row, e)
     row.icon:SetDesaturated(e.dim and true or false)
     local q = W.quality(rec.quality)
     row.iconBorder:SetBorder(T.alpha(q, 0.85))
-    row.name:SetText(rec.name)
-    paint(row.name, e.dim and C.subtle or q)
+    row.nameText:SetText(rec.name)
+    paint(row.nameText, e.dim and C.subtle or q)
     row.sub:SetText(e.sub or G.sourceText(rec.sources[1], true))
     row.level:SetText(r.need and ("Lv " .. r.need) or "")
     paint(row.level, r.later and C.rare or C.subtle)
@@ -486,7 +529,7 @@ function W.drawRow(row, e)
     row.star.tipLine = wished and "Click to take it off." or "Starred gear shows in the Wishlist tab, on screen if you like, and in tooltips."
     if G.hidden(rec.id) then
         row.sub:SetText("Hidden · right-click to show it again")
-        paint(row.name, C.subtle)
+        paint(row.nameText, C.subtle)
     end
     if e.selected then
         row.wash:SetVertexColor(PICK[1], PICK[2], PICK[3], PICK[4])
@@ -700,7 +743,7 @@ local function buildHeader(frame)
     local level = CreateFrame("Frame", nil, frame)
     level:SetSize(118, 26)
     level:SetPoint("RIGHT", W.ahead, "LEFT", -8, 0)
-    T.box(level, 8, C.inset, C.line)
+    E.border(level, C.line, C.inset)
     local function step(d)
         W.level = math.max(1, math.min(60, W.planLevel() + d))
         if W.level == G.level() then W.level = nil end
@@ -755,7 +798,7 @@ local function buildFooter(frame)
     W.status = E.text(frame, "regular", 11, C.subtle)
     W.status:SetPoint("BOTTOMLEFT", PAD + 4, 10)
     local how = E.text(frame, "regular", 11, C.subtle)
-    how:SetPoint("BOTTOMRIGHT", -PAD - 4, 10)
+    how:SetPoint("BOTTOMRIGHT", -PAD - 18, 10)
     how:SetJustifyH("RIGHT")
     how:SetText("Shift links  ·  Ctrl tries on  ·  Alt asks wai  ·  Right-click hides")
 end
@@ -766,14 +809,13 @@ local function refreshHeader()
     local spec = G.spec(class)
     local plan = W.planLevel()
     local who = ("%s %s · level %d"):format(G.SPEC_LABEL[spec or ""] or "", (class or ""):sub(1, 1) .. (class or ""):sub(2):lower(), G.level())
-    if plan ~= G.level() then who = who .. "  ·  |cff3fa0ffplanning for level " .. plan .. "|r" end
     W.subtitle:SetText(who)
     W.levelText:SetText("Level " .. plan)
     paint(W.levelText, plan ~= G.level() and C.rare or C.text)
     W.spec:Refresh()
     W.ahead:Refresh()
     local n = G.hiddenCount()
-    W.status:SetText(("Stat weights: Forever Leveling BiS (MIT)  ·  Items: Wowhead Forever%s"):format(n > 0 and ("  ·  " .. n .. " hidden") or ""))
+    W.status:SetText(("Item data and stat weights: %s%s"):format(G.CATALOG_SOURCE or "Forever Leveling BiS by Thunder", n > 0 and ("  ·  " .. n .. " hidden") or ""))
     labelTabs()
 end
 
@@ -830,6 +872,7 @@ function G.buildWindow()
     buildHeader(frame)
     buildTabs(frame)
     buildFooter(frame)
+    buildGrip(frame)
     for _, v in pairs(W.views) do
         v.frame = CreateFrame("Frame", nil, frame)
         v.frame:SetPoint("TOPLEFT", 0, -W.BODY_TOP)
@@ -849,13 +892,60 @@ function G.buildWindow()
         W.applyScale()
         W.refresh()
     end)
+    E.on("UI_SCALE_CHANGED", function() W.applyScale() end)
+    E.on("DISPLAY_SIZE_CHANGED", function() W.applyScale() end)
     W.applyScale()
 end
 
-function W.applyScale()
+-- The window fits the screen: about 80% of its height (and never wider than it), times the player's
+-- own size (gear.scale, which the corner grip sets). Its layout is drawn at 1010x660 and scaled.
+function W.fit()
+    local h, w = UIParent:GetHeight() or 768, UIParent:GetWidth() or 1024
+    return math.min(h * 0.8 / HEIGHT, w * 0.94 / WIDTH)
+end
+
+function W.applyScale(size)
     if not W.frame then return end
-    local s = M.db.scale or 1
+    local s = W.fit() * (size or M.db.scale or 1)
     W.frame:SetScale(s)
     local mover = E.movers and E.movers.Gear
     if mover then mover:SetSize(WIDTH * s, HEIGHT * s) end
+end
+
+-- The corner grip: drag to make the window bigger or smaller (about its centre, where it sits).
+function buildGrip(frame)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(18, 18)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip.dots = {}
+    for i, p in ipairs({ { 12, 4 }, { 8, 4 }, { 12, 8 }, { 4, 4 }, { 8, 8 }, { 12, 12 } }) do
+        local d = T.dot(grip, 2.5, C.goldDim, "OVERLAY")
+        d:SetPoint("BOTTOMLEFT", p[1], p[2])
+        grip.dots[i] = d
+    end
+    local function tint(c) for _, d in ipairs(grip.dots) do d:SetVertexColor(c[1], c[2], c[3]) end end
+    grip:SetScript("OnEnter", function(self)
+        tint(C.gold)
+        T.tooltip(self, "Size", "Drag to make the window bigger or smaller.")
+    end)
+    grip:SetScript("OnLeave", function() tint(C.goldDim) GameTooltip:Hide() end)
+    local drag
+    local function cursorX() return (GetCursorPosition()) / (UIParent:GetEffectiveScale() or 1) end
+    grip:SetScript("OnMouseDown", guard(function()
+        drag = { x = cursorX(), size = M.db.scale or 1, width = WIDTH * frame:GetScale() }
+    end))
+    grip:SetScript("OnMouseUp", guard(function()
+        if not drag then return end
+        local size = drag.now or drag.size
+        drag = nil
+        E.set("gear.scale", math.floor(size * 20 + 0.5) / 20)
+        W.applyScale()
+    end))
+    grip:SetScript("OnUpdate", function()
+        if not drag then return end
+        local width = math.max(200, drag.width + 2 * (cursorX() - drag.x))
+        drag.now = math.max(0.6, math.min(1.3, drag.size * width / drag.width))
+        W.applyScale(drag.now)
+    end)
+    W.grip = grip
 end

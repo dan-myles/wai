@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.4-nightly.63 (2026-12-03)
+
+**Restart the game client fully**: the gear window has new files (its catalogue and art).
+
+- The gear window has Forever's gear: Forever Leveling BiS's Forever item data (8,333 items, its
+  zones, Forever's own dungeons with boss levels and drop chances, and where each quest starts), by
+  Thunder, credited in the window and the README. Items carry the level they're in reach from, and
+  class-only items only show for that class.
+- It fits your screen: about 80% of its height, with a grip in the corner to make it bigger or
+  smaller (remembered), and everything inside scales with it.
+- No more pills: sources are the game's own art (the quest "!", a skull, a dragon, a map, an anvil,
+  a coin, a PvP banner) with plain text, options are check boxes, pickers and cards are square, and
+  the character sheet's way in is a helm button.
+- Clicking a quest's header sets a waypoint on whoever gives it; dungeon loot shows each boss's level
+  and each item's drop chance.
+- Worn gear shows in its quality colour; slot names are no longer cut off.
+
 ## 0.9.4-nightly.62 (2026-12-03)
 
 **Restart the game client fully**: this adds the elite wing art. After that, `/reload` is enough.

@@ -105,7 +105,7 @@ local M = E.module("gear", {
             { key = "oneList", type = "toggle", label = "One list", hint = "Rank every source together instead of a list per source." },
             { key = "upgradesOnly", type = "toggle", label = "Upgrades only", hint = "Only list gear better than what you wear." },
             { key = "hideDone", type = "toggle", label = "Hide finished quests", hint = "Quests you've turned in drop out of the Quests and Dungeons tabs." },
-            { key = "scale", type = "range", min = 0.7, max = 1.4, step = 0.05, label = "Scale", hint = "Makes the gear window, text and all, bigger or smaller." },
+            { key = "scale", type = "range", min = 0.6, max = 1.3, step = 0.05, label = "Size", hint = "The gear window fits your screen; this makes it bigger or smaller (or drag its corner)." },
         } },
         { title = "Where gear comes from", rows = {
             { key = "sources.quest", type = "toggle", label = "Quests", hint = "Quest rewards." },

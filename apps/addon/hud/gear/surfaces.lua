@@ -180,30 +180,39 @@ local function character()
 end
 G.character = character
 
--- The character sheet's way into the gear window: an outline pill over the model's top right.
+-- The character sheet's way into the gear window: a square icon button over the model's top right.
 local sheetButton
 local function sheet()
     local doll = rawget(_G, "PaperDollFrame")
     if not doll then return end
     if not sheetButton then
-        sheetButton = ns.theme.button(doll, "outline", "Gear", { height = 22, size = 11, padding = 34, radius = 11,
-            onClick = function() if G.open then G.open("bis") end end })
-        sheetButton:SetFrameLevel((doll:GetFrameLevel() or 1) + 20)
-        sheetButton.icon = sheetButton:CreateTexture(nil, "OVERLAY")
-        sheetButton.icon:SetTexture("Interface\\AddOns\\wai\\hud\\gear\\media\\star.tga")
-        sheetButton.icon:SetSize(11, 11)
-        sheetButton.icon:SetPoint("LEFT", 9, 0)
-        sheetButton.label:ClearAllPoints()
-        sheetButton.label:SetPoint("LEFT", sheetButton.icon, "RIGHT", 5, 0)
-        sheetButton.Paint(false)
-        sheetButton:HookScript("OnEnter", function(self) T.tooltip(self, "Gear", "Your best gear for this level, where it drops, and your wishlist.") end)
-        sheetButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        -- A square like the sheet's own gear slots: a helm in a goldDim hairline, gold on hover.
+        local b = CreateFrame("Button", nil, doll)
+        b:SetSize(30, 30)
+        b:SetFrameLevel((doll:GetFrameLevel() or 1) + 20)
+        b.border = E.border(b, C.goldDim, C.inset)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetTexture("Interface\\Icons\\INV_Helmet_25")
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.icon:SetPoint("TOPLEFT", 1, -1)
+        b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        E.depth(b, 1, 3, 0.45)
+        b:SetScript("OnEnter", function(self)
+            self.border:SetBorder(C.gold)
+            T.tooltip(self, "Gear", "Your best gear for this level, where it drops, and your wishlist.")
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.border:SetBorder(C.goldDim)
+            GameTooltip:Hide()
+        end)
+        b:SetScript("OnClick", ns.core.guard(function() if G.open then G.open("bis") end end))
         local model = rawget(_G, "CharacterModelScene") or rawget(_G, "CharacterModelFrame")
         if model then
-            sheetButton:SetPoint("TOPRIGHT", model, "TOPRIGHT", -6, -6)
+            b:SetPoint("TOPRIGHT", model, "TOPRIGHT", -6, -6)
         else
-            sheetButton:SetPoint("TOPRIGHT", doll, "TOPRIGHT", -50, -32)
+            b:SetPoint("TOPRIGHT", doll, "TOPRIGHT", -50, -32)
         end
+        sheetButton = b
     end
     sheetButton:SetShown(M.running and M.db.sheetButton and true or false)
 end

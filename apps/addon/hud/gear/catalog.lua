@@ -1,5 +1,5 @@
 -- The gear window's catalogue: every item Forever has that a player can get (items.lua, generated
--- from Wowhead's Forever data by apps/cli/scripts/gear-items.ts), parsed on first use, scored for a
+-- from Forever Leveling BiS's Forever data by tools/gear_flbis.lua), parsed on first use, scored for a
 -- class, spec and level with score.lua's weights, and ranked per slot. Indexes by dungeon (bosses and
 -- their loot), quest zone and profession; what the player owns (worn, bags, the bank as last seen);
 -- their wishlist and the items they've hidden (per character, WaiCharDB.gear).
@@ -53,6 +53,31 @@ local function split(s, sep)
         out[#out + 1] = s:sub(from, at - 1)
         from = at + #sep
     end
+end
+
+-- Quests ------------------------------------------------------------------------------------------------------
+
+local quests = {}
+-- { level, giver, zone (id), x, y (map percent) } for a quest id; nil if the catalogue doesn't know it.
+function G.questInfo(id)
+    id = tonumber(id)
+    if not id then return nil end
+    local qd = quests[id]
+    if qd ~= nil then return qd or nil end
+    local s = G.QUESTS and G.QUESTS[id]
+    if not s then
+        quests[id] = false
+        return nil
+    end
+    local f = split(s, "|")
+    qd = { level = tonumber(f[1]), giver = f[2] ~= "" and f[2] or nil, zone = tonumber(f[3]), x = tonumber(f[4]), y = tonumber(f[5]) }
+    quests[id] = qd
+    return qd
+end
+
+function G.questLevel(id)
+    local qd = G.questInfo(id)
+    return qd and qd.level
 end
 
 -- Zones ------------------------------------------------------------------------------------------------------
@@ -112,7 +137,7 @@ function G.item(id)
     r = {
         id = id, name = f[1], inv = inv, loc = LOC[inv], req = tonumber(f[3]) or 1, ilvl = tonumber(f[4]) or 0,
         quality = tonumber(f[5]) or 1, classID = tonumber(f[6]), subID = tonumber(f[7]), side = tonumber(f[8]) or 3,
-        stats = {}, sources = {}, kinds = {},
+        classes = tonumber(f[11]) or 0, random = f[12] == "1", stats = {}, sources = {}, kinds = {},
     }
     for k, v in (f[9] or ""):gmatch("(%w+)=([%d%.%-]+)") do r.stats[k] = tonumber(v) end
     for _, part in ipairs(split(f[10] or "", ";")) do
@@ -150,12 +175,15 @@ function G.sourceText(src, short)
     local where = zone and zone.name
     local k = src.kind
     if k == "q" then
-        local lvl = G.QUEST_LEVEL and src.id and G.QUEST_LEVEL[src.id]
+        local lvl = G.questLevel(src.id)
         local name = src.name or "A quest"
         if lvl and not short then name = name .. " (" .. lvl .. ")" end
         return "Quest · " .. name .. (where and (" · " .. where) or "")
     end
-    if k == "c" then return "Crafted · " .. (G.PROFESSIONS[src.zone or 0] or "a profession") end
+    if k == "c" then
+        local prof = G.PROFESSIONS[src.zone or 0] or src.name or "a profession"
+        return "Crafted · " .. prof .. (src.id and src.id > 1 and (" (" .. src.id .. ")") or "")
+    end
     if k == "v" then return "Vendor" .. (src.name and (" · " .. src.name) or "") .. (where and (" · " .. where) or "") end
     if k == "p" then return "PvP reward" end
     if k == "e" then return "World event" end
@@ -300,8 +328,12 @@ end
 
 -- Scores one record for a slot under a plan: { rec, score, gain, pct, need, later, worn } or nil when
 -- the class can't use it, it's the other faction's, or it needs more than the plan's level + ahead.
+-- Class bits in the catalogue's class masks (the game's class ids as bits).
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+
 function G.rate(ctx, rec, slot)
     if ctx.faction and rec.side ~= 3 and rec.side ~= ctx.faction then return nil end
+    if rec.classes ~= 0 and bit and bit.band(rec.classes, CLASS_BIT[ctx.class or ""] or 0) == 0 then return nil end
     local use, need = G.usable(rec, ctx.class, ctx.level)
     if use == "no" then return nil end
     need = need or rec.req
@@ -524,11 +556,34 @@ function G.dungeons()
         end
         return d
     end
+    -- The curated boss tables first (levelling order, boss levels, drop chances); loot from their
+    -- zones then comes only from them.
+    for i, entry in ipairs(G.DUNGEONS or {}) do
+        local d = at(entry.zone)
+        if d then
+            d.order, d.curated = i, true
+            for _, row in ipairs(entry.bosses) do
+                local f = split(row, "|")
+                local b = { name = f[1], level = tonumber(f[2]), items = {}, pct = {} }
+                for id, pct in (f[3] or ""):gmatch("(%d+):([%d%.]*)") do
+                    local rec = G.item(tonumber(id))
+                    if rec then
+                        b.items[#b.items + 1] = rec
+                        b.pct[rec.id] = tonumber(pct)
+                    end
+                end
+                if #b.items > 0 then
+                    d.byBoss[b.name] = b
+                    d.bosses[#d.bosses + 1] = b
+                end
+            end
+        end
+    end
     for _, rec in ipairs(G.items()) do
         for _, src in ipairs(rec.sources) do
             if (src.kind == "d" or src.kind == "o") and src.zone then
                 local d = at(src.zone)
-                if d then
+                if d and not d.curated then
                     local name = src.name or "Trash"
                     local b = d.byBoss[name]
                     if not b then
@@ -544,7 +599,7 @@ function G.dungeons()
                     local key = src.id or src.name or ("item" .. rec.id)
                     local q = d.byQuest[key]
                     if not q then
-                        q = { id = src.id, name = src.name or "A quest", level = G.QUEST_LEVEL and src.id and G.QUEST_LEVEL[src.id], items = {} }
+                        q = { id = src.id, name = src.name or "A quest", level = G.questLevel(src.id), items = {} }
                         d.byQuest[key] = q
                         d.quests[#d.quests + 1] = q
                     end
@@ -555,13 +610,14 @@ function G.dungeons()
     end
     dungeons = {}
     for _, d in pairs(byZone) do
-        table.sort(d.bosses, function(a, b) return a.name < b.name end)
+        if not d.curated then table.sort(d.bosses, function(a, b) return a.name < b.name end) end
         table.sort(d.quests, function(a, b) return (a.level or 0) < (b.level or 0) end)
         dungeons[#dungeons + 1] = d
     end
     table.sort(dungeons, function(a, b)
         local la, lb = a.zone.lo or 99, b.zone.lo or 99
         if la ~= lb then return la < lb end
+        if (a.order or 999) ~= (b.order or 999) then return (a.order or 999) < (b.order or 999) end
         return a.zone.name < b.zone.name
     end)
     return dungeons
@@ -577,7 +633,7 @@ function G.questZones()
                 local key = src.id or src.name or ("item" .. rec.id)
                 local q = byQuest[key]
                 if not q then
-                    q = { id = src.id, name = src.name or "A quest", level = G.QUEST_LEVEL and src.id and G.QUEST_LEVEL[src.id], items = {}, zoneId = src.zone }
+                    q = { id = src.id, name = src.name or "A quest", level = G.questLevel(src.id), items = {}, zoneId = src.zone }
                     byQuest[key] = q
                     local zid = src.zone or 0
                     local z = byZone[zid]
@@ -678,5 +734,5 @@ end
 
 -- Forgets parsed indexes (tests swap the catalogue).
 function G.resetCatalog()
-    records, zones, all, dungeons, questZones, crafts, bags = {}, {}, nil, nil, nil, nil, nil
+    records, zones, quests, all, dungeons, questZones, crafts, bags = {}, {}, {}, nil, nil, nil, nil, nil
 end

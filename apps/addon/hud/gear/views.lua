@@ -32,7 +32,10 @@ end
 -- A quest header's click: wai's waypoint on whoever starts it (Questie knows where), else its zone on
 -- the map. Returns the hint for its tooltip.
 local function questAction(q)
-    local start = ns.query and ns.query.questStart and ns.query.questStart(q.id)
+    local qd = G.questInfo(q.id)
+    local zoneOf = qd and qd.zone and G.zone(qd.zone)
+    local start = (qd and qd.x and zoneOf) and { name = qd.giver, zone = zoneOf.name, x = qd.x, y = qd.y }
+        or (ns.query and ns.query.questStart and ns.query.questStart(q.id))
     if start and ns.way then
         return "Click: waypoint to " .. (start.name or "the quest giver") .. " in " .. start.zone .. ".", function()
             local ok, err = ns.way.setByZone(start.zone, start.x, start.y, start.name or q.name)
@@ -53,7 +56,7 @@ local function divider(parent)
     return line
 end
 
--- The right pane's title block: a gold Friz title, a muted line, chips on the right.
+-- The right pane's title block: a gold Friz title, a muted line, switches on the right.
 local function titleBlock(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:SetPoint("TOPLEFT", RIGHT_X, -2)
@@ -66,22 +69,22 @@ local function titleBlock(parent)
     return f
 end
 
-local function chipRow(parent, chips, x, y)
+local function switchRow(parent, switches, x, y)
     local prev
-    for _, c in ipairs(chips) do
-        if prev then c:SetPoint("LEFT", prev, "RIGHT", 6, 0) else c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y) end
+    for _, c in ipairs(switches) do
+        if prev then c:SetPoint("LEFT", prev, "RIGHT", 12, 0) else c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y) end
         prev = c
     end
 end
 
-local function optionChip(parent, text, path, tip)
-    return W.chip(parent, text, function() return E.get(path) end, function(on)
+local function optionSwitch(parent, text, path, tip, icon)
+    return W.switch(parent, text, { icon = icon, tip = tip, get = function() return E.get(path) end, set = function(on)
         E.set(path, on)
         W.refresh()
-    end, tip)
+    end })
 end
 
-local function refreshChips(chips) for _, c in ipairs(chips) do c:Refresh() end end
+local function refreshSwitches(switches) for _, c in ipairs(switches) do c:Refresh() end end
 
 -- Best in slot ------------------------------------------------------------------------------------------------
 
@@ -105,12 +108,12 @@ local function makeSlot(row)
     row.icon:SetPoint("TOPLEFT", 1, -1)
     row.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    row.slot = E.text(row, "display", 9, C.subtle)
+    row.slot = E.text(row, "display", 8, C.subtle)
     row.slot:SetPoint("LEFT", row.iconFrame, "RIGHT", 8, 0)
-    row.slot:SetWidth(62)
-    row.name = E.text(row, "regular", 11, C.text)
-    row.name:SetPoint("LEFT", row.slot, "RIGHT", 2, 0)
-    row.name:SetPoint("RIGHT", -96, 0)
+    row.slot:SetWidth(70)
+    row.nameText = E.text(row, "regular", 11, C.text)
+    row.nameText:SetPoint("LEFT", row.slot, "RIGHT", 2, 0)
+    row.nameText:SetPoint("RIGHT", -96, 0)
     -- How close the worn piece is to the best: a slim bar, then the gain the best would bring.
     row.meter = E.bar(row, { color = C.goldSoft, sheen = false, border = false })
     row.meter:SetSize(34, 3)
@@ -154,16 +157,15 @@ local function drawSlot(row, e)
     if id then
         row.icon:SetTexture(W.icon(id))
         row.icon:Show()
-        local q = e.link:match("|cff(%x%x%x%x%x%x)")
-        local qc = q and T.hex(q) or W.quality(rec and rec.quality)
+        local qc = W.quality(W.linkQuality(e.link))
         row.iconBorder:SetBorder(T.alpha(qc, 0.85))
-        row.name:SetText(name or "")
-        paint(row.name, qc)
+        row.nameText:SetText(name or "")
+        paint(row.nameText, qc)
     else
         row.icon:Hide()
         row.iconBorder:SetBorder(C.line)
-        row.name:SetText(e.blocked and "Two-hander" or "Empty")
-        paint(row.name, C.subtle)
+        row.nameText:SetText(e.blocked and "Two-hander" or "Empty")
+        paint(row.nameText, C.subtle)
     end
     local pctOf = o and o.pctOfBest
     row.meter:SetShown(pctOf ~= nil)
@@ -200,7 +202,7 @@ end
 local function card(parent, label)
     local c = CreateFrame("Button", nil, parent)
     c:SetSize((RIGHT_W - 34) / 2, 54)
-    c.bg = T.box(c, 8, T.alpha(C.panel, 0.9), C.line)
+    c.bg = E.border(c, C.line, T.alpha(C.panel, 0.9))
     c.label = E.text(c, "display", 9, C.goldDim)
     c.label:SetPoint("TOPLEFT", 12, -8)
     c.label:SetText(label)
@@ -216,9 +218,9 @@ local function card(parent, label)
     c.gain = E.text(c, "display", 18, C.uncommon)
     c.gain:SetPoint("RIGHT", -12, -4)
     c.gain:SetJustifyH("RIGHT")
-    c.name = E.text(c, "regular", 12, C.text)
-    c.name:SetPoint("TOPLEFT", c.iconFrame, "TOPRIGHT", 10, -1)
-    c.name:SetPoint("RIGHT", c.gain, "LEFT", -8, 0)
+    c.nameText = E.text(c, "regular", 12, C.text)
+    c.nameText:SetPoint("TOPLEFT", c.iconFrame, "TOPRIGHT", 10, -1)
+    c.nameText:SetPoint("RIGHT", c.gain, "LEFT", -8, 0)
     c.sub = E.text(c, "regular", 10, C.muted)
     c.sub:SetPoint("BOTTOMLEFT", c.iconFrame, "BOTTOMRIGHT", 10, 1)
     c.sub:SetPoint("RIGHT", c.gain, "LEFT", -8, 0)
@@ -240,13 +242,13 @@ local function card(parent, label)
             self.icon:Show()
             local q = W.quality(quality)
             self.border:SetBorder(T.alpha(q, 0.85))
-            self.name:SetText(name)
-            paint(self.name, q)
+            self.nameText:SetText(name)
+            paint(self.nameText, q)
         else
             self.icon:Hide()
             self.border:SetBorder(C.line)
-            self.name:SetText(name or "Nothing")
-            paint(self.name, C.subtle)
+            self.nameText:SetText(name or "Nothing")
+            paint(self.nameText, C.subtle)
         end
         self.sub:SetText(sub or "")
         self.gain:SetText(gain or "")
@@ -279,20 +281,20 @@ function bis.build(f)
 
     -- Right: the slot's candidates.
     bis.title = titleBlock(f)
-    bis.chips = {
-        optionChip(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear."),
-        optionChip(f, "One list", "gear.oneList", "Rank every source together."),
+    bis.switches = {
+        optionSwitch(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear."),
+        optionSwitch(f, "One list", "gear.oneList", "Rank every source together."),
     }
-    bis.chips[2]:SetPoint("TOPRIGHT", -PAD - 4, -6)
-    bis.chips[1]:SetPoint("RIGHT", bis.chips[2], "LEFT", -6, 0)
+    bis.switches[2]:SetPoint("TOPRIGHT", -PAD - 4, -6)
+    bis.switches[1]:SetPoint("RIGHT", bis.switches[2], "LEFT", -16, 0)
     bis.sources = {}
     for _, k in ipairs(G.KINDS) do
-        bis.sources[#bis.sources + 1] = optionChip(f, G.KIND_SHORT[k], "gear.sources." .. k, "Include " .. G.KIND_LABEL[k]:lower() .. ".")
+        bis.sources[#bis.sources + 1] = optionSwitch(f, G.KIND_SHORT[k], "gear.sources." .. k, "Include " .. G.KIND_LABEL[k]:lower() .. ".", W.SOURCE_ICON[k])
     end
-    bis.sources[#bis.sources + 1] = W.chip(f, "Hidden", function() return W.showHidden end, function(on)
+    bis.sources[#bis.sources + 1] = W.switch(f, "Hidden", { icon = W.HIDE, get = function() return W.showHidden end, set = function(on)
         W.showHidden = on
         W.refresh()
-    end, "Show the items you've hidden (right-click one to hide or show it).")
+    end, tip = "Show the items you've hidden (right-click one to hide or show it)." })
     bis.wearing = card(f, "WEARING")
     bis.wearing:SetPoint("TOPLEFT", RIGHT_X + 4, -50)
     bis.arrow = f:CreateTexture(nil, "OVERLAY")
@@ -302,7 +304,7 @@ function bis.build(f)
     bis.arrow:SetVertexColor(C.goldDim[1], C.goldDim[2], C.goldDim[3])
     bis.best = card(f, "BEST NOW")
     bis.best:SetPoint("LEFT", bis.wearing, "RIGHT", 26, 0)
-    chipRow(f, bis.sources, RIGHT_X + 4, -114)
+    switchRow(f, bis.sources, RIGHT_X + 4, -114)
     bis.list = W.list(f, RIGHT_W, W.BODY_H - 144, W.ROW, W.makeRow, W.drawRow)
     bis.list:SetPoint("TOPLEFT", RIGHT_X, -144)
 end
@@ -399,9 +401,8 @@ function bis.refresh()
     -- Wearing -> the best now (or soon, when a level or two buys a better one).
     local wid = wornLink and tonumber(wornLink:match("item:(%d+)"))
     local wrec = wid and G.item(wid)
-    local wq = wornLink and wornLink:match("|cff(%x%x%x%x%x%x)")
     bis.wearing:Show_(wid, wornLink and (wornLink:match("%[(.-)%]") or (wrec and wrec.name)) or "Nothing worn",
-        wq and ({ ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"] = 3, a335ee = 4, ff8000 = 5 })[wq:lower()] or (wrec and wrec.quality),
+        wornLink and W.linkQuality(wornLink),
         wornLink and ("score " .. W.scoreText(o and o.worn or 0)) or "Empty slot")
     local best = o and o.best
     local soon = o and o.next
@@ -416,8 +417,8 @@ function bis.refresh()
         bis.best.label:SetText("BEST NOW")
         bis.best:Show_(nil, "Nothing in reach", nil, "Look ahead further or turn on more sources", "")
     end
-    refreshChips(bis.chips)
-    refreshChips(bis.sources)
+    refreshSwitches(bis.switches)
+    refreshSwitches(bis.sources)
     if slot == "SecondaryHand" and ctx.setup == "2h" then
         return bis.list:SetEntries({}, false, "Your two-hander takes both hands.", "To plan an off hand, pick another weapon setup in Gear settings (the cog, top right).")
     end
@@ -438,10 +439,10 @@ function dun.build(f)
     dun.nav:SetPoint("TOPLEFT", PAD, -2)
     divider(f)
     dun.title = titleBlock(f)
-    dun.chips = { optionChip(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear.") }
-    dun.chips[1]:SetPoint("TOPRIGHT", -PAD - 4, -6)
+    dun.switches = { optionSwitch(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear.") }
+    dun.switches[1]:SetPoint("TOPRIGHT", -PAD - 4, -6)
     dun.map = T.button(f, "ghost", "Show on map", { height = 22, size = 11, onClick = function() showZone(dun.zone) end })
-    dun.map:SetPoint("RIGHT", dun.chips[1], "LEFT", -8, 0)
+    dun.map:SetPoint("RIGHT", dun.switches[1], "LEFT", -8, 0)
     dun.list = W.list(f, RIGHT_W, W.BODY_H - 58, W.ROW, W.makeRow, W.drawRow)
     dun.list:SetPoint("TOPLEFT", RIGHT_X, -58)
 end
@@ -494,7 +495,7 @@ function dun.refresh()
     add("Later", later)
     add("Earlier", earlier)
     dun.nav:SetEntries(nav, true, "No dungeon loot in the catalogue.")
-    refreshChips(dun.chips)
+    refreshSwitches(dun.switches)
 
     local chosen
     for _, d in ipairs(all) do if d.zone.id == W.dungeon then chosen = d end end
@@ -526,7 +527,12 @@ function dun.refresh()
             total = total + 1
         end
     end
-    for _, b in ipairs(chosen.bosses) do group(b.name, b.items) end
+    for _, b in ipairs(chosen.bosses) do
+        group(b.name .. (b.level and ("  ·  " .. b.level) or ""), b.items, function(r)
+            local pct = b.pct and b.pct[r.rec.id]
+            return (G.SLOT_LABEL[r.slot] or r.slot) .. (pct and ("  ·  %s%% drop"):format(pct >= 10 and tostring(math.floor(pct + 0.5)) or ("%.1f"):format(pct)) or "")
+        end)
+    end
     for _, q in ipairs(chosen.quests) do
         if not (M.db.hideDone and G.questDone(q.id)) then
             local tip, act = questAction(q)
@@ -551,12 +557,12 @@ function qv.build(f)
     qv.nav:SetPoint("TOPLEFT", PAD, -2)
     divider(f)
     qv.title = titleBlock(f)
-    qv.chips = {
-        optionChip(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear."),
-        optionChip(f, "Hide finished", "gear.hideDone", "Quests you've turned in drop out."),
+    qv.switches = {
+        optionSwitch(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear."),
+        optionSwitch(f, "Hide finished", "gear.hideDone", "Quests you've turned in drop out."),
     }
-    qv.chips[2]:SetPoint("TOPRIGHT", -PAD - 4, -6)
-    qv.chips[1]:SetPoint("RIGHT", qv.chips[2], "LEFT", -6, 0)
+    qv.switches[2]:SetPoint("TOPRIGHT", -PAD - 4, -6)
+    qv.switches[1]:SetPoint("RIGHT", qv.switches[2], "LEFT", -16, 0)
     qv.list = W.list(f, RIGHT_W, W.BODY_H - 58, W.ROW, W.makeRow, W.drawRow)
     qv.list:SetPoint("TOPLEFT", RIGHT_X, -58)
 end
@@ -629,7 +635,7 @@ function qv.refresh()
         }
     end
     qv.nav:SetEntries(nav, true)
-    refreshChips(qv.chips)
+    refreshSwitches(qv.switches)
     local entries, n
     if chosen then
         qv.title.title:SetText(chosen.zone.name)
@@ -660,8 +666,8 @@ function cv.build(f)
     cv.nav:SetPoint("TOPLEFT", PAD, -2)
     divider(f)
     cv.title = titleBlock(f)
-    cv.chips = { optionChip(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear.") }
-    cv.chips[1]:SetPoint("TOPRIGHT", -PAD - 4, -6)
+    cv.switches = { optionSwitch(f, "Upgrades only", "gear.upgradesOnly", "Only gear better than what you wear.") }
+    cv.switches[1]:SetPoint("TOPRIGHT", -PAD - 4, -6)
     cv.list = W.list(f, RIGHT_W, W.BODY_H - 58, W.ROW, W.makeRow, W.drawRow)
     cv.list:SetPoint("TOPLEFT", RIGHT_X, -58)
 end
@@ -699,7 +705,7 @@ function cv.refresh()
     for _, e in ipairs(others) do nav[#nav + 1] = e end
     for _, e in ipairs(nav) do if e.p and e.p.skill == W.profession then chosen = e end end
     cv.nav:SetEntries(nav, true)
-    refreshChips(cv.chips)
+    refreshSwitches(cv.switches)
     if not chosen then
         cv.title.title:SetText("Crafting")
         cv.title.sub:SetText("")
@@ -732,9 +738,9 @@ function wv.build(f)
     wv.title.title:SetText("Wishlist")
     wv.title.sub = E.text(wv.title, "regular", 11, C.muted)
     wv.title.sub:SetPoint("TOPLEFT", wv.title.title, "BOTTOMLEFT", 0, -6)
-    wv.chips = {
-        optionChip(f, "On screen", "gear.tracker", "Your wishlist in a small list on screen. Move it in edit mode."),
-        optionChip(f, "Tell me when I get one", "gear.wishAlert", "A note in chat and a sound when a starred item reaches your bags."),
+    wv.switches = {
+        optionSwitch(f, "On screen", "gear.tracker", "Your wishlist in a small list on screen. Move it in edit mode."),
+        optionSwitch(f, "Tell me when I get one", "gear.wishAlert", "A note in chat and a sound when a starred item reaches your bags."),
     }
     wv.clear = T.button(f, "ghost", "Clear all", { height = 22, size = 11, onClick = function()
         if not wv.confirm then
@@ -751,8 +757,8 @@ function wv.build(f)
         wv.clear.label:SetText("Clear all")
     end)
     wv.clear:SetPoint("TOPRIGHT", -PAD - 4, -6)
-    wv.chips[2]:SetPoint("RIGHT", wv.clear, "LEFT", -10, 0)
-    wv.chips[1]:SetPoint("RIGHT", wv.chips[2], "LEFT", -6, 0)
+    wv.switches[2]:SetPoint("RIGHT", wv.clear, "LEFT", -10, 0)
+    wv.switches[1]:SetPoint("RIGHT", wv.switches[2], "LEFT", -16, 0)
     wv.list = W.list(f, W.WIDTH - 2 * PAD, W.BODY_H - 58, W.ROW, W.makeRow, W.drawRow)
     wv.list:SetPoint("TOPLEFT", PAD, -58)
 end
@@ -774,7 +780,7 @@ end
 
 function wv.refresh()
     local ctx = W.context()
-    refreshChips(wv.chips)
+    refreshSwitches(wv.switches)
     local entries = {}
     local list = G.wishlist()
     for _, w in ipairs(list) do

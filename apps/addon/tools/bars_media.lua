@@ -1,8 +1,8 @@
--- Generates the glyphs for wai's micro menu and bag bar (hud/bars/menu.lua): white 64px silhouettes
--- in 32-bit TGAs (tinted in game), drawn from signed distance fields so they stay clean at 16px.
+-- Generates the glyphs for wai's micro menu and bag bar (hud/bars/menu.lua) and the minimap's rim
+-- seats (hud/maps/seats.lua): white 64px silhouettes in 32-bit TGAs (tinted in game), drawn from
+-- signed distance fields so they stay clean at 12px.
 -- Usage (from apps/addon): luajit tools/bars_media.lua
 local SIZE = 64
-local OUT = (arg and arg[1]) or "hud/bars/media/"
 
 local function byte(n) return string.char(n % 256) end
 local function short(n) return byte(n) .. byte(math.floor(n / 256)) end
@@ -104,5 +104,25 @@ local glyphs = {
     union(capsule(13, 35, 51, 35, 1.4), ring(32, 41, 3.4, 1.6))),
 }
 
-for name, shape in pairs(glyphs) do write(OUT .. name .. ".tga", shape) end
-print("wrote bar glyphs to " .. OUT)
+local function both(a, b) return function(x, y) return math.max(a(x, y), b(x, y)) end end
+
+-- The minimap's rim seats.
+local seats = {
+  -- Queue: an eye, the lens of two arcs with the iris ring and pupil.
+  eye = union(cut(both(circle(32, 50, 34), circle(32, 14, 34)), circle(32, 32, 13)), circle(32, 32, 8.5)),
+  -- Addons: three tiles and a plus.
+  addons = union(box(9, 9, 29, 29, 4.5), box(35, 9, 55, 29, 4.5), box(9, 35, 29, 55, 4.5), capsule(45, 37, 45, 53, 3.4), capsule(37, 45, 53, 45, 3.4)),
+  -- Mail: an envelope with its flap folded in.
+  mail = cut(box(7, 15, 57, 49, 5), union(capsule(12, 21, 32, 36, 2.2), capsule(52, 21, 32, 36, 2.2))),
+  -- Tracking: a magnifying glass.
+  track = union(ring(27, 27, 14, 6.5), capsule(37.5, 37.5, 53, 53, 5)),
+  -- Calendar: a page with two rings and one day marked.
+  calendar = union(cut(box(9, 13, 55, 55, 5), box(15, 25, 49, 49, 1.5)), capsule(22, 7, 22, 17, 3.2), capsule(42, 7, 42, 17, 3.2), box(19, 30, 30, 41, 1.5)),
+  -- Battlegrounds: two crossed swords.
+  battle = union(capsule(10, 10, 40, 40, 3), capsule(33, 47, 47, 33, 2.6), capsule(40, 40, 50, 50, 2.6), circle(53, 53, 4),
+    capsule(54, 10, 24, 40, 3), capsule(31, 47, 17, 33, 2.6), capsule(24, 40, 14, 50, 2.6), circle(11, 53, 4)),
+}
+
+for name, shape in pairs(glyphs) do write("hud/bars/media/" .. name .. ".tga", shape) end
+for name, shape in pairs(seats) do write("hud/maps/media/" .. name .. ".tga", shape) end
+print("wrote glyphs to hud/bars/media/ and hud/maps/media/")

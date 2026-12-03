@@ -1,4 +1,4 @@
--- The round minimap, its chip and indicators, and the addon-button flyout.
+-- The round minimap, its chip, the seats on its rim and the addon menu.
 return {
   stubs = function(W)
     W.maps = {}
@@ -24,6 +24,22 @@ return {
     MinimapCluster.IndicatorFrame.MailFrame = CreateFrame("Frame", nil, MinimapCluster.IndicatorFrame)
     CreateFrame("Button", "GameTimeFrame", MinimapCluster)
     CreateFrame("Button", "AddonCompartmentFrame", MinimapCluster)
+    AddonCompartmentFrame.registeredAddons = { { text = "Compartment Addon", icon = "icon:compartment", func = function(name, button) W.maps.compartment = { name, button } end } }
+    -- The queue eye and the queue APIs: queued for Scarlet Monastery 75 s ago, about 7 min to go.
+    local q = CreateFrame("Button", "QueueStatusButton", UIParent)
+    q:Hide()
+    q.Click = function(_, button) W.maps.queueClick = button end
+    _G.NUM_LE_LFG_CATEGORYS = 1
+    _G.GetLFGMode = function() return W.maps.lfg end
+    _G.GetLFGQueueStats = function()
+      return true, false, 1, 0, 2, 0, 0, 0, nil, nil, "Scarlet Monastery", 300, 0, 0, 0, 420, W.now - 75
+    end
+    _G.GetLFGRoles = function() return false, false, false, true end
+    _G.PVEFrame_ToggleFrame = function() W.maps.finder = true end
+    _G.GetInstanceInfo = function()
+      if W.maps.instance then return "Scarlet Monastery", "party", 1, "Normal", 5 end
+      return "Kalimdor", "none", 0, "", 0
+    end
     _G.ToggleCalendar = function() W.maps.calendar = true end
     _G.GetZonePVPInfo = function() return W.maps.pvp end
 
@@ -70,14 +86,70 @@ return {
     t.ok(not MinimapCluster.ZoneTextButton:IsVisible(), "zone text hidden")
     t.ok(not MinimapCluster.BorderTop:IsVisible(), "border hidden")
 
-    -- Indicators moved out of the cluster, onto the holder
-    t.eq(MinimapCluster.IndicatorFrame:GetParent(), M.holder, "mail indicator on the map")
-    t.ok(MinimapCluster.IndicatorFrame.MailFrame.waiBadge, "mail badge styled")
-    t.eq(MinimapCluster.Tracking:GetParent(), M.holder, "tracking on the map")
-    t.eq(MinimapCluster.Tracking:GetAlpha(), 0, "tracking button off by default")
+    -- Indicators: each of Blizzard's invisible under a medallion on the rim, the seat showing with it.
+    local function onRim(seat)
+      local _, rel, _, x, y = seat:GetPoint(1)
+      local r = math.sqrt(x * x + y * y)
+      return rel == Minimap and r > M.db.size / 2 + 2 and r < M.db.size / 2 + 10
+    end
+    local mail = MinimapCluster.IndicatorFrame
+    t.eq(mail:GetParent(), M.holder, "mail indicator out of the cluster")
+    t.eq(mail:GetAlpha(), 0, "Blizzard's mail art hidden")
+    mail:SetAlpha(1)
+    t.eq(mail:GetAlpha(), 0, "and stays hidden")
+    mail.MailFrame:Show()
+    t.ok(M.seats.mail:IsShown(), "mail seat with new mail")
+    t.ok(onRim(M.seats.mail), "mail seat on the rim")
+    mail.MailFrame:Hide()
+    t.ok(not M.seats.mail:IsShown(), "and gone without")
+    t.eq(MinimapCluster.Tracking:GetAlpha(), 0, "Blizzard's tracking button hidden")
+    t.ok(not M.seats.tracking:IsShown(), "tracking seat off by default")
     E.set("maps.tracking", true)
-    t.eq(MinimapCluster.Tracking:GetAlpha(), 1, "tracking button on")
+    t.ok(M.seats.tracking:IsShown() and onRim(M.seats.tracking), "tracking seat on the rim")
+    W.maps.menu = nil
+    M.seats.tracking.scripts.OnClick(M.seats.tracking, "LeftButton")
+    t.ok(W.maps.menu, "tracking seat opens the menu")
     E.set("maps.tracking", false)
+
+    -- The queue: an eye on the rim that breathes while queued, a tooltip of the queue, the finder on
+    -- click and Blizzard's queue menu on right-click.
+    local queue = M.seats.queue
+    t.ok(not queue:IsShown(), "no eye out of the queue")
+    W.maps.lfg = "queued"
+    QueueStatusButton:Show()
+    t.ok(queue:IsShown() and onRim(queue), "eye on the rim while queued")
+    t.eq(QueueStatusButton:GetAlpha(), 0, "Blizzard's eye hidden")
+    t.eq(select(2, QueueStatusButton:GetPoint(1)), queue, "Blizzard's eye under the seat for its menus")
+    queue.scripts.OnUpdate(queue, 1.2)
+    t.ok(queue.glow:GetAlpha() > 0, "breathes while queued")
+    local q = M.queues()[1]
+    t.eq(q.title, "Dungeon Finder", "queue title")
+    t.eq(q.lines[1], "Scarlet Monastery", "queue instance")
+    t.eq(q.lines[2], "Waiting 1:15 · about 7:00", "wait time")
+    t.eq(q.lines[3], "Still needed: 1 tank, 2 damage", "roles still needed")
+    t.eq(q.lines[4], "Queued as Damage", "the player's role")
+    queue.scripts.OnEnter(queue)
+    queue.scripts.OnLeave(queue)
+    queue.scripts.OnClick(queue, "LeftButton")
+    t.ok(W.maps.finder, "click opens the group finder")
+    queue.scripts.OnClick(queue, "RightButton")
+    t.eq(W.maps.queueClick, "RightButton", "right-click is Blizzard's queue menu")
+    W.maps.lfg = "lfgparty"
+    queue.checked = -10
+    queue.scripts.OnUpdate(queue, 0.1)
+    t.eq(queue.glow:GetAlpha(), 0, "still once in the group")
+    W.maps.lfg = nil
+    QueueStatusButton:Hide()
+    t.ok(not queue:IsShown(), "eye gone with the queue")
+
+    -- The instance's size on the rim, inside a dungeon.
+    W.maps.instance = true
+    W.fire("PLAYER_ENTERING_WORLD", false, false)
+    t.ok(M.seats.difficulty:IsShown() and onRim(M.seats.difficulty), "instance seat in a dungeon")
+    t.eq(M.seats.difficulty.label:GetText(), "5", "its size")
+    W.maps.instance = nil
+    W.fire("PLAYER_ENTERING_WORLD", false, false)
+    t.ok(not M.seats.difficulty:IsShown(), "gone outside")
 
     -- Zone and clock: a line over the ring, never on the map.
     t.eq(M.chip:GetPoint(1), "BOTTOM", "over the ring")
@@ -134,36 +206,43 @@ return {
     Minimap.scripts.OnMouseWheel(Minimap, -1)
     t.eq(Minimap.zoom, z, "wheel zooms out")
 
-    -- Addon buttons
+    -- The addon menu: compartment entries and LibDBIcon buttons as rows, from a seat on the rim.
     local test = _G.LibDBIcon10_Test
-    t.eq(test:GetParent(), M.flyout, "LibDBIcon button gathered")
-    t.eq(test:GetWidth(), 24, "flyout size")
+    t.eq(test:GetParent():GetParent(), M.flyout, "LibDBIcon button gathered into a row")
+    t.eq(test:GetWidth(), 16, "row icon size")
     t.ok(not test.border:IsShown(), "round border hidden")
     t.eq(test.icon:GetPoint(1), "TOPLEFT", "icon fills the square")
     t.eq(_G.GatherMatePin3:GetParent(), Minimap, "map pins left alone")
-    t.eq(AddonCompartmentFrame:GetParent(), M.flyout, "compartment in the flyout")
-    t.ok(M.toggle:IsShown(), "flyout button shown")
-    t.ok(not M.flyout:IsShown(), "flyout starts closed")
+    t.eq(AddonCompartmentFrame:GetParent(), E.hidden, "Blizzard's compartment button hidden")
+    t.ok(M.toggle:IsShown() and onRim(M.toggle), "addons seat on the rim")
+    t.ok(not M.flyout:IsShown(), "menu starts closed")
     M.toggle.scripts.OnClick(M.toggle)
-    t.ok(M.flyout:IsShown(), "click opens the flyout")
+    t.ok(M.flyout:IsShown(), "click opens the menu")
+    t.eq(#W.texts("^Compartment Addon$"), 1, "compartment entry listed")
+    t.eq(#W.texts("^Test$"), 1, "LibDBIcon button listed by name")
     test:SetPoint("CENTER", Minimap, "CENTER", 80, 0) -- LibDBIcon re-placing it
-    t.eq(select(2, test:GetPoint(1)), M.flyout, "stays in the flyout")
+    t.eq(test:GetParent():GetParent(), M.flyout, "stays in its row")
+    for _, r in ipairs({ M.flyout:GetChildren() }) do
+      if r.info then r.scripts.OnClick(r, "LeftButton") end
+    end
+    t.eq(W.maps.compartment and W.maps.compartment[1], "Compartment Addon", "compartment entry runs its addon's function")
+    t.ok(not M.flyout:IsShown(), "menu closes after a pick")
     local late = CreateFrame("Button", "LibDBIcon10_Late", Minimap)
     -- The login re-scans are timers; earlier suites may already have ticked past them, so run the
     -- scan they'd run.
     W.tick(1, 6)
     M.collect()
-    t.eq(late:GetParent(), M.flyout, "late buttons gathered")
+    t.eq(late:GetParent():GetParent(), M.flyout, "late buttons gathered")
     E.set("maps.buttons", "orbit")
     t.eq(test:GetParent(), Minimap, "orbit hands it back to the map")
     t.eq(test:GetWidth(), 31, "original size back")
     t.ok(test.border:IsShown(), "border back")
     t.eq(test.icon:GetPoint(1), "CENTER", "icon placement back")
     t.eq(test.icon:GetWidth(), 18, "icon size back")
-    t.ok(not M.toggle:IsShown() and not M.flyout:IsShown(), "no flyout in orbit mode")
-    t.eq(AddonCompartmentFrame:GetParent(), M.holder, "compartment on the ring")
+    t.ok(M.toggle:IsShown(), "addons seat stays for the compartment")
+    t.eq(M.entries, 1, "only the compartment listed in orbit mode")
     E.set("maps.buttons", "flyout")
-    t.eq(test:GetParent(), M.flyout, "back in the flyout")
+    t.eq(test:GetParent():GetParent(), M.flyout, "back in the menu")
 
     -- wai's own minimap button stands down on the wai UI's map (the chat has its key, settings /wai).
     local saved = ns.minimap

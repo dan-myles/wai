@@ -255,7 +255,7 @@ Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystem
 | Bags: `BagsBar` | Replace (wai bar); bag windows: wai's own bags | overhaul (bars); bags |
 | VehicleLeaveButton | Move (wai holder) | overhaul (bars) |
 | StatusTrackingBar: XP / reputation | Hide; the ring's XP arc and info bars instead | overhaul (bars), info |
-| Minimap: `MinimapCluster` | Replace (round minimap); size, mask and ring fit: overhaul; mail, tracking, queue, clock, addon buttons: maps | maps |
+| Minimap: `MinimapCluster` | Replace (round minimap); size, mask and ring fit: overhaul; mail, tracking, queue, calendar, instance, addon menu: seats on the rim (maps) | maps |
 | ChatFrame | Replace (restyled frames on a mover) | chat |
 | HudTooltip: `GameTooltipDefaultContainer` | Replace (wai tooltip anchor and look) | tooltip |
 | LootFrame | Hide: no loot window. Loot shows in the feed; what auto loot leaves waits in the loot prompt | misc |
@@ -357,7 +357,8 @@ The HUD's own textures are generated, never drawn by hand: `luajit tools/hud_art
 (the health orb), `media/square.tga` (portrait frame), `media/wing.tga` (the elite wing) and
 `hud/maps/media/rim.tga` (minimap rim). They're white with the shading in brightness and alpha, so the game tints them. New
 or regenerated textures need a full client restart. The roll buttons' glyphs come from
-`luajit tools/loot_media.lua` (`hud/misc/media/need|greed|disenchant|pass.tga`).
+`luajit tools/loot_media.lua` (`hud/misc/media/need|greed|disenchant|pass.tga`); the micro menu's and the
+minimap seats' glyphs from `luajit tools/bars_media.lua` (`hud/bars/media/`, `hud/maps/media/`).
 
 ## Layout renderer (test/render.lua)
 
@@ -518,6 +519,14 @@ style.lua; every default position there derives from it, so parts line up and ca
   diamond marks at the compass points), a soft shadow, an inner shade; the zone and clock as a line
   over it. The client's own frame round the map is removed. No wai button. wai's chat window docks
   above it. The bottom-left corner belongs to the game chat.
+- **Nothing sits inside the map.** Blizzard's indicators become seats on the rim (`hud/maps/seats.lua`):
+  small gold medallions on the rim's band between the compass diamonds, each with a glyph from
+  `tools/bars_media.lua`. The queue eye (breathes while queued, quickly once the group is ready; its
+  tooltip lists each queue's wait, roles still needed and the player's role; click opens the group
+  finder, right-click is Blizzard's queue menu), battlegrounds, mail, tracking (an option), calendar
+  invites, the instance's size (red on heroic) and the addon menu (`buttons.lua`: the compartment's
+  entries and other addons' minimap buttons as rows). Each Blizzard indicator stays alive, invisible
+  under its seat, so its menus open from the rim and its showing drives the seat's.
 - **Experience** is a thin line under the bars; pointing at it shows its numbers in a small pill that
   follows the pointer above the line.
 - **No pills.** Status is art or plain words, never a rounded chip.

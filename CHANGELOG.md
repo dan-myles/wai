@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.70 (2026-12-03)
+
+**Restart the game client fully**: this adds new glyph art and a new file for the minimap. After that,
+`/reload` is enough.
+
+- Nothing clutters the inside of the minimap any more. The dungeon finder's eye, mail, tracking,
+  calendar invitations, the instance's size and the addon menu are small gold medallions seated on
+  the rim, between the compass marks, and only show when they matter.
+- The queue eye breathes while you're queued and quickens once your group is ready. Its tooltip
+  shows each queue's wait and estimate, the roles still needed and the role you queued as. Click it
+  for the group finder; right-click for Blizzard's queue options.
+- The addon menu lists every addon in one place: Blizzard's addon compartment entries and other
+  addons' minimap buttons, as rows with their icon and name.
+- Inside a dungeon or raid, a medallion shows its size (red on heroic).
+
 ## 0.9.4-nightly.69 (2026-12-03)
 
 A `/reload` is enough: no new files.

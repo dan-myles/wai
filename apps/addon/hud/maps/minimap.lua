@@ -1,8 +1,8 @@
 -- The round minimap at the bottom centre of the screen (HUD.md, "Design"): Minimap is lifted out of
 -- MinimapCluster into a wai holder on a mover, masked round, framed by a gold rim on a dark band with
--- a soft shadow and an inner shade, the zone and clock as a line over the rim, and the mail,
--- tracking and queue indicators on badges just inside it. The client's own frame round the map is
--- removed. buttons.lua (addon buttons) extends the same module.
+-- a soft shadow and an inner shade, and the zone and clock as a line over the rim. The client's own
+-- frame round the map is removed. seats.lua (the indicators on the rim) and buttons.lua (the addon
+-- menu) extend the same module.
 
 local _, ns = ...
 local E = ns.E
@@ -48,10 +48,6 @@ local PVP = {
     contested = T.hex("FFB300"), combat = T.hex("FF1A1A"), arena = T.hex("FF1A1A"),
 }
 
--- Badges just inside the rim, in degrees counter-clockwise from the right. The top is the chip and
--- wai's portrait; the bottom is the coordinates.
-M.ANGLES = { tracking = 145, queue = 35, battlefield = 55, mail = 215, buttons = 325 }
-
 -- Secret first: even comparing a secret with nil can throw.
 local function usable(v)
     if issecretvalue and issecretvalue(v) then return false end
@@ -82,28 +78,6 @@ function M.pin(frame, place)
     if frame.waiPinned then return end
     frame.waiPinned = true
     hooksecurefunc(frame, "SetPoint", apply)
-end
-
--- A point on a circle around the map's centre; inset > 0 is inside the rim.
-function M.around(frame, angle, inset)
-    local r = M.db.size / 2 - (inset or 0)
-    local a = math.rad(angle)
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
-end
-
--- A dark round badge with a gold hairline behind a small Blizzard button, shown and hidden with it.
-function M.badge(frame, size)
-    if frame.waiBadge then return end
-    local ring = T.dot(frame, size + 2 * T.px(), T.alpha(C.goldDim, 0.9), "BACKGROUND")
-    ring:SetTexture(MASK)
-    ring:SetDrawLayer("BACKGROUND", -8)
-    ring:SetPoint("CENTER")
-    local back = T.dot(frame, size, T.alpha(C.bg, 0.9), "BACKGROUND")
-    back:SetTexture(MASK)
-    back:SetDrawLayer("BACKGROUND", -7)
-    back:SetPoint("CENTER")
-    frame.waiBadge = back
 end
 
 -- Frames ----------------------------------------------------------------------------------------------
@@ -145,44 +119,10 @@ local function hideArt()
     stripMap()
 end
 
--- Mail, tracking and queue indicators, by retail and classic names.
-local function indicators()
-    local cluster = MinimapCluster
-    local mail = field(cluster, "IndicatorFrame")
-    return {
-        mail = { frame = mail or _G.MiniMapMailFrame or _G.MinimapMailFrame, face = field(mail, "MailFrame") },
-        tracking = { frame = field(cluster, "Tracking") or _G.MiniMapTrackingFrame or _G.MiniMapTracking },
-        queue = { frame = _G.QueueStatusButton or _G.MiniMapLFGFrame or _G.LFGMinimapFrame, scale = _G.QueueStatusButton and 0.55 },
-        battlefield = { frame = _G.MiniMapBattlefieldFrame },
-    }
-end
-M.indicators = indicators
-
-local function moveIndicators()
-    for _, name in ipairs({ "MiniMapMailBorder", "MiniMapTrackingBorder", "MiniMapTrackingBackground", "MiniMapBattlefieldBorder", "MiniMapLFGFrameBorder" }) do
-        local r = _G[name]
-        if r then
-            r:SetAlpha(0)
-            r:Hide()
-        end
-    end
-    for key, ind in pairs(indicators()) do
-        local f = ind.frame
-        if f then
-            f:SetParent(holder)
-            f:SetFrameStrata(holder:GetFrameStrata())
-            f:SetFrameLevel(Minimap:GetFrameLevel() + 6)
-            if ind.scale then f:SetScale(ind.scale) end
-            M.badge(ind.face or f, 20)
-            M.pin(f, function(self) M.around(self, M.ANGLES[key], 13) end)
-        end
-    end
-end
-
 -- Right-click: the tracking menu, through whichever API this client has.
 function M.trackingMenu()
     if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return end -- Forever's gamepad menus crash
-    local frame = indicators().tracking.frame
+    local frame = M.indicators().tracking.frame
     local button = field(frame, "Button") or _G.MiniMapTrackingButton or frame
     if button and button.OpenMenu then return pcall(button.OpenMenu, button) end
     if _G.MiniMapTrackingDropDown and ToggleDropDownMenu then return pcall(ToggleDropDownMenu, 1, nil, _G.MiniMapTrackingDropDown, "cursor") end
@@ -313,7 +253,6 @@ function M:BuildMinimap()
     -- LibDBIcon and friends ask this to lay their buttons on a circle.
     _G.GetMinimapShape = function() return "ROUND" end
 
-    moveIndicators()
     hideArt()
     if MinimapCluster then E.kill(MinimapCluster, true) end
     E.on("ADDON_LOADED", function(_, name)
@@ -394,19 +333,6 @@ function M:UpdateMinimap()
     M.updateChip()
     M.updateCoords()
 
-    for key, ind in pairs(indicators()) do
-        local f = ind.frame
-        if f and f.waiPlace then
-            f.waiPlace(f)
-            if key == "tracking" then
-                -- Hidden, not removed: the right-click menu anchors to it.
-                f:SetAlpha(db.tracking and 1 or 0)
-                local button = field(f, "Button") or f
-                if button.EnableMouse then button:EnableMouse(db.tracking) end
-            end
-        end
-    end
-
     -- wai's own minimap button (minimap.lua) stands down while this module runs: the chat opens
     -- by its key and settings with /wai.
     if ns.minimap and ns.minimap.refresh then
@@ -417,11 +343,13 @@ end
 
 function M:Initialize()
     self:BuildMinimap()
+    self:BuildSeats()
     self:BuildButtons()
     self:Update()
 end
 
 function M:Update()
     self:UpdateMinimap()
+    self:UpdateSeats()
     self:UpdateButtons()
 end

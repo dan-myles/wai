@@ -127,6 +127,13 @@ local function populate(W, E)
     local s = _G["StanceButton" .. i]
     if s and s.icon then s.icon:SetTexture("icon:stance" .. i) end
   end
+  -- Queued for a dungeon, with new mail, inside an instance: the rim's seats (hud/maps/seats.lua).
+  if W.maps and _G.QueueStatusButton then
+    W.maps.lfg, W.maps.instance = "queued", true
+    _G.QueueStatusButton:Show()
+    if MinimapCluster.IndicatorFrame and MinimapCluster.IndicatorFrame.MailFrame then MinimapCluster.IndicatorFrame.MailFrame:Show() end
+    W.fire("PLAYER_ENTERING_WORLD", false, false)
+  end
   W.fire("UPDATE_BINDINGS")
   W.fire("PLAYER_TARGET_CHANGED")
   W.fire("UNIT_PET", "player")

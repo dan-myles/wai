@@ -22,7 +22,7 @@ local M = E.module("tooltip", {
     label = "Tooltips",
     order = 60,
     defaults = {
-        anchor = "cursor",
+        anchor = "mover",
         cursorOOC = false,
         hideCombat = "none",
         tint = true,
@@ -41,7 +41,7 @@ local M = E.module("tooltip", {
     },
     options = {
         { title = "Position", rows = {
-            { key = "anchor", type = "select", values = { { "cursor", "At the cursor" }, { "mover", "Fixed spot" } }, label = "Anchor", hint = "Where tooltips for the world and unit frames appear. Move the fixed spot in edit mode." },
+            { key = "anchor", type = "select", values = { { "mover", "Fixed spot" }, { "cursor", "At the cursor" } }, label = "Anchor", hint = "Where tooltips for the world and unit frames appear. Move the fixed spot in edit mode." },
             { key = "cursorOOC", type = "toggle", label = "Cursor only out of combat", hint = "In combat, cursor tooltips go to the fixed spot so they don't cover the fight." },
             { key = "hideCombat", type = "select", values = { { "none", "Never" }, { "units", "Unit tooltips" }, { "all", "All tooltips" } }, label = "Hide in combat" },
         } },
@@ -168,7 +168,7 @@ local function skin(tt)
     tt:HookScript("OnHide", resetBorder)
     pcall(tt.HookScript, tt, "OnTooltipCleared", ns.core.guard(function(self)
         resetBorder(self)
-        self.waiUnit = nil
+        self.waiUnit, self.waiLevelSeen = nil, nil
         if self == GameTooltip then unpad() end
     end))
 end
@@ -359,17 +359,45 @@ local function targetLine(tt, unit)
     tt:AddLine("Targeting " .. hex(c) .. who .. "|r", C.muted[1], C.muted[2], C.muted[3])
 end
 
+-- A line of Blizzard's that says nothing new: the class again under the level line, or (with the
+-- option on) the faction and PvP lines. `afterLevel`: the level line has been seen.
+local function trash(unit, text, afterLevel)
+    if afterLevel and safe(UnitIsPlayer, unit) and classLine(text, (safe(UnitClass, unit))) then return true end
+    if not M.db.hidePvP then return false end
+    local faction, factionName = safe(UnitFactionGroup, unit)
+    return text == (_G.PVP or "PvP") or text == faction or text == factionName
+end
+
+local function isLevel(text)
+    return text:find(_G.LEVEL or "Level", 1, true) == 1
+end
+
+-- Line pre-call: returning true keeps Blizzard from adding the line at all. Hiding a line after the
+-- fact leaves an empty row in the tooltip, so this is the way that doesn't; unitLines still hides
+-- what gets through (a client without pre-calls, a line seen before its unit was known).
+local function onLine(tt, data)
+    if not (mutable(tt) and type(data) == "table") then return false end
+    local raw = data.leftText
+    if not (usable(raw) and type(raw) == "string") then return false end
+    local unit = unitOf(tt)
+    if not unit then return false end
+    local text = bare(raw)
+    if text == "" then return false end
+    if isLevel(text) then
+        tt.waiLevelSeen = true
+        return false
+    end
+    return trash(unit, text, tt.waiLevelSeen) and true or false
+end
+M.onLine = onLine
+
 local function unitLines(tt, unit)
     local db = M.db
     local color = colorOf(unit)
     local name = line(tt, 1)
     if name and color then name:SetTextColor(color[1], color[2], color[3]) end
 
-    local level = _G.LEVEL or "Level"
     local player = safe(UnitIsPlayer, unit)
-    local className = player and (safe(UnitClass, unit)) or nil
-    local faction, factionName = safe(UnitFactionGroup, unit)
-    local pvp = _G.PVP or "PvP"
     local guild, rank = nil, nil
     if player then guild, rank = safe(GetGuildInfo, unit) end
     local guildDone, levelDone = false, false
@@ -378,7 +406,7 @@ local function unitLines(tt, unit)
         local raw = textOf(fs) -- secret lines are skipped, never compared
         local text = raw and bare(raw)
         if text and text ~= "" then
-            if not levelDone and text:find(level, 1, true) == 1 then
+            if not levelDone and isLevel(text) then
                 levelDone = true
                 local s = levelText(unit)
                 if s then
@@ -389,9 +417,7 @@ local function unitLines(tt, unit)
                 guildDone = true
                 fs:SetText("<" .. guild .. ">" .. (db.guildRank and rank and ("  " .. hex(C.muted) .. rank .. "|r") or ""))
                 fs:SetTextColor(GUILD[1], GUILD[2], GUILD[3])
-            elseif levelDone and classLine(text, className) then
-                drop(fs)
-            elseif db.hidePvP and (text == pvp or text == faction or text == factionName) then
+            elseif trash(unit, text, levelDone) then
                 drop(fs)
             end
         end
@@ -538,6 +564,19 @@ local function hooks()
         add(types.Item, onItem)
         add(types.Spell, onSpell)
         add(types.UnitAura, onSpell)
+        -- Line pre-calls must answer, so they can't go through ns.core.guard (which drops results).
+        if processor.AddLinePreCall then
+            local function pre(tt, data)
+                local ok, skip = pcall(onLine, tt, data)
+                if not ok then ns.core.report(skip) return false end
+                return skip
+            end
+            local lines = Enum.TooltipDataLineType
+            -- Unit lines other than the name come through as plain lines; AllTypes covers clients that
+            -- type them differently.
+            if lines and lines.None ~= nil then processor.AddLinePreCall(lines.None, pre) end
+            if processor.AllTypes ~= nil then processor.AddLinePreCall(processor.AllTypes, pre) end
+        end
         return
     end
     -- Older clients: the per-type tooltip scripts.
@@ -563,7 +602,7 @@ function M:Initialize()
 
     anchor = CreateFrame("Frame", "WaiTooltipAnchor", UIParent)
     anchor:SetSize(220, 60)
-    -- The fixed spot: right side, above the docked wai chat window, clear of the minimap.
+    -- The fixed spot: the right edge, above the damage meter that sits on the minimap.
     E.mover(anchor, "Tooltip", "Tooltip", { "BOTTOMRIGHT", "BOTTOMRIGHT", -24, 470 })
     self.anchor = anchor
     hooksecurefunc("GameTooltip_SetDefaultAnchor", ns.core.guard(onDefaultAnchor))

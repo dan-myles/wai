@@ -7,6 +7,9 @@ return {
       AllTypes = "ALL",
       AddTooltipPostCall = function(kind, fn) W.tt.calls[kind] = W.tt.calls[kind] or {}; table.insert(W.tt.calls[kind], fn) end,
     }
+    _G.Enum.TooltipDataLineType = _G.Enum.TooltipDataLineType or { None = 0, UnitName = 2 }
+    W.tt.pre = {}
+    TooltipDataProcessor.AddLinePreCall = function(kind, fn) W.tt.pre[kind] = W.tt.pre[kind] or {}; table.insert(W.tt.pre[kind], fn) end
     local function post(tt, kind, data)
       for _, fn in ipairs(W.tt.calls[kind] or {}) do fn(tt, data) end
     end
@@ -49,13 +52,21 @@ return {
         self:ClearLines()
         self.unit, self.item = unit, nil
         local d = W.units[unit]
+        -- Like the client: each line through the line pre-calls (any answering true drops it).
+        local function add(text)
+          local data = { type = 0, leftText = text }
+          for _, kind in ipairs({ 0, "ALL" }) do
+            for _, fn in ipairs(W.tt.pre[kind] or {}) do if fn(self, data) == true then return end end
+          end
+          self:AddLine(text, 1, 1, 1)
+        end
         self:AddLine(d.name, 1, 1, 1)
-        if d.guild then self:AddLine(W.reveal(d.guild), 1, 1, 1) end
+        if d.guild then add(W.reveal(d.guild)) end
         -- Forever's player line: class-coloured, "(Player)" on the end, then the class again on its own.
         local what = d.player and (d.race .. " |cffc69b6d" .. d.className .. "|r (Player)") or (d.creatureType or "")
-        self:AddLine("Level " .. W.reveal(d.level) .. " " .. what, 1, 1, 1) -- the client can read its own secrets
-        if d.player then self:AddLine(d.className, 1, 1, 1) end
-        for _, l in ipairs(extra or {}) do self:AddLine(l, 1, 1, 1) end
+        add("Level " .. W.reveal(d.level) .. " " .. what) -- the client can read its own secrets
+        if d.player then add(d.className) end
+        for _, l in ipairs(extra or {}) do if W.tt.noPre then self:AddLine(l, 1, 1, 1) else add(l) end end
         self:Show()
         if self == GameTooltip then GameTooltipStatusBar:Show() end
         post(self, Enum.TooltipDataType.Unit, { type = W.secret(2) })
@@ -168,6 +179,7 @@ return {
     t.ok(near(r, E.C.text[1]) and near(g, E.C.text[2]), "the rest in body text")
     t.ok(not find("%(Player%)"), "no (Player)")
     t.ok(not find("^Warrior$"), "class-only line hidden")
+    t.eq(GameTooltip:NumLines(), 3, "the class line never added, so no empty row: name, guild, level")
     t.ok(find("^<Wardens>$"), "guild in brackets")
     t.ok(not find("^Targeting"), "targeting themselves: no line")
     t.eq(GameTooltip.pad and GameTooltip.pad[2], 6, "padded for the bar")
@@ -202,6 +214,11 @@ return {
     t.ok(find("^|cffffd100Level 35|r |cffc9a24bElite|r Humanoid$"), "NPC level line")
     t.ok(find("^Targeting |cff4fbf6aShadowclaw|r$"), "targeting another unit, coloured")
     t.ok(not find("^PvP$"), "PvP line hidden")
+    -- A line that gets past the pre-calls is still hidden afterwards.
+    W.tt.noPre = true
+    GameTooltip:SetUnit("target", { "PvP" })
+    t.ok(not find("^PvP$"), "PvP line hidden after the fact too")
+    W.tt.noPre = nil
     W.units.targettarget = W.units.player
     GameTooltip:SetUnit("target")
     _, you = find("^Targeting you$")
@@ -284,11 +301,8 @@ return {
     t.eq(select(4, mover:GetPoint(1)), -24, "mover x")
     t.eq(select(5, mover:GetPoint(1)), 470, "mover y")
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
-    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR_RIGHT", "at the cursor by default")
-    E.set("tooltip.anchor", "mover")
-    GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
     t.eq(GameTooltip:GetNumPoints(), 1, "one anchor")
-    t.eq(select(2, GameTooltip:GetPoint(1)), M.anchor, "anchored to the mover")
+    t.eq(select(2, GameTooltip:GetPoint(1)), M.anchor, "the fixed spot by default")
     t.eq(GameTooltip:GetPoint(1), "BOTTOMRIGHT", "grows from the mover's corner")
     E.set("movers.Tooltip", { "TOPLEFT", "TOPLEFT", 40, -200 })
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)

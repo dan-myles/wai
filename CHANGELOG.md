@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.50 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Tooltips open at their fixed spot again by default: the right edge, above the damage meter.
+  Following the cursor is still an option (wai UI → Tooltips → Anchor).
+- No more empty row in unit tooltips where Blizzard's repeated class, faction or PvP line was.
+
 ## 0.9.4-nightly.49 (2026-12-03)
 
 **Restart the game client fully**: the gear window brings new files (its code, item catalogue and

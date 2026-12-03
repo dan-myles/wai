@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.52 (2026-12-03)
+
+**Restart the game client fully** if you haven't since nightly.48 (one restart covers both).
+
+- Chat stays flush in the corner: the game could push its text about 35 in from the left edge after
+  a reload.
+
 ## 0.9.4-nightly.51 (2026-12-03)
 
 No restart needed: `/reload` is enough.

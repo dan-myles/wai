@@ -30,6 +30,8 @@ return {
       chat.isDocked = i < 3
       function chat:SetTimeVisible(s) self.timeVisible = s end
       function chat:SetFading(on) self.fading = on end
+      function chat:SetClampRectInsets(l, r, t, b) self.insets = { l, r, t, b } end
+      function chat:SetClampedToScreen(on) self.clamped = on end
       for _, t in ipairs(TEXTURES) do named("Texture", chat, name .. t).texture = "art" end
       local tab = CreateFrame("Button", name .. "Tab", UIParent)
       for _, t in ipairs({ "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight", "Glow" }) do named("Texture", tab, name .. "Tab" .. t).texture = "art" end
@@ -93,6 +95,12 @@ return {
     t.eq(ChatFrame1:GetPoint(1), "CENTER", "moved away")
     W.tick(0.01)
     t.eq(select(2, ChatFrame1:GetPoint(1)), WaiChatHolder, "put back after Blizzard moves it")
+
+    -- Blizzard's clamp insets would push a cornered chat inward: they go back to 0, unclamped
+    ChatFrame1:SetClampRectInsets(-35, 35, 38, -50)
+    t.ok(ChatFrame1.insets[1] == 0 and ChatFrame1.insets[4] == 0, "clamp insets back to 0")
+    ChatFrame1:SetClampedToScreen(true)
+    t.eq(ChatFrame1.clamped, false, "chat frame unclamped")
 
     -- Frames stripped
     t.eq(ChatFrame1Background:GetAlpha(), 0, "background art hidden")

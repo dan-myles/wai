@@ -333,6 +333,20 @@ local function wheel(self, delta)
     end
 end
 
+-- Blizzard clamps chat frames to the screen with insets (about 35 to the left) and sets them again
+-- on its own updates, which pushes a chat flush in the corner 35 in from the edge. The holder keeps
+-- the chat on screen; the frames go unclamped, and any inset Blizzard sets goes straight back to 0.
+local function zeroInsets(self, l, r, t, b)
+    if l ~= 0 or r ~= 0 or t ~= 0 or b ~= 0 then self:SetClampRectInsets(0, 0, 0, 0) end
+end
+local function unclamp(chat)
+    if chat.SetClampedToScreen then chat:SetClampedToScreen(false) end
+    if not chat.SetClampRectInsets then return end
+    chat:SetClampRectInsets(0, 0, 0, 0)
+    hooksecurefunc(chat, "SetClampRectInsets", zeroInsets)
+    hooksecurefunc(chat, "SetClampedToScreen", function(self, on) if on then self:SetClampedToScreen(false) end end)
+end
+
 local function style(chat)
     if chat.waiStyled then return end
     chat.waiStyled = true
@@ -347,7 +361,7 @@ local function style(chat)
     end
     local buttons = part(chat, "buttonFrame", "ButtonFrame")
     if buttons then E.strip(buttons) end
-    if chat.SetClampRectInsets then chat:SetClampRectInsets(0, 0, 0, 0) end
+    unclamp(chat)
     -- Blizzard's own wheel handler scrolls too; replacing it (not hooking) avoids double scrolling.
     if chat.EnableMouseWheel then chat:EnableMouseWheel(true) end
     chat:SetScript("OnMouseWheel", guard(wheel))

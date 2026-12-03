@@ -21,7 +21,12 @@ local RISKY = {
   { "math%.%a+%([^)]*GetStringWidth%(", "does maths on a text width that can be secret", only = { "hud/units/", "hud/bars/", "hud/auras/", "hud/maps/" } },
   -- A unit's level, health or power formatted with %d throws when it's secret.
   { ":format%([^)]*Unit%a+%(", "formats a unit value that can be secret" },
+  -- Plates draw auras with the client's AuraContainer; reading aura data there errors in combat
+  -- ("Auras cannot be accessed when secret while tainted").
+  { "C_UnitAuras%.Get%a*Aura", "reads aura data on a plate (use the AuraContainer)", only = { "hud/plates/" } },
 }
+-- Aura fields that are secret in combat: only ever through plain() before anything tests them.
+local AURA_FIELDS = { "applications", "dispelName", "expirationTime", "canActivePlayerDispel" }
 for _, api in ipairs({ "UnitHealth%a*", "UnitPower%a*", "UnitIs%a+", "UnitReaction", "UnitThreat%a*", "UnitInRange", "UnitCanAttack", "UnitClass%a*" }) do
   RISKY[#RISKY + 1] = { "and%s+" .. api .. "%b()%s+or", "truth-tests a unit value that can be secret" }
 end
@@ -40,6 +45,14 @@ for path in scan:lines() do
       if applies and code:find(r[1]) then
         say(("FAIL secret %s:%d %s: %s"):format(path:gsub("^.-/hud/", "hud/"), n, r[2], strtrim(line)))
         failures = failures + 1
+      end
+    end
+    for _, field in ipairs(AURA_FIELDS) do
+      for at in code:gmatch("()[%w_]+%." .. field .. "%f[^%w_]") do
+        if not code:sub(1, at - 1):find("plain%($") then
+          say(("FAIL secret %s:%d uses the secret aura field %s without plain(): %s"):format(rel, n, field, strtrim(line)))
+          failures = failures + 1
+        end
       end
     end
   end

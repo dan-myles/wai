@@ -88,15 +88,23 @@ function W.modifiedClick(id)
     return false
 end
 
--- "+12%", "+3.4" (an empty slot), "−2%", "Worn".
+-- How much better: "+12%"; "×3.4" once it's more than three times what's worn (a percent that big
+-- only says the worn piece is weak); "+3.4" for an empty slot; "-2%" for worse; "Worn". Blue when it
+-- can only be worn a few levels on.
 function W.gainText(r)
     if r.worn then return "Worn", C.goldSoft end
+    local up = r.later and C.rare or C.uncommon
     if r.gain > 0.01 then
         if r.pct then
-            local n = math.min(999, math.floor(r.pct + 0.5))
-            return n >= 1 and ("+%d%%"):format(n) or "+<1%", r.later and C.rare or C.uncommon
+            if r.pct > 200 then
+                local base = r.score - r.gain
+                local times = base > 0 and r.score / base or 0
+                return times >= 10 and ("×%d"):format(math.floor(times + 0.5)) or ("×%.1f"):format(times), up
+            end
+            local n = math.floor(r.pct + 0.5)
+            return n >= 1 and ("+%d%%"):format(n) or "+<1%", up
         end
-        return ("+%.1f"):format(r.gain), r.later and C.rare or C.uncommon
+        return ("+%.1f"):format(r.gain), up
     end
     if r.pct then return ("-%d%%"):format(math.floor(math.abs(r.pct) + 0.5)), C.subtle end
     return ("%.1f"):format(r.gain), C.subtle

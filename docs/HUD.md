@@ -413,8 +413,11 @@ part of the gear part, so it needs the wai UI on.
   one string per item (name, inventory type, the level it's in reach from, item level, quality, type,
   faction, stats in score.lua's keys, sources, class mask, random suffix), zones (type, level range),
   quests (level, giver and where), and dungeons in levelling order with bosses, their levels and drop
-  chances. Candidates are scored from the catalogue's stats at any level; worn gear from the client's
-  (random suffixes). Items with a random suffix carry no base stats, so they rank low.
+  chances. Everything the catalogue has is scored from its stats, worn gear included, and so are
+  marks and tooltips (`G.stats`): the client's `GetItemStats` leaves out base armour, so mixing the two
+  made candidates look several times better. Random-suffix items are read from the client (it knows
+  the suffix rolled); as candidates they carry no base stats, so they rank low. Gains over three times
+  what's worn read as "×4.0", not "+300%".
 - **A plan** (`G.context`): class, spec (`gear.specs`), level (the header's stepper; the window's own),
   look-ahead (`gear.ahead`, gear wearable that many levels on, blue), weapon setup (`gear.weapons`:
   from what's worn, else the spec's usual), faction, sources (`gear.sources.*`).

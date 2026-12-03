@@ -174,11 +174,20 @@ function G.itemInfo(link)
     return info
 end
 
--- The weights' stat keys -> values for an item, its weapon DPS as `dps`; nil, true while the client
--- hasn't loaded it (it's asked to, and GET_ITEM_INFO_RECEIVED re-scores). Kept per link.
+-- The weights' stat keys -> values for an item, its weapon DPS as `dps` (the catalogue's when it has
+-- the item); nil, true while the client hasn't loaded it (it's asked to, and GET_ITEM_INFO_RECEIVED re-scores). Kept per link.
 local cache = {}
 function G.stats(link)
     if cache[link] then return cache[link] end
+    -- The gear window's catalogue first (catalog.lua): its stats include what the client's leave out
+    -- (base armour), so marks, tooltips and the window agree. Random-suffix items come from the client,
+    -- which knows the suffix rolled.
+    local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
+    local rec = id and G.item and G.item(id)
+    if rec and not rec.random then
+        cache[link] = rec.stats
+        return rec.stats
+    end
     local fn = C_Item and C_Item.GetItemStats or GetItemStats
     if not fn then return nil end
     local ok, raw = pcall(fn, link)

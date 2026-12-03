@@ -273,17 +273,23 @@ function G.context(opts)
     }
 end
 
--- A worn item's score at the plan's level and spec: the client's stats, else the catalogue's.
+-- A worn item's score at the plan's level and spec, from the same stats the candidates are scored
+-- from: the catalogue's. The client's GetItemStats leaves out what Forever's engine doesn't count as a
+-- stat (base armour, for one), so scoring worn gear from it and candidates from the catalogue made
+-- every candidate look several times better. Only an item with a random suffix (or one the catalogue
+-- lacks) is read from the client, which knows which suffix it rolled.
 local function wornScore(ctx, slot)
     local cached = ctx.worn[slot]
     if cached then return cached[1], cached[2] end
     local link = G.wornLink(slot)
     local score = 0
     if link then
-        score = G.score(link, slot, ctx.spec, ctx.class, ctx.level)
-        if not score then
-            local r = G.item(tonumber(link:match("item:(%d+)")))
-            score = r and G.scoreStats(r.stats, slot, ctx.spec, ctx.class, ctx.level) or 0
+        local r = G.item(tonumber(link:match("item:(%d+)")))
+        if r and not r.random then
+            score = G.scoreStats(r.stats, slot, ctx.spec, ctx.class, ctx.level) or 0
+        else
+            score = G.score(link, slot, ctx.spec, ctx.class, ctx.level)
+                or (r and G.scoreStats(r.stats, slot, ctx.spec, ctx.class, ctx.level)) or 0
         end
     end
     ctx.worn[slot] = { score, link }

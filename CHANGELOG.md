@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.66 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Gear gains you can trust: what you wear is now scored from the same item data as everything it's
+  compared with (the game's own stat list leaves out armour, which made every upgrade look several
+  times bigger). Upgrade arrows, tooltips and the gear window agree.
+- A gain more than three times what you wear reads "×4.0" instead of "+300%"; upgrades a few levels
+  on show the same figure in blue instead of "Lv 42".
+
 ## 0.9.4-nightly.65 (2026-12-03)
 
 **Restart the game client fully**: this adds the elite wing art and puts back the stitched world map

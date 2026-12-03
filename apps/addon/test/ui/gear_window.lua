@@ -101,6 +101,19 @@ return {
     t.eq(G.hiddenCount(), 1, "one hidden")
     G.hide(1001, false)
 
+    -- Worn gear is scored from the catalogue's stats, like the candidates, even when the client reports
+    -- less (Forever's GetItemStats leaves out base armour).
+    local savedItem = _G.C_Item
+    _G.C_Item = setmetatable({ GetItemStats = function() return { ITEM_MOD_STAMINA_SHORT = 1 } end }, { __index = savedItem })
+    G.forget()
+    local wctx = G.context()
+    t.eq(G.wornScoreIn(wctx, "Head"), G.scoreStats(G.item(1002).stats, "Head", wctx.spec, wctx.class, wctx.level), "worn scored like the candidates")
+    _G.C_Item = savedItem
+    G.forget()
+    t.eq(win.gainText({ score = 40, gain = 30, pct = 300 }), "×4.0", "a huge percent reads as times")
+    t.eq(win.gainText({ score = 12, gain = 3, pct = 33.3 }), "+33%", "a normal one as a percent")
+    t.eq(win.gainText({ score = 5, gain = 5 }), "+5.0", "an empty slot as points")
+
     -- The overview -------------------------------------------------------------------------------------------------
     local over = G.overview(G.context())
     t.eq(over.Head.best.rec.id, 1001, "best wearable now")

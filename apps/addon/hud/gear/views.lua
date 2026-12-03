@@ -179,7 +179,9 @@ local function drawSlot(row, e)
         row.gain:SetText(text)
         paint(row.gain, C.uncommon)
     elseif o and o.next and upgrade(o.next) then
-        row.gain:SetText("Lv " .. o.next.need)
+        -- The same figure, in blue: better gear a few levels on (its tooltip names the level).
+        local text = W.gainText(o.next)
+        row.gain:SetText(text)
         paint(row.gain, C.rare)
     elseif best then
         row.gain:SetText("Best")
@@ -375,8 +377,9 @@ function bis.refresh()
     local p = best > 0 and worn / best or 0
     bis.bar:SetValue(p)
     bis.total:SetText(("%d%%"):format(math.floor(p * 100 + 0.5)))
-    bis.summary:SetText(("of the best you can get at %d  ·  %s"):format(ctx.level,
-        ups == 0 and "nothing better in reach" or (ups == 1 and "1 slot to upgrade" or (ups .. " slots to upgrade"))))
+    bis.summary:SetText(("of the best you can get at %d  ·  %s%s"):format(ctx.level,
+        ups == 0 and "nothing better in reach" or (ups == 1 and "1 slot to upgrade" or (ups .. " slots to upgrade")),
+        ctx.ahead > 0 and "  ·  |cff3fa0ffblue: a few levels on|r" or ""))
 
     -- The slot.
     local slot = W.slot

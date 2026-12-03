@@ -541,7 +541,8 @@ function M.setRoot(root)
     M.root = root
     local v = V.new(frame:GetWidth() - 2, frame:GetHeight() - 2, w.cw, w.ch)
     -- The deepest zoom shows the finest art (a city's plan) at about 2.5 screen pixels a pixel.
-    v.max = math.max(4, 2.5 / (V.scale(v, 1) * w.finest))
+    -- Or, on a world with street detail, its minimap pixels at about 3 screen pixels each.
+    v.max = math.max(4, 2.5 / (V.scale(v, 1) * w.finest), w.street and 3 / (V.scale(v, 1) * w.street) or 0)
     M.view = v
     M.goal = { zoom = 1, cu = 0.5, cv = 0.5 }
     M.updateSwitch()

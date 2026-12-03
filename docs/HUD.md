@@ -444,9 +444,11 @@ One stitched map of the whole world, inspired by OpenMap (studied, not copied):
   tile's minimap texture (`M.MINIMAP`). The client's list is still the
   source of truth for what's explored (and adds pieces the table doesn't know). Unexplored pieces are
   dimmed, shown or hidden (`fog`); `MAP_EXPLORATION_UPDATED` repaints.
-- Street level: past the zone art's own pixels, the minimap tiles in view are laid over the map at
-  half strength, placed through each continent's corners in world yards
-  (`C_Map.GetWorldPosFromMapPos`), loaded by file ID from a pool of 160.
+- Street level: from where a zone fills the window, the minimap tiles in view (512 px each) fade in
+  over the map until they're the main view (90%: the painted town names still show through), placed
+  through each continent's corners in world yards (`C_Map.GetWorldPosFromMapPos`), loaded by file ID
+  from a pool of 160. Unexplored pieces are drawn again over them in black (their shade), so the fog
+  still reads. The zoom goes on till a minimap pixel is about 3 screen pixels.
 - `view.lua` is pure maths (tested directly): the viewport, the canvas, a zoom (1 = the world covers
   the window: no bars at the sides) and the canvas point at the centre. Zoom eases in log space; a wheel zoom keeps the point
   under the cursor every frame; the centre is clamped so the map's edge never comes inside.

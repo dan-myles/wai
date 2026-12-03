@@ -39,6 +39,7 @@ local FADE = {
 -- Zone names show while the zone is this wide on screen (px).
 local LABEL_IN, LABEL_OUT = { 80, 130 }, { 900, 1400 }
 local WORLD_FADE = 0.82
+local YARDS = 533.33333 -- a minimap tile's side
 -- Zones are painted in their own palettes; a touch of desaturation softens the jumps between them.
 local CALM = 0.15
 -- Unexplored pieces: dimmed like the game's fog, a little desaturated.
@@ -219,8 +220,21 @@ local function tint(tex, r, g, b)
     E.T.gradient(tex, f[1], { r, g, b, f[2] }, { r, g, b, f[3] })
 end
 
+-- Unexplored land under the street layer: the minimap tiles cover the painted fog, so each unexplored
+-- piece is drawn again over them, black at SHADE (its own alpha is the land's shape).
+local SHADE = { dim = 0.45, hide = 0.85 }
+
 local function paintPiece(z, piece)
     local fog = M.db.fog
+    for _, tex in ipairs(piece.shade or {}) do
+        local a = not piece.explored and SHADE[fog]
+        if a then
+            tex:SetVertexColor(0, 0, 0, a)
+            tex:Show()
+        else
+            tex:Hide()
+        end
+    end
     for _, tex in ipairs(piece.tex) do
         if piece.explored or fog == "show" then
             tint(tex, 1, 1, 1)
@@ -278,6 +292,15 @@ local function buildZone(z)
                             end
                             piece.tex[#piece.tex + 1] = tex
                             z.tiles[#z.tiles + 1] = tex
+                            -- Its shade over the street layer: the same cut of the same file.
+                            local sh = z.shade:CreateTexture(nil, "ARTWORK")
+                            sh:SetPoint("TOPLEFT", z.shade, "TOPLEFT", x0 + sx[1], -(y0 + sy[1]))
+                            sh:SetSize(sx[2] - sx[1], sy[2] - sy[1])
+                            sh:SetTexCoord(sx[1] / fw, sx[2] / fw, sy[1] / fh, sy[2] / fh)
+                            sh.file = file
+                            piece.shade = piece.shade or {}
+                            piece.shade[#piece.shade + 1] = sh
+                            z.tiles[#z.tiles + 1] = sh
                         end
                     end
                 end
@@ -300,9 +323,9 @@ local function place(m, alpha)
         if m.frame:IsShown() then
             m.frame:Hide()
             m.frame:ClearAllPoints()
-            if m.under then
-                m.under:Hide()
-                m.under:ClearAllPoints()
+            for _, f in ipairs({ m.under, m.shade }) do
+                f:Hide()
+                f:ClearAllPoints()
             end
         end
         return false
@@ -313,14 +336,15 @@ local function place(m, alpha)
         m.frame:ClearAllPoints()
         m.frame:SetPoint("TOPLEFT", canvas, "TOPLEFT", m.cx / m.scale, -m.cy / m.scale)
         m.frame:Show()
-        if m.under then
-            m.under:ClearAllPoints()
-            m.under:SetPoint("TOPLEFT", m.frame)
-            m.under:Show()
+        for _, f in ipairs({ m.under, m.shade }) do
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", m.frame)
+            f:Show()
         end
     end
     m.frame:SetAlpha(alpha)
     if m.under then m.under:SetAlpha(alpha) end
+    if m.shade then m.shade:SetAlpha(alpha * (world and world.streetAlpha or 0)) end
     return true
 end
 
@@ -424,6 +448,8 @@ function M.stitch(root)
         if m then
             w.conts[#w.conts + 1] = m
             m.world = worldBox(m.id)
+            -- Canvas units per minimap pixel (a tile is 512 pixels across).
+            if m.world and not w.street then w.street = YARDS / math.abs(m.world.Y0 - m.world.Y1) * m.cw / 512 end
         end
         for _, z in ipairs(children(c.info.mapID, ZONE)) do zones[#zones + 1] = z end
     end
@@ -446,7 +472,10 @@ function M.stitch(root)
         local m = add(p.info, hasPieces and "zone" or "city", p.l, p.r, p.t, p.b, #placed + 3 + i)
         if m then
             -- Every zone's base art sits under every zone's land.
-            if hasPieces then m.under = artFrame(m, 2 + i) end
+            if hasPieces then
+                m.under = artFrame(m, 2 + i)
+                m.shade = artFrame(m, 195) -- over the street layer (190), under the glow (200)
+            end
             w.zones[#w.zones + 1] = m
             m.label = label(m)
         end
@@ -534,11 +563,12 @@ end
 
 -- Street level -----------------------------------------------------------------------------------------
 -- Past the zone art's own pixels, the game's minimap tiles (data.lua: the continents' WDTs list
--- them) are laid over the map in their place, mixed in so the painted map still leads. They're loaded
+-- them) are laid over the map in their place, fading in from where a zone fills the window until
+-- they're the main view; the painted map shows through faintly (its town names), and unexplored land
+-- keeps its shade over them. They're loaded
 -- by file ID from the client, only the ones in view, from a small pool.
 
-local YARDS = 533.33333 -- a minimap tile's side
-local MIX = 0.5         -- how strongly the tiles show at their closest
+local STREET = 0.9      -- the tiles at their closest: the main view, the painted map a faint tint
 local POOL = 160        -- tiles drawn at most (a view never needs more once they're in)
 local mini              -- the layer: { frame, free = {}, shown = { key = texture } }
 
@@ -705,12 +735,13 @@ function M.stitchView(v)
     end
     if mine and mine.label and not (labels and inView(mine)) then hideLabel(mine.label) end
     -- Street level: the minimap tiles come in as the zone art's own pixels run out.
-    local c1 = world.conts[1]
-    local tile = c1 and c1.world and (YARDS / math.abs(c1.world.Y0 - c1.world.Y1) * c1.cw) or nil
-    if tile and M.db.layers.street then
-        showMini(x0, x1, y0, y1, s, MIX * ramp(s * tile / 256, 0.6, 1.2))
-    else
-        hideMini()
+    local street = world.street and M.db.layers.street and STREET * ramp(s * world.street, 0.3, 1) or 0
+    if street > 0.005 then showMini(x0, x1, y0, y1, s, street) else hideMini() end
+    if street ~= world.streetAlpha then
+        world.streetAlpha = street
+        for _, z in ipairs(world.zones) do
+            if z.shade and z.frame:IsShown() then z.shade:SetAlpha(z.frame:GetAlpha() * street) end
+        end
     end
     -- The zone glow belongs to the zoomed-out map; it fades as zones fill the view.
     M.glowAlpha = 1 - ramp(s * (world.zones[1] and world.zones[1].scale or 1), 0.3, 0.6)

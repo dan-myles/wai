@@ -350,6 +350,16 @@ return {
     E.set("worldmap.layers.street", false)
     t.ok(not street[1].shown, "street detail off")
     E.set("worldmap.layers.street", true)
+    -- All the way in, the tiles are the main view, and unexplored land keeps its shade over them.
+    local su, st = M.toCanvas(1440, 0.6, 0.5)
+    M.glide(su, st, M.view.max)
+    settle()
+    t.ok(near(street[1].parent:GetAlpha(), 0.9, 1e-3), "the street layer takes over: " .. street[1].parent:GetAlpha())
+    local shade
+    for _, r in ipairs(ash.shade.regions) do if r.kind == "Texture" and r.texture == 8073182 and r.shown then shade = r end end
+    t.ok(shade and shade.color[1] == 0 and near(shade.color[4], 0.45), "unexplored land shaded over the street")
+    t.ok(near(ash.shade:GetAlpha(), 0.9, 1e-3), "as strongly as the street shows")
+    t.ok(M.view.max * V.scale(M.view, 1) * w.street >= 2.9, "zoomed in till its pixels are crisp")
 
     -- The wheel zooms about the cursor, eased; the point under it stays put.
     M.fit()

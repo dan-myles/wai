@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.89 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Street level is the map now when you zoom right in: the game's minimap of the ground fades in from
+  where a zone fills the window until it's the main view, with the painted map's town names faintly
+  showing through. You can zoom in further than before, till the ground is crisp.
+- Places you haven't explored stay shaded at street level too.
+
 ## 0.9.4-nightly.88 (2026-12-03)
 
 A `/reload` is enough: no new files.

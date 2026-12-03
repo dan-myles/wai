@@ -98,6 +98,13 @@ return {
     bar:RegisterEvent("UNIT_HEALTH")
     E.silence(PetFrame)
     t.ok(not bar:IsEventRegistered("UNIT_HEALTH"), "a killed frame's bars are silenced")
+    -- A child the client won't let go of doesn't stop the rest.
+    local stubborn = W.new("Frame", PetFrame)
+    stubborn.UnregisterAllEvents = function() error("blocked") end
+    local after = W.new("StatusBar", PetFrame)
+    after:RegisterEvent("UNIT_POWER_UPDATE")
+    t.ok(pcall(E.silence, PetFrame), "silencing never throws")
+    t.ok(not after:IsEventRegistered("UNIT_POWER_UPDATE"), "and carries on past a stubborn child")
     t.eq(W.raidManager and W.raidManager[2], "0", "raid manager setting off")
 
     -- Movers --------------------------------------------------------------------------------------------

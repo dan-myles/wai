@@ -277,6 +277,16 @@ return {
     W.tick(0.01)
     eq(MultiBarBottomLeftButton9:GetParent(), WaiBar2, "foreign parent undone")
     eq(MainActionBar:GetPoint(1), "ALL", "main bar pinned over Bar 1")
+    -- Re-anchored onto something else wholesale (a button container), or by nothing we hooked:
+    local container = CreateFrame("Frame", nil, MainActionBar)
+    ActionButton2:ClearAllPoints()
+    ActionButton2:SetAllPoints(container)
+    W.tick(0.01)
+    eq(select(2, ActionButton2:GetPoint(1)), WaiBar1, "SetAllPoints onto a container undone")
+    ActionButton3.points = { { "BOTTOMLEFT", MainActionBar, "BOTTOMLEFT", 0, 0 } } -- moved behind our back
+    M.verify()
+    W.tick(0.01)
+    eq(select(4, ActionButton3:GetPoint(1)), 2 * 36, "the once-a-second check puts it back")
 
     -- Blizzard re-laying out a parked bar is undone --------------------------------------------------------------
     MultiBarBottomLeft:UpdateGridLayout()

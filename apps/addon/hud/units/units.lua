@@ -515,15 +515,18 @@ function M.killBlizzard()
     local db = M.db
     for key, names in pairs(BLIZZARD) do
         if db[key].enabled then
+            -- Each on its own: a frame this client lacks or won't let go of mustn't stop the rest,
+            -- nor the first Update that fills wai's own frames.
             for _, name in ipairs(names) do
-                E.kill(name)
-                E.silence(name)
+                local ok, err = pcall(E.kill, name)
+                if ok then ok, err = pcall(E.silence, name) end
+                if not ok then ns.core.report("ui units: hiding " .. name .. ": " .. tostring(err)) end
             end
         end
     end
     for key, names in pairs(CASTBARS) do
         if db[key].castbar.enabled then
-            for _, name in ipairs(names) do E.kill(name) end
+            for _, name in ipairs(names) do pcall(E.kill, name) end
         end
     end
     if db.raid.enabled and CompactRaidFrameManager_SetSetting then
@@ -548,7 +551,7 @@ end
 
 function M:Initialize()
     for _, build in ipairs(M.builders) do guard(build)() end
-    M.killBlizzard()
+    guard(M.killBlizzard)()
     E.on("PLAYER_ENTERING_WORLD", M.refreshAll)
     E.on("GROUP_ROSTER_UPDATE", function()
         M.refreshAll()

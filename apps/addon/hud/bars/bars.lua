@@ -404,7 +404,11 @@ function M.pin(b)
         M.trace(self, "SetPoint")
         M.relayout()
     end
+    -- Blizzard's layout may re-anchor with SetAllPoints (onto a button container) or just clear
+    -- the anchors, not only with SetPoint.
     hooksecurefunc(b, "SetPoint", ns.core.guard(check))
+    hooksecurefunc(b, "SetAllPoints", ns.core.guard(function(self) if not M.placing and M.spot[self] then M.trace(self, "SetAllPoints"); M.relayout() end end))
+    hooksecurefunc(b, "ClearAllPoints", ns.core.guard(function(self) if not M.placing and M.spot[self] then M.relayout() end end))
     hooksecurefunc(b, "SetParent", ns.core.guard(function(self, parent)
         if M.placing or not M.spot[self] then return end
         local bar = M.spot[self][1]
@@ -478,6 +482,18 @@ local function migrate()
 end
 M.migrate = migrate
 
+-- A last line of defence, whatever moves a button: once a second, out of combat, check every
+-- button is on its spot and put back any that isn't.
+function M.verify()
+    if not M.built or M.placing or InCombatLockdown() then return end
+    for b, spot in pairs(M.spot) do
+        if not M.at(b, spot[1], spot[2], spot[3]) then
+            M.trace(b, "verify")
+            return M.relayout()
+        end
+    end
+end
+
 local function init()
     for _, def in ipairs(list) do
         local bar = build(def)
@@ -520,6 +536,7 @@ local function init()
     end
     M.built = true
     M:Update()
+    if C_Timer and C_Timer.NewTicker then M.verifier = C_Timer.NewTicker(1, ns.core.guard(M.verify)) end
     for _, bar in ipairs(M.bars) do
         E.mover(bar.frame, bar.def.mover, bar.def.label, bar.def.pos)
     end

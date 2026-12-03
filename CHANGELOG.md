@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.4-nightly.38 (2026-12-02)
+
+`/reload` is enough.
+
+- Fixes nightly.37's broken unit frames: Blizzard's player and pet frames showing, no health or
+  power bars over the action bars, and a half-drawn pet strip. Hiding Blizzard's frames stopped
+  partway (one of their child frames refused to be silenced), which also skipped wai's first update.
+  Each frame is now hidden on its own, and a failure can't stop the rest.
+- Action buttons put back after any re-anchor, including ones that move a button onto another frame
+  wholesale, plus a once-a-second check out of combat.
+
 ## 0.9.4-nightly.37 (2026-12-02)
 
 `/reload` is enough (after the restart nightly.34 asked for).

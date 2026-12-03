@@ -356,12 +356,15 @@ function E.silence(frame, depth)
     if type(frame) == "string" then frame = _G[frame] end
     if not frame or not frame.GetChildren then return end
     depth = depth or 3
-    for _, child in ipairs({ frame:GetChildren() }) do
-        if child.UnregisterAllEvents and not (child.IsForbidden and child:IsForbidden()) then
-            child:UnregisterAllEvents()
-            if child.SetScript and child.GetScript and child:GetScript("OnUpdate") then child:SetScript("OnUpdate", nil) end
-        end
-        if depth > 1 then E.silence(child, depth - 1) end
+    local ok, children = pcall(function() return { frame:GetChildren() } end)
+    if not ok then return end
+    for _, child in ipairs(children) do
+        -- One child the client won't let us touch mustn't stop the rest (or the caller).
+        pcall(function()
+            if child.IsForbidden and child:IsForbidden() then return end
+            if child.UnregisterAllEvents then child:UnregisterAllEvents() end
+            if depth > 1 then E.silence(child, depth - 1) end
+        end)
     end
 end
 

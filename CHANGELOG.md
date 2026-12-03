@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.87 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's pet stands a little further back and faces the camera more, so a big cat's
+  tail no longer crosses your gear on the left.
+
 ## 0.9.4-nightly.86 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -68,8 +68,8 @@ S.subject = "player"
 -- The pet stands well behind you and to your left, turned towards you and the camera: in the
 -- background, never on the right where the pages and the offence stats go (models draw over the
 -- window's text, so it must keep clear of them). Seen in game: a hunter's cat close behind you is as
--- big as you.
-local PET_SIDE, PET_BACK, PET_YAW = -0.42, 2.6, 0.6
+-- big as you; turned side-on, its tail reaches the left gear column.
+local PET_SIDE, PET_BACK, PET_YAW = -0.32, 3.2, 0.3
 local REST = { player = 0.38, pet = PET_YAW }
 
 -- Animations (AnimationDataEnum): standing, and each weapon's ready stance.

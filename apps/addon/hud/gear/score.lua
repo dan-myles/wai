@@ -257,6 +257,9 @@ function G.scoreStats(stats, slot, spec, class, lvl)
     for k, v in pairs(stats) do
         if k ~= "dps" and w[k] then s = s + w[k] * v end
     end
+    -- "+Attack Power" on gear raises ranged attack power too; the stat model's atkpwr weight is the
+    -- melee side alone (a hunter's is near zero), so add the ranged side.
+    if stats.atkpwr and w.rgdatkpwr then s = s + w.rgdatkpwr * stats.atkpwr end
     local dps = stats.dps or 0
     if dps > 0 then
         local weight = 0

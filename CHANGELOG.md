@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.69 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Gear scores count "+Attack Power" for ranged attacks too, as the game does: hunters' attack power
+  gear was scored as if it did almost nothing.
+
 ## 0.9.4-nightly.68 (2026-12-03)
 
 **Restart the game client fully**: the armory is new files. After that, `/reload` is enough.

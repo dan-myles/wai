@@ -110,6 +110,9 @@ return {
     t.eq(G.wornScoreIn(wctx, "Head"), G.scoreStats(G.item(1002).stats, "Head", wctx.spec, wctx.class, wctx.level), "worn scored like the candidates")
     _G.C_Item = savedItem
     G.forget()
+    local wts = G.weights(wctx.spec, wctx.class, wctx.level)
+    t.ok(math.abs(G.scoreStats({ atkpwr = 10 }, "Waist", wctx.spec, wctx.class, wctx.level) - 10 * (wts.atkpwr + wts.rgdatkpwr)) < 1e-6,
+      "attack power counts for ranged too")
     t.eq(win.gainText({ score = 40, gain = 30, pct = 300 }), "×4.0", "a huge percent reads as times")
     t.eq(win.gainText({ score = 12, gain = 3, pct = 33.3 }), "+33%", "a normal one as a percent")
     t.eq(win.gainText({ score = 5, gain = 5 }), "+5.0", "an empty slot as points")

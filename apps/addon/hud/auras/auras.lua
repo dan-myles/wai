@@ -63,10 +63,10 @@ M.holders, M.containers = {}, {}
 -- Room under each row for its time-left text.
 local TIMER = 14
 local MOVERS = {
-    -- Buffs in rows over your plate (left), debuffs over the power side (right). The holders include
-    -- their timers' room, so nothing overlaps.
-    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -E.cluster.side, E.cluster.info + 64 } },
-    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", E.cluster.side, E.cluster.info + 64 } },
+    -- Buffs over the cluster's left half, debuffs over its right, the cast bar between them. The
+    -- holders include their timers' room, so nothing overlaps.
+    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -100, E.cluster.auras } },
+    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", 100, E.cluster.auras } },
 }
 
 -- Calls a method that may not exist on this client; false when it's missing or throws.

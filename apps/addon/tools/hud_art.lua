@@ -7,6 +7,12 @@
 --                          channel, and a fine inner bead.
 --   hud/maps/media/rim.tga 512x512 minimap rim: the same bevelled ring with a dark channel and
 --                          small diamond marks at north, east, south and west.
+--   media/orb.tga          256x256 the health orb's liquid: a disc lit from the upper left, deeper
+--                          towards the rim, with a brighter meniscus band near the top.
+--   media/gloss.tga        256x256 the orb's glass: a soft specular crescent at the upper left and a
+--                          faint rim light at the bottom, alpha only.
+--   media/square.tga       128x128 square portrait frame: a bevelled gold border with chamfered
+--                          corners and a dark inner line, for the animated 3D portraits.
 
 local function byte(n) return string.char(math.max(0, math.min(255, math.floor(n + 0.5)))) end
 local function short(n) return string.char(n % 256, math.floor(n / 256)) end
@@ -124,4 +130,59 @@ do
     end, 2)
 end
 
-print("wrote media/vital.tga, media/frame.tga, hud/maps/media/rim.tga")
+-- The orb's liquid (256): brightness falls off from a light source at the upper left.
+do
+    local S = 256
+    local c = S / 2
+    write("media/orb.tga", S, S, function(x, y)
+        local dx, dy = (x - c) / c, (y - c) / c
+        local r = math.sqrt(dx * dx + dy * dy)
+        if r > 1 then return 0, 0 end
+        local lx, ly = dx + 0.35, dy + 0.45
+        local light = 1 - math.min(1, math.sqrt(lx * lx + ly * ly) / 1.5)
+        local v = 0.45 + 0.55 * light
+        v = v * (1 - 0.35 * smooth(0.7, 1.0, r)) -- deeper at the rim
+        return v, math.min(1, (1 - r) * c * 0.5 + 0.5)
+    end)
+end
+
+-- The orb's glass (256): alpha only, white.
+do
+    local S = 256
+    local c = S / 2
+    write("media/gloss.tga", S, S, function(x, y)
+        local dx, dy = (x - c) / c, (y - c) / c
+        local r = math.sqrt(dx * dx + dy * dy)
+        if r > 0.98 then return 1, 0 end
+        -- Specular: an ellipse up and left, soft edged.
+        local ex, ey = (dx + 0.28) / 0.5, (dy + 0.42) / 0.3
+        local e = math.sqrt(ex * ex + ey * ey)
+        local spec = (1 - smooth(0.4, 1.0, e)) * 0.55
+        -- Rim light along the bottom.
+        local rim = smooth(0.8, 0.97, r) * smooth(0.1, 0.8, dy) * 0.35
+        return 1, math.max(spec, rim)
+    end)
+end
+
+-- The square portrait frame (128): border 10% wide, chamfered corners, bevel lit from above.
+do
+    local S = 128
+    local B = 0.075 * S
+    local CH = 0.12 * S
+    write("media/square.tga", S, S, function(x, y)
+        local ix, iy = math.min(x, S - x), math.min(y, S - y)
+        -- Outside the chamfer: transparent.
+        if ix + iy < CH then return 0, 0 end
+        local inBorder = ix < B or iy < B or ix + iy < CH + B * 1.4
+        if not inBorder then return 0, 0 end
+        local d = math.min(ix, iy, (ix + iy - CH) / 1.4)
+        if d > B - 1.5 then return 0.12, 1 end -- the dark inner line
+        local across = d / (B - 1.5)
+        local bevel = 0.5 + 0.5 * math.cos((across - 0.35) * math.pi)
+        local up = 1 - y / S * 2
+        local v = 0.78 + 0.2 * up + 0.22 * (bevel - 0.5)
+        return math.max(0.2, math.min(1, v)), 1
+    end)
+end
+
+print("wrote media/vital.tga, frame.tga, orb.tga, gloss.tga, square.tga, hud/maps/media/rim.tga")

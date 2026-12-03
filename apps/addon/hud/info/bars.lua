@@ -17,9 +17,31 @@ M.barEvents = {
 
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
 
+-- The bar's text sits in a small pill over the line, drawn above everything (the line runs under
+-- the action bars). On hover it follows the pointer along the bar; always shown, it sits centred.
+local function follow(f)
+    local x = GetCursorPosition() / (f:GetEffectiveScale() or 1)
+    local left = f:GetLeft() or 0
+    local half = (f.tip:GetWidth() or 0) / 2
+    x = math.max(half, math.min((f:GetWidth() or 0) - half, x - left))
+    f.tip:ClearAllPoints()
+    f.tip:SetPoint("BOTTOM", f, "BOTTOMLEFT", x, 10)
+end
+
 local function textShown(f)
     local mode = M.db.bars.text
-    f.text:SetShown(mode == "always" or (mode == "hover" and f.hover))
+    local on = mode == "always" or (mode == "hover" and f.hover)
+    f.text:SetShown(on)
+    f.tip:SetShown(on)
+    f.tip:SetWidth(math.ceil(f.text:GetStringWidth() or 0) + 18)
+    if f.hover then
+        follow(f)
+        f.tip:SetScript("OnUpdate", function() follow(f) end)
+    else
+        f.tip:SetScript("OnUpdate", nil)
+        f.tip:ClearAllPoints()
+        f.tip:SetPoint("BOTTOM", f, "TOP", 0, 6)
+    end
 end
 
 local function databar(key, name, label, default, color)
@@ -35,8 +57,14 @@ local function databar(key, name, label, default, color)
     f.extra:SetPoint("TOPLEFT", f.bar:GetStatusBarTexture(), "TOPRIGHT")
     f.extra:SetPoint("BOTTOMLEFT", f.bar:GetStatusBarTexture(), "BOTTOMRIGHT")
     f.extra:Hide()
-    f.text = E.text(f, "regular", 10, C.text, { outline = true })
-    f.text:SetPoint("BOTTOM", f, "TOP", 0, 3)
+    f.tip = CreateFrame("Frame", nil, f)
+    f.tip:SetFrameStrata("TOOLTIP")
+    f.tip:SetHeight(18)
+    f.tip:SetPoint("BOTTOM", f, "TOP", 0, 6)
+    T.box(f.tip, 9, T.alpha(C.bg, 0.92), T.alpha(C.goldDim, 0.8))
+    f.tip:Hide()
+    f.text = E.text(f.tip, "medium", 10, C.text)
+    f.text:SetPoint("CENTER", 0, 0)
     f.text:SetJustifyH("CENTER")
     f.text:Hide()
     -- A 4px bar is hard to hit; the hover area reaches a little above and below.

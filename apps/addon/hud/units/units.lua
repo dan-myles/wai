@@ -45,7 +45,7 @@ local M = E.module("units", {
         },
         player = {
             enabled = true, width = 212, numberSize = 12, nameSize = 13, portrait = true,
-            healthText = "current-max", percent = true, bar = true, barHeight = 20,
+            healthText = "current", percent = true, bar = true, barHeight = 20,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
             castbar = castbar(184, 4, false, true),
@@ -57,7 +57,7 @@ local M = E.module("units", {
         },
         target = {
             enabled = true, width = 310, height = 22, powerHeight = 6,
-            healthText = "current-max", percent = true, portrait = true, classIcon = false,
+            healthText = "current-max", percent = true, portrait = true,
             combo = true, threat = true,
             auras = auras(true, 22, 8, "debuffs", true),
             castbar = castbar(210, 4, true),
@@ -140,7 +140,6 @@ local M = E.module("units", {
             { key = "target.healthText", type = "select", values = TEXT, label = "Health text", hint = "Inside the bar on the left." },
             { key = "target.percent", type = "toggle", label = "Health percent", hint = "Inside the bar on the right." },
             { key = "target.portrait", type = "toggle", label = "Portrait" },
-            { key = "target.classIcon", type = "toggle", label = "Class icon for players", hint = "Show a class icon instead of the face for players." },
             { key = "target.combo", type = "toggle", label = "Combo points", hint = "Rogues and druids: points on your target under its health." },
             { key = "target.threat", type = "toggle", label = "Threat glow", hint = "The health bar glows when you have the target's attention." },
         } },

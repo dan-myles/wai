@@ -1022,9 +1022,9 @@ function ui.build()
         frame:SetSize(pos.w, pos.h)
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
     elseif ns.E and ns.E.enabled() then
-        -- With the wai UI on, the chat docks bottom right above the info strip, like the concept.
+        -- With the wai UI on, the chat docks bottom right over the minimap, which has the corner.
         frame:SetSize(360, 420)
-        frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 34)
+        frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 290)
     else
         frame:SetSize(420, 560)
         frame:SetPoint("CENTER")

@@ -1,7 +1,7 @@
 -- The pet and stance bars' own look. They're Blizzard's buttons (so they bind, page and cast
 -- securely), but none of Blizzard's art shows: no autocast corner brackets, no gold checked squares.
--- The active pet command or stance gets a gold hairline; an ability on autocast gets a small gold
--- dot, one that could autocast but doesn't a hollow one. States come from GetPetActionInfo and
+-- The active pet command or stance gets a gold hairline; an ability on autocast a breathing gold
+-- glow, one that could autocast but doesn't a dim dot. States come from GetPetActionInfo and
 -- GetShapeshiftFormInfo, so they don't depend on Blizzard's art staying put.
 
 local _, ns = ...
@@ -42,6 +42,21 @@ function M.skinSmall(b, s)
         s.auto:SetPoint("CENTER", s.autoRim, "CENTER")
         s.autoRim:Hide()
         s.auto:Hide()
+        -- Autocast on: a gold edge with a soft halo that breathes, in place of Blizzard's sparkles.
+        local g = CreateFrame("Frame", nil, s.overlay)
+        g:SetPoint("TOPLEFT", -1, 1)
+        g:SetPoint("BOTTOMRIGHT", 1, -1)
+        E.border(g, C.gold, nil, "OVERLAY")
+        T.shape(g, "BACKGROUND", -1, -4, 5):SetColor(T.alpha(C.gold, 0.28))
+        local pulse = g:CreateAnimationGroup()
+        local a = pulse:CreateAnimation("Alpha")
+        a:SetFromAlpha(1)
+        a:SetToAlpha(0.4)
+        a:SetDuration(0.9)
+        pulse:SetLooping("BOUNCE")
+        g.pulse = pulse
+        g:Hide()
+        s.autoGlow = g
     end
     for _, method in ipairs({ "Update", "UpdateButtonArt", "SetChecked" }) do
         if type(b[method]) == "function" then hooksecurefunc(b, method, guard(function() hideArt(b); M.smallState(b) end)) end
@@ -69,11 +84,15 @@ function M.smallState(b)
         local name, on, allowed, enabled = petInfo(s.index)
         active = plain(on) and true or false
         local auto = name and plain(allowed) and true or false
-        s.autoRim:SetShown(auto)
-        s.auto:SetShown(auto)
-        if auto then
-            local c = plain(enabled) and C.gold or T.alpha(C.muted, 0.5)
-            s.auto:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+        local on = auto and plain(enabled) and true or false
+        -- On: the breathing gold glow. Could be on but isn't: a dim dot, so you know it can.
+        s.autoGlow:SetShown(on)
+        if on then s.autoGlow.pulse:Play() else s.autoGlow.pulse:Stop() end
+        s.autoRim:SetShown(auto and not on)
+        s.auto:SetShown(auto and not on)
+        if auto and not on then
+            local c = T.alpha(C.muted, 0.6)
+            s.auto:SetVertexColor(c[1], c[2], c[3], c[4])
         end
     else
         local ok, _, isActive = false, nil, nil

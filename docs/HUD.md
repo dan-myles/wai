@@ -190,8 +190,8 @@ Always-on frames outside Edit Mode:
 ## Art (tools/hud_art.lua)
 
 The HUD's own textures are generated, never drawn by hand: `luajit tools/hud_art.lua` writes
-`media/vital.tga` (bar fill), `media/frame.tga` (portrait frame) and `hud/maps/media/rim.tga`
-(minimap rim). They're white with the shading in brightness and alpha, so the game tints them. New
+`media/vital.tga` (bar fill), `media/frame.tga` (round frame), `media/orb.tga` and `media/gloss.tga`
+(the health orb), `media/square.tga` (portrait frame) and `hud/maps/media/rim.tga` (minimap rim). They're white with the shading in brightness and alpha, so the game tints them. New
 or regenerated textures need a full client restart.
 
 ## Layout renderer (test/render.lua)
@@ -269,48 +269,44 @@ are what it reads, so write them for a player.
 
 ## Design: the bottom-centre cluster
 
-The cluster is one composition round the minimap, built on one grid (`E.cluster` in style.lua; every
-default position there derives from it, so parts line up and can't drift into each other):
+After Guild Wars 2: one compact cluster at the bottom centre, built on one grid (`E.cluster` in
+style.lua; every default position there derives from it, so parts line up and can't collide):
 
-- **Grid.** Buttons 32, gaps 4; a bar is a 6x2 block (212 x 68), and blocks are 8 apart so each
-  reads as its own bar. Bars 3/4 from 14 up, bars 1/2 at 90, the health and power bars at 166; the
-  160 minimap sits on the same 14 baseline, as tall as the two blocks; everything beside it starts
-  100 from the centre.
-- **The minimap** stands alone: map art fills a round mask whose edge sits in the dark channel of
-  wai's rim (`hud/maps/media/rim.tga`: a bevelled gold ring with diamond marks at the compass points),
-  over a soft shadow, with an inner shade at the edge so the map looks set in. The
-  client's own frame round the map (its backdrop and any art on Minimap) is removed. No wai button:
-  the chat has its key and settings `/wai`. The zone and clock are a quiet line over the rim.
-- **Plates.** Health over the left action bars, power over the right, each a 20-tall `E.vital` bar
-  as wide as the bars under it: a black-rimmed dark track, the fill in wai's bevelled bar texture
-  (`media/vital.tga`) with a bright edge where it ends, the numbers inside on the left (maximum
-  muted) and the percent on the right; no "HEALTH" words, the colour and side say it. Health is
-  always green (class colours read as mana for some classes). Your portrait sits at the left
-  plate's outer end in wai's bevelled frame (`media/frame.tga`, `E.frame`), your level on its
-  badge, your name (class colour) over the bar; your experience sits over the power bar.
-- **The pet** is a second, slimmer (12) bar under your health, in a deeper green: its name and level
-  inside, the percent at the end, a focus line along its foot, and a small framed portrait whose
-  frame is its mood (green, yellow, red; the tooltip says what it means). Its command and autocasts
-  sit level with it under your power bar ("Passive · Growl", one that's off in grey). "Dead" and
-  "No pet" say so. The pet bar stays hidden until you point at the pet's bar or its spot; its keys
-  always work.
-- **Target** (top centre): a 54 portrait with a level badge in the difficulty colour, the name in its
-  class or reaction colour, ELITE and HORDE / ALLIANCE chips, a muted line ("Level 35 · Night Elf
-  Hunter · targeting you", the last in red), a 22-tall vital bar with the numbers inside and a slim
-  power bar. Its target is a small frame to the right: "TARGETING", a round portrait, the name and a
-  health bar.
-- **Bars.** Each 12-button bar is a whole 6x2 block on one side, laid out by the keys bound to its
-  buttons (1-9, 0, -, = across then down; `bars.order`), because players' keys often point at
-  other slots (bound by position under Blizzard's bottom-up Edit Mode grid); by slot it's 1-6 over 7-12: bar 1 left, bar 2
-  (Shift) right, bar 3 under bar 1, bar 4 under bar 2. Bars 5 and 6 are hover-only columns on the
-  right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
-  bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium, ASCII
-  only (the client draws arrow glyphs as boxes): modifiers as capitals, then the key (`S1`, `C=`,
+- **Grid.** Buttons 32, gaps 4; a bar is a 6x2 block (212 x 68), blocks 8 apart so each reads as
+  its own bar. Bars 3/4 from 14 up, bars 1/2 at 90; the orb (140) centred between the stacks; the
+  mana bar across the top at 166; the pet and stance rows at 186; buffs, the cast bar and debuffs
+  at 222.
+- **The health orb** is the centrepiece and your secure unit button: a glass sphere (`media/orb.tga`
+  liquid in crimson, filling bottom-up as a vertical status bar, `media/gloss.tga` over it) in wai's
+  bevelled round frame (`media/frame.tga`), your health and percent in its middle.
+- **Mana** is a 12-tall `E.vital` bar across the whole cluster, over both bar stacks and the orb,
+  like GW2's endurance bar: numbers on the left, percent on the right.
+- **Bars.** Each 12-button bar is a whole 6x2 block either side of the orb, laid out by the keys bound
+  to its buttons (1-9, 0, -, = across then down; `bars.order`), because players' keys often point at
+  other slots (bound by position under Blizzard's bottom-up Edit Mode grid): bar 1 left over bar 3,
+  bar 2 (Shift) right over bar 4. Bars 5 and 6 are hover-only columns on the right edge; the micro
+  menu and bag bar are hover-only top right. Key labels are Geist Medium, ASCII only (`S1`, `C=`,
   `CWU`; a label too wide shrinks to fit).
-- **Auras.** Buffs over your name (left), debuffs over the pet's strip (right), timers under each
-  icon inside their holders.
-- **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours
-  only where they mean health and power. Everything else is slate and muted text.
+- **Pet and stance bars** are always-visible rows of real buttons over the mana bar: your pet's
+  actions left of centre (an ability on autocast breathes with a gold glow; the active command has a
+  gold line), stances right.
+- **Portraits** are animated 3D models (`PlayerModel`, `M.model`) in wai's bevelled square frame
+  (`media/square.tga`), at the cluster's outer ends: your pet left (its frame is its mood: green,
+  yellow, red; name and level over it, health and focus under it; "Dead" / "No pet"), you right
+  (name in class colour over you, level on a badge, "30% to 35 · 12% rested" under you).
+- **The minimap** sits in the bottom-right corner with room round it: map art in a round mask whose
+  edge sits in the dark channel of wai's rim (`hud/maps/media/rim.tga`: a bevelled gold ring with
+  diamond marks at the compass points), a soft shadow, an inner shade; the zone and clock as a line
+  over it. The client's own frame round the map is removed. No wai button. wai's chat window docks
+  above it. The bottom-left corner belongs to the game chat.
+- **Experience** is a thin line under the bars; pointing at it shows its numbers in a small pill that
+  follows the pointer above the line.
+- **Target** (top centre): an animated portrait with a level badge in the difficulty colour, the name
+  in its class or reaction colour, ELITE and HORDE / ALLIANCE chips, a muted line ("Level 35 · Night
+  Elf Hunter · targeting you", the last in red), a 22-tall vital bar with the numbers inside and a slim
+  power bar. Its target is a small frame to the right: "TARGETING", a portrait, the name and a bar.
+- **Colour.** Gold only for names, frames, rims and "on" states. Crimson for your health, the power
+  colour for mana, health green for your pet. Everything else is slate and muted text.
 
 ## Concept (default layout)
 

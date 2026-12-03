@@ -451,14 +451,16 @@ for idx, o in ipairs(W.frames) do
   local region = o.kind == "Texture" or o.kind == "FontString"
   local fill = o.kind == "StatusBar" and o.barTexture
   local map = o == Minimap
-  if (region or fill or map) and o.layer ~= "HIGHLIGHT" and not states[o] then
+  -- 3D portraits (PlayerModel) draw as a stand-in tile.
+  local model = o.kind == "PlayerModel"
+  if (region or fill or map or model) and o.layer ~= "HIGHLIGHT" and not states[o] then
     local vis, alpha = G.visible(o)
     if vis and alpha > 0.004 then
       local r = fill and G.fill(o) or G.rect(o)
       if r then
         local owner = region and o.parent or o
         local layer = region and (G.LAYERS[o.layer or "ARTWORK"] or 3) or 3
-        items[#items + 1] = { o = o, r = r, alpha = alpha, idx = idx, strata = G.strata(owner), level = G.level(owner) + (fill and 0.5 or 0) + (map and 0.5 or 0), layer = layer, sub = region and (o.sublevel or 0) or (fill and -1 or 0), fill = fill, map = map }
+        items[#items + 1] = { o = o, r = r, alpha = alpha, idx = idx, strata = G.strata(owner), level = G.level(owner) + (fill and 0.5 or 0) + (map and 0.5 or 0) + (model and 0.5 or 0), layer = layer, sub = region and (o.sublevel or 0) or (fill and -1 or 0), fill = fill, map = map, model = model }
       end
     end
   end
@@ -509,7 +511,10 @@ if os.getenv("RENDER_DEBUG") then
 end
 
 for _, it in ipairs(items) do
-  if it.map then drawMap(it.r, it.alpha)
+  if it.model then
+    local r = it.r
+    iconTile("model" .. tostring(it.o.parent and it.o.parent.parent and it.o.parent.parent.name), r[1], flipY(r[4]), r[3] - r[1], r[4] - r[2], it.alpha)
+  elseif it.map then drawMap(it.r, it.alpha)
   elseif it.fill then drawFill(it.o, it.r, it.alpha)
   elseif it.o.kind == "Texture" then drawTexture(it.o, it.r, it.alpha)
   else drawText(it.o, it.r, it.alpha) end

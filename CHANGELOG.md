@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.4-nightly.43 (2026-12-03)
+
+**Restart the game client fully** (one restart covers nightly.42 and this): it adds the health orb's
+and the portraits' art.
+
+- A new bottom HUD after Guild Wars 2: one compact cluster at the bottom centre. Your health is a glass
+  orb in the middle, bars 1 over 3 to its left and 2 over 4 to its right, your mana a shiny bar across
+  the cluster's top.
+- The pet bar is always there, a row of real buttons over the mana bar's left half: an ability on
+  autocast breathes with a gold glow, the active command has a gold line. Stances sit on the right
+  half. No more "Passive · Claw · Bite" text.
+- Animated 3D portraits in a bevelled gold frame: your pet at the cluster's left end (its frame shows
+  its mood, its health and focus under it), you at the right end (level on a badge, experience under
+  you). The target frame's portrait is animated too.
+- The minimap moves to the bottom-right corner with room round it; wai's chat window docks above it.
+  The bottom-left corner stays the game chat's.
+- Pointing at the experience line shows its numbers in a small pill that follows the pointer above
+  the line, instead of under the minimap.
+- Buffs sit over the cluster's left half and debuffs over its right, the cast bar between them.
+
 ## 0.9.4-nightly.42 (2026-12-02)
 
 **Restart the game client fully**: this adds wai's own art (the bar texture, the portrait frame and

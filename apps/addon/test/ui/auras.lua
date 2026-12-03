@@ -101,11 +101,11 @@ return {
     t.eq(buffs.groups.auras.opts.maxFrameCount, 16, "rows x per row")
     t.eq(buffs.groups.auras.opts.sortMethod, AuraContainerSortMethod.Expiration, "sorted by time left")
     t.eq(buffs.flow.anchor, "BOTTOMRIGHT", "grows left and up from the bottom right")
-    -- Over the health bar and name (left) and over the power bar and pet strip (right).
+    -- Buffs over the cluster's left half, debuffs over its right, the cast bar between them.
     local CL = E.cluster
-    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.info + 64, "buffs over your plate")
-    t.eq(select(5, E.movers.Debuffs:GetPoint(1)), CL.info + 64, "debuffs over the power side")
-    t.eq(select(4, E.movers.Buffs:GetPoint(1)), -CL.side, "buffs flush with the player's block")
+    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.auras, "buffs over the cluster")
+    t.eq(select(5, E.movers.Debuffs:GetPoint(1)), CL.auras, "debuffs level with them")
+    t.eq(select(4, E.movers.Buffs:GetPoint(1)), -100, "buffs left of the cast bar")
     t.eq(select(5, buffs:GetPoint(2)), 14, "first row sits above its timers' room")
     t.eq(buffs.flow.h, AnchorUtil.FlowDirection.Left, "grows left")
     t.eq(#buffs.enchants, 3, "weapon enchant slots")

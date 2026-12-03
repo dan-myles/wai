@@ -59,7 +59,7 @@ return {
     Minimap:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 5, 5)
     t.eq(Minimap:GetNumPoints(), 1, "a foreign SetPoint is undone")
     t.eq(select(2, Minimap:GetPoint(1)), M.holder, "still on the holder")
-    t.eq(Minimap:GetWidth(), 160, "default size")
+    t.eq(Minimap:GetWidth(), 180, "default size")
 
     -- Blizzard art gone
     t.eq(MinimapCluster:GetParent(), E.hidden, "cluster hidden")
@@ -173,14 +173,14 @@ return {
     t.ok(not (_G.WaiMinimapButton and _G.WaiMinimapButton:IsShown()), "no wai button on the HUD's map")
     t.eq(Minimap:GetWidth(), 160, "size option")
     t.eq(M.holder:GetWidth(), 160, "holder follows")
-    E.set("maps.size", 160)
+    E.set("maps.size", 180)
     ns.minimap = saved
     t.ok(not E.defaults.maps.waiTop, "no 'wai on top' option")
 
     -- Movers
     t.ok(E.movers.Minimap, "Minimap mover")
-    t.eq(E.movers.Minimap:GetPoint(1), "BOTTOM", "minimap at the bottom")
-    t.eq(select(5, E.movers.Minimap:GetPoint(1)), E.cluster.margin, "minimap on the bars' baseline")
+    t.eq(E.movers.Minimap:GetPoint(1), "BOTTOMRIGHT", "minimap in the bottom-right corner")
+    t.eq(select(4, E.movers.Minimap:GetPoint(1)), -40, "with room round it")
     t.ok(not E.movers.Compass, "no compass")
   end,
 }

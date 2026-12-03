@@ -49,7 +49,7 @@ local M = E.module("info", {
         left = { enabled = false, width = 340, backdrop = true, slot1 = "clock", slot2 = "coords", slot3 = "xp", slot4 = "none" },
         clock = { realm = false, hours24 = true },
         bars = { text = "hover" },
-        xp = { enabled = true, width = 624, height = 4 }, -- under the whole bottom cluster
+        xp = { enabled = true, width = 584, height = 4 }, -- under the action bars
         rep = { enabled = true, width = 400, height = 4 },
         honor = { enabled = false, width = 400, height = 4 },
     },

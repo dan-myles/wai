@@ -16,11 +16,10 @@ local CL = E.cluster
 
 -- Each bar: Blizzard's frames (whichever exist), its buttons' global prefix, the binding command
 -- prefix (key labels and keybind mode), its mover and default spot. `cond` limits when it shows.
--- Each 12-button bar is a whole 6x2 block on one side of the ring, reading 1-6 over 7-12: bar 1
--- (keys 1 to =) left and bar 2 (Shift) right, bar 3 under bar 1 and bar 4 under bar 2, so each side
--- is its own bar and modifier layer, and the two blocks stand about as tall as the ring. Bars 5 and 6
--- are columns on the right edge, shown on mouseover; stances and the pet's bar are small wings
--- outside the blocks.
+-- Each 12-button bar is a whole 6x2 block either side of the health orb (E.cluster), laid out by its
+-- keys: bar 1 (keys 1 to =) left and bar 2 (Shift) right, bar 3 under bar 1 and bar 4 under bar 2,
+-- so each side is its own bar and modifier layer. Bars 5 and 6 are columns on the right edge, shown
+-- on mouseover; the pet's bar and stances are small rows over the mana bar.
 local L, R = -CL.side, CL.side
 local BARS = {
     { id = "bar1", label = "Bar 1 (main)", blizz = { "MainActionBar", "MainMenuBar" }, prefix = "ActionButton", command = "ACTIONBUTTON", mover = "Bar1", pos = { "BOTTOMRIGHT", "BOTTOM", L, CL.row1 }, action = true, native = true,
@@ -39,11 +38,11 @@ local BARS = {
         hint = "An extra bar. Off by default." },
     { id = "bar8", label = "Bar 8", blizz = { "MultiBar7" }, prefix = "MultiBar7Button", command = "MULTIACTIONBAR7BUTTON", mover = "Bar8", pos = { "BOTTOM", "BOTTOM", 0, 318 }, action = true, optional = true, off = true,
         hint = "An extra bar. Off by default." },
-    -- Small wings outside the blocks: stances left, the pet's actions right.
-    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 12, CL.margin }, count = 10, small = true,
+    -- A row each over the mana bar, either side of the orb: the pet's actions left, stances right.
+    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOMLEFT", "BOTTOM", 12, CL.upper }, count = 10, small = true,
         hint = "Stances, forms, auras and stealth. Only shows when your class has them." },
-    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOMLEFT", "BOTTOM", CL.outer + 12, CL.margin }, count = 10, cond = "pet", small = true,
-        hint = "Your pet's attack, follow, stances and abilities. Hidden until you point at it or at your pet; its keys always work." },
+    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOMRIGHT", "BOTTOM", -12, CL.upper }, count = 10, cond = "pet", small = true,
+        hint = "Your pet's attack, follow, stances and abilities, over the cluster's left half while you have a pet. A gold glow marks an ability on autocast." },
 }
 
 -- Bars 6-8 only exist on some clients; Blizzard's frames exist before any addon loads, so the
@@ -73,9 +72,8 @@ local function barDefaults(def)
     local d = { enabled = not def.off, buttons = def.count or 12, perRow = def.count or 12, size = CL.button, spacing = CL.gap, alpha = 1, visibility = "always" }
     if def.action and not def.column and not def.off then d.perRow = 6 end
     if def.column then d.perRow, d.visibility = 1, "mouseover" end
-    -- Two columns of five, standing beside the blocks.
-    if def.small then d.size, d.perRow, d.spacing = 24, 2, 4 end
-    if def.id == "pet" then d.visibility = "mouseover" end
+    -- One row each over the mana bar: the pet's actions left of centre, stances right.
+    if def.small then d.size, d.perRow, d.spacing = CL.small, 10, 4 end
     return d
 end
 
@@ -502,7 +500,7 @@ end
 local OLD = { "Bar1", "Bar2", "Bar3", "Bar4", "Bar5", "Bar6", "Bar7", "Bar8", "StanceBar", "PetBar", "MicroBar", "BagBar" }
 local function migrate()
     local global = WaiDB and WaiDB.hud and WaiDB.hud.global
-    if not global or global.barsLayout == 3 then return end
+    if not global or global.barsLayout == 4 then return end
     for _, profile in pairs(WaiDB.hud.profiles or {}) do
         for _, name in ipairs(OLD) do
             if profile.movers then profile.movers[name] = nil end
@@ -515,7 +513,7 @@ local function migrate()
         end
     end
     for _, name in ipairs(OLD) do E.db.movers[name] = nil end
-    global.barsLayout = 3
+    global.barsLayout = 4
 end
 M.migrate = migrate
 
@@ -581,7 +579,7 @@ local function init()
     for _, bar in ipairs(M.bars) do
         E.mover(bar.frame, bar.def.mover, bar.def.label, bar.def.pos)
     end
-    if M.extras then E.mover(M.extras, "VehicleExit", "Leave vehicle", { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 12 - 52 - 8, CL.margin }) end
+    if M.extras then E.mover(M.extras, "VehicleExit", "Leave vehicle", { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 12, CL.upper }) end
     if M.moveMenus then M.moveMenus() end
 end
 

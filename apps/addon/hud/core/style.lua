@@ -10,7 +10,10 @@ local px = T.px
 E.media = {
     bar = T.SOLID,
     vital = T.MEDIA .. "vital.tga", -- tools/hud_art.lua: the health and power fill
-    frame = T.MEDIA .. "frame.tga", -- tools/hud_art.lua: the bevelled portrait frame
+    frame = T.MEDIA .. "frame.tga", -- tools/hud_art.lua: the bevelled round frame (the orb's)
+    orb = T.MEDIA .. "orb.tga", -- tools/hud_art.lua: the health orb's liquid
+    gloss = T.MEDIA .. "gloss.tga", -- tools/hud_art.lua: the orb's glass
+    square = T.MEDIA .. "square.tga", -- tools/hud_art.lua: the animated portraits' frame
     font = "Fonts\\FRIZQT__.TTF",
 }
 
@@ -241,26 +244,34 @@ function E.snap(v)
     return math.floor(v / p + 0.5) * p
 end
 
--- The bottom-centre cluster's grid (HUD.md, "Design"): the round minimap in the middle, two bar
--- blocks either side of it, and the health (left) and power (right) bars over them. Every default
+-- The bottom-centre cluster's grid (HUD.md, "Design"), after Guild Wars 2: one compact cluster with
+-- the health orb in the middle, two bar blocks either side of it (bars 1 over 3 left, 2 over 4
+-- right), a mana bar across the top, the pet's and stance bars over that, and the pet's and your
+-- portraits as wings at the outer ends. The minimap lives in the bottom-right corner. Every default
 -- position there derives from these numbers, so the parts line up and can't collide.
 E.cluster = {
-    margin = 14,  -- screen bottom to the lower bar block and the minimap
+    margin = 14,  -- screen bottom to the lower bar blocks
     button = 32,  -- action buttons
     gap = 4,      -- between buttons and rows
     layer = 8,    -- between one bar's block and the next, so each reads as its own bar
-    map = 160,    -- minimap diameter
-    side = 100,   -- screen centre to the inner edge of everything beside the minimap
+    orb = 140,    -- the health orb's diameter
+    small = 24,   -- pet and stance buttons
+    wing = 64,    -- the portraits' size
+    map = 180,    -- minimap diameter, bottom right
 }
 local CL = E.cluster
--- Each bar is a 6x2 block: two blocks a side, stacked, as tall as the minimap.
-CL.width = 6 * CL.button + 5 * CL.gap       -- a bar's width (212)
-CL.height = 2 * CL.button + CL.gap          -- a bar's height (68)
-CL.row2 = CL.margin                         -- bars 3 and 4
-CL.row1 = CL.row2 + CL.height + CL.layer    -- bars 1 and 2
-CL.info = CL.row1 + CL.height + CL.layer    -- the health and power bars over them
-CL.centre = CL.margin + CL.map / 2          -- the minimap's centre, from the bottom
-CL.outer = CL.side + CL.width               -- centre to the outer edge of the bars
+CL.width = 6 * CL.button + 5 * CL.gap         -- a bar's width (212)
+CL.height = 2 * CL.button + CL.gap            -- a bar's height (68)
+CL.side = CL.orb / 2 + 10                     -- centre to the bars' inner edge
+CL.outer = CL.side + CL.width                 -- centre to the bars' outer edge
+CL.row2 = CL.margin                           -- bars 3 and 4
+CL.row1 = CL.row2 + CL.height + CL.layer      -- bars 1 and 2
+CL.top = CL.row1 + CL.height                  -- the bars' top
+CL.centre = (CL.margin + CL.top) / 2          -- the orb's centre, from the bottom
+CL.mana = CL.top + 8                          -- the mana bar across the cluster
+CL.upper = CL.mana + 12 + 8                   -- the pet's and stance bars
+CL.info = CL.upper                            -- (older name)
+CL.auras = CL.upper + CL.small + 12           -- buffs and debuffs
 
 -- Depth for a square icon: an inner shadow a few pixels deep along each edge and a faint sheen on
 -- the top half, drawn over the art (under any text). Returns the textures so a caller can hide them.

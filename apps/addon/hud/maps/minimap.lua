@@ -17,7 +17,7 @@ local M = E.module("maps", {
     label = "Minimap",
     order = 20,
     defaults = {
-        size = 160,
+        size = 180,
         chip = "always",
         zone = "zone",
         zoneColor = "gold",
@@ -350,9 +350,8 @@ function M:BuildMinimap()
         end
     end))
 
-    -- In the middle of the bottom cluster (E.cluster), on the bars' baseline.
-    local CL = E.cluster
-    E.mover(holder, "Minimap", "Minimap", { "BOTTOM", "BOTTOM", 0, CL.margin })
+    -- The bottom-right corner, with room for its rim, shadow and the zone line over it.
+    E.mover(holder, "Minimap", "Minimap", { "BOTTOMRIGHT", "BOTTOMRIGHT", -40, 40 })
 end
 
 function M:UpdateMinimap()

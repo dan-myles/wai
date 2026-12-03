@@ -1,0 +1,332 @@
+-- The character armory: it follows Blizzard's CharacterFrame (opens, switches to a Blizzard page,
+-- closes with it, closes for other panels and combat), lays out the gear cards, runs the player's
+-- own clicks (tooltip, links, equipping from the cursor, drag), moves the camera to a picked piece,
+-- draws weapons (a gun is held), turns and zooms, shows stats (secret ones as "–"), the pet tab,
+-- and lifts the bags over itself. The stub's player is a level 34 Night Elf hunter.
+
+-- A ModelScene with one recording actor, sized like a human.
+local function modelScene(W)
+  local create = _G.CreateFrame
+  _G.CreateFrame = function(kind, name, parent, template)
+    local f = create(kind, name, parent, template)
+    if kind == "ModelScene" then
+      f.camera = {}
+      f.SetCameraPosition = function(self, x, y, z) self.camera.pos = { x, y, z } end
+      f.SetCameraOrientationByYawPitchRoll = function(self, yaw, pitch) self.camera.yaw, self.camera.pitch = yaw, pitch end
+      f.CreateActor = function(self)
+        local a = { calls = {}, yaw = 0, sheathed = true, anim = 0 }
+        W.actor = a
+        local function rec(n) return function(_, ...) a.calls[#a.calls + 1] = { n, ... } end end
+        a.SetModelByUnit = function(_, unit) a.unit = unit; a.calls[#a.calls + 1] = { "SetModelByUnit", unit } end
+        a.SetYaw = function(_, y) a.yaw = y end
+        a.SetAnimation = function(_, id) a.anim = id end
+        a.SetSheathed = function(_, s) a.sheathed = s end
+        a.TryOn = rec("TryOn")
+        a.Dress = rec("Dress")
+        a.UndressSlot = rec("UndressSlot")
+        a.SetUseCenterForOrigin, a.SetPosition, a.SetScript = rec("SetUseCenterForOrigin"), rec("SetPosition"), rec("SetScript")
+        a.IsLoaded = function() return true end
+        a.GetActiveBoundingBox = function() return { x = -0.4, y = -0.3, z = 0 }, { x = 0.4, y = 0.3, z = 2.2 } end
+        self.actor = a
+        return a
+      end
+    end
+    return f
+  end
+end
+
+local function has(list, pattern)
+  for _, s in ipairs(list) do if s:find(pattern) then return true end end
+  return false
+end
+
+return {
+  stubs = function(W)
+    modelScene(W)
+    _G.PaperDollFrame = _G.PaperDollFrame or CreateFrame("Frame", "PaperDollFrame", _G.CharacterFrame)
+    for _, n in ipairs({ "ReputationFrame", "SkillsFrame", "PVPRankFrame", "SpellBookFrame", "ContainerFrame2" }) do
+      _G[n] = _G[n] or CreateFrame("Frame", n, UIParent)
+    end
+    W.panels = {}
+    _G.ShowUIPanel = _G.ShowUIPanel or function(f) W.panels[#W.panels + 1] = f; f:Show() end
+    _G.HideUIPanel = _G.HideUIPanel or function(f) f:Hide() end
+    _G.UpdateUIPanelPositions = _G.UpdateUIPanelPositions or function() end
+  end,
+
+  run = function(t)
+    local W, ns, E = t.W, t.ns, t.E
+    local A = ns.armory
+    local S, P, St = A.scene, A.slots, A.stats
+    t.ok(E.modules.armory.running and A.frame, "the armory is built at login")
+    t.eq(S.kind, "scene", "a ModelScene with an actor")
+    local sheetWasShown = CharacterFrame:IsShown()
+
+    -- The client, as this suite needs it ---------------------------------------------------------------------
+    local saved = {}
+    local function swap(name, v) if saved[name] == nil then saved[name] = rawget(_G, name) or false end _G[name] = v end
+    local ITEMS = {
+      [1] = { "Ranger Cap", 3, 135, "item:101:0" }, [5] = { "Deep Jerkin", 2, 136, "item:105:1887" },
+      [16] = { "Ironpatch Blade", 3, 137, "item:116:0" }, [18] = { "Hunting Rifle", 2, 138, "item:118:0" },
+      [0] = { "Heavy Shot", 1, 139, "item:200:0" },
+    }
+    local worn = {}
+    for id, it in pairs(ITEMS) do worn[id] = ("|cff0070dd|H%s::::::::::::|h[%s]|h|r"):format(it[4], it[1]) end
+    local SLOT_IDS = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7, FeetSlot = 8,
+      WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14, BackSlot = 15,
+      MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19, AmmoSlot = 0 }
+    swap("GetInventorySlotInfo", function(name) return SLOT_IDS[name], 136500 + (SLOT_IDS[name] or 0) end)
+    swap("GetInventoryItemLink", function(_, id) return worn[id] end)
+    swap("GetInventoryItemTexture", function(_, id) return worn[id] and ITEMS[id][3] or nil end)
+    swap("GetInventoryItemQuality", function(_, id) return worn[id] and ITEMS[id][2] or nil end)
+    swap("IsInventoryItemLocked", function() return false end)
+    swap("UnitUsesAmmo", function() return true end)
+    swap("GetInventoryItemCount", function(_, id) return id == 0 and 200 or 1 end)
+    local picked, handled = {}, {}
+    swap("PickupInventoryItem", function(id) picked[#picked + 1] = id end)
+    swap("CursorHasItem", function() return W.cursorItem == true end)
+    swap("IsModifiedClick", function() return W.shift == true end)
+    swap("HandleModifiedItemClick", function(link) handled[#handled + 1] = link; return true end)
+    swap("GetAverageItemLevel", function() return 33.6, 33.4 end)
+    swap("GetGuildInfo", function() return "Wardens of Ashenvale" end)
+    swap("UnitFactionGroup", function() return "Alliance", "Alliance" end)
+    swap("UnitStat", function(_, i) return 50, 60 + i, i == 2 and 10 or 0, 0 end)
+    swap("UnitArmor", function() return 900, 1240, 1240, 0, 0 end)
+    swap("UnitRangedDamage", function() return 2.9, 61.2, 88.7 end)
+    swap("UnitRangedAttackPower", function() return 300, 40, 0 end)
+    swap("GetRangedCritChance", function() return 7.25 end)
+    swap("GetDodgeChance", function() return 6.1 end)
+    swap("UnitResistance", function(_, school) return 0, school * 5 end)
+    swap("HasPetUI", function() return W.petUI end)
+    local cItem = {}
+    for k, v in pairs(_G.C_Item or {}) do cItem[k] = v end
+    cItem.GetItemInfoInstant = function(link)
+      if type(link) == "string" and link:find("item:118") then return 118, "Weapon", "Guns", "INVTYPE_RANGEDRIGHT", 138, 2, 3 end
+      if type(link) == "string" and link:find("item:116") then return 116, "Weapon", "One-Handed Swords", "INVTYPE_WEAPON", 137, 2, 7 end
+      return 1, "Armor", "Leather", "INVTYPE_HEAD", 1, 4, 2
+    end
+    swap("C_Item", cItem)
+    swap("C_TooltipInfo", { GetInventoryItem = function(_, id)
+      if id == 5 then return { lines = { { leftText = "Deep Jerkin", type = 0 }, { leftText = "+4 Agility", type = 15 } } } end
+    end })
+    swap("Enum", setmetatable({ TooltipDataLineType = { ItemEnchantmentPermanent = 15 } }, { __index = saved.Enum or Enum }))
+    local tabs = {}
+    local SUB = { "PaperDollFrame", "ReputationFrame", "SkillsFrame", "PVPRankFrame" }
+    swap("ToggleCharacter", function(tab, onlyShow)
+      tabs[#tabs + 1] = tab
+      local sub = _G[tab]
+      if CharacterFrame:IsShown() and sub:IsShown() then
+        if not onlyShow then HideUIPanel(CharacterFrame) end
+        return
+      end
+      for _, n in ipairs(SUB) do if n ~= tab then _G[n]:Hide() end end
+      sub:Show()
+      if not CharacterFrame:IsShown() then ShowUIPanel(CharacterFrame) end
+    end)
+    for _, n in ipairs(SUB) do _G[n]:SetParent(CharacterFrame) end
+    -- The skins suite builds its own dressing room later: this one is only for this suite.
+    swap("DressUpFrame", CreateFrame("Frame", nil, UIParent))
+
+    local function settle() W.tick(0.1, 12) end
+
+    -- Closed at login; opens with the character sheet ------------------------------------------------------
+    CharacterFrame:Hide()
+    settle()
+    t.ok(not A.frame:IsShown(), "closed while the sheet is")
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    t.ok(A.frame:IsShown() and A.shown, "C opens the armory")
+    t.eq(A.mode, "doll", "on the character")
+    t.eq(CharacterFrame:GetAlpha(), 0, "Blizzard's sheet stays underneath, invisible")
+    t.eq(A.frame:GetFrameStrata(), "HIGH", "over the HUD")
+    t.eq(W.actor.unit, "player", "the player's model")
+    t.ok(W.actor.sheathed, "weapons sheathed at rest")
+    t.ok(math.abs(S.cur.at - S.goal.at) < 0.05, "the camera settles on the whole character")
+    t.ok(A.frame.scripts.OnUpdate ~= nil, "one driver for motion")
+
+    -- Header ----------------------------------------------------------------------------------------------------
+    t.ok(has(W.texts(".*"), "^Sylvaeth$"), "the name")
+    t.ok(has(W.texts("Level"), "^Level 34 Night Elf Hunter"), "level, race and class")
+    t.ok(has(W.texts("Wardens"), "<Wardens of Ashenvale>"), "the guild")
+    t.eq(A.header.ilvl:GetText(), "33", "average item level")
+    t.eq(A.header.crest.art:GetTexture(), "Interface\\ICONS\\INV_SideTab_Honor_Alliance_c60", "the faction crest")
+
+    -- Cards -------------------------------------------------------------------------------------------------------
+    local head, chest, neck = P.cards.Head, P.cards.Chest, P.cards.Neck
+    t.eq(head.title:GetText(), "Ranger Cap", "a worn item's name")
+    t.eq(neck.title:GetText(), "Neck", "an empty slot says what goes there")
+    t.ok(chest.detail:GetText():find("+4 Agility", 1, true), "the enchant line")
+    t.ok(P.cards.Ammo:IsShown() and P.cards.Ammo.detail:GetText() == "×200", "ammo for a class that uses it, with its count")
+    t.eq(head.rest[1], "TOPLEFT", "head on the left")
+    t.eq(P.cards.Hands.rest[1], "TOPRIGHT", "hands on the right")
+    t.eq(P.cards.MainHand.rest[1], "BOTTOMLEFT", "weapons in the row at the bottom")
+    t.ok(P.cards.MainHand.rest[4] < P.cards.Ranged.rest[4], "main hand, off hand, ranged left to right")
+
+    -- Stats ---------------------------------------------------------------------------------------------------------
+    t.ok(St.left[1]:IsShown() and St.offence.ranged:IsShown() and St.resist:IsShown(), "a hunter's margins: attributes, defence, ranged, resistances")
+    t.ok(not St.offence.spell:IsShown(), "no spell panel for a hunter")
+    t.eq(St.left[1].rows[2].value:GetText(), "62", "agility")
+    t.eq(St.left[1].rows[2].value.textColor[2], E.C.uncommon[2], "a buffed stat is green")
+    t.eq(St.offence.ranged.rows[1].value:GetText(), "61 – 89", "ranged damage")
+    t.eq(St.offence.ranged.rows[5].value:GetText(), "7.3%", "ranged crit")
+    t.eq(St.resist.marks[2].value:GetText(), "10", "fire resistance")
+    swap("UnitStat", function() return W.secret(50), W.secret(55), W.secret(0), W.secret(0) end)
+    St.refresh("doll")
+    t.eq(St.left[1].rows[1].value:GetText(), "–", "a secret stat shows a dash, not an error")
+    swap("UnitStat", function(_, i) return 50, 60 + i, 0, 0 end)
+
+    -- Picking a piece -----------------------------------------------------------------------------------------------
+    head.scripts.OnEnter(head)
+    t.ok(head.wash:IsShown(), "hover lights the card")
+    head.scripts.OnLeave(head)
+    head.scripts.OnClick(head, "LeftButton")
+    settle()
+    t.eq(A.selected, "Head", "a click picks the piece")
+    t.eq(S.goal.at, S.VIEWS.Head.at, "the camera goes to the head")
+    t.ok(S.cur.span < 0.5, "and closes in")
+    t.ok(P.focus:IsShown(), "the focus card")
+    t.eq(P.focus.label:GetText(), "HEAD", "for the head")
+    t.ok(not St.left[1]:IsShown(), "it takes the left margin")
+    t.ok(St.resist:IsShown(), "the other margin keeps its stats")
+    t.ok(P.cards.Feet:GetAlpha() < 1, "other cards step back")
+    local yaw = W.actor.yaw
+    W.tick(0.1, 20)
+    t.ok(W.actor.yaw > yaw + 0.3, "the piece turns slowly")
+    head.scripts.OnClick(head, "LeftButton")
+    settle()
+    t.eq(A.selected, nil, "clicking it again steps back")
+    t.ok(not P.focus:IsShown(), "the focus card goes")
+    t.ok(St.left[1]:IsShown(), "the stats come back")
+
+    -- Weapons: drawn, and a gun is held -----------------------------------------------------------------------
+    local ranged = P.cards.Ranged
+    ranged.scripts.OnClick(ranged, "LeftButton")
+    settle()
+    t.eq(W.actor.anim, S.ANIM.rifle, "a gun: the rifle stance")
+    t.ok(not W.actor.sheathed, "drawn")
+    local tried
+    for _, c in ipairs(W.actor.calls) do if c[1] == "TryOn" then tried = c end end
+    t.ok(tried and tried[2] == worn[18] and tried[3] == "MAINHANDSLOT", "the gun goes in the hand")
+    t.ok(P.focus.rest[1] == "TOPRIGHT", "a weapon's card takes the right margin")
+    local main = P.cards.MainHand
+    main.scripts.OnClick(main, "LeftButton")
+    settle()
+    t.eq(W.actor.anim, S.ANIM.ready1h, "a sword: the one-hand stance")
+    local dressed = false
+    for _, c in ipairs(W.actor.calls) do if c[1] == "Dress" then dressed = true end end
+    t.ok(dressed, "the worn gear is put back")
+
+    -- Empty space: a click steps back, a drag turns, the wheel zooms ------------------------------------------------
+    local catcher = A.catcher
+    catcher.scripts.OnMouseDown(catcher, "LeftButton")
+    catcher.scripts.OnMouseUp(catcher, "LeftButton")
+    settle()
+    t.eq(A.selected, nil, "a click on the stage: the whole character")
+    t.ok(W.actor.sheathed and W.actor.anim == 0, "weapons away, standing")
+    local cursor = { 100 }
+    swap("GetCursorPosition", function() return cursor[1], 300 end)
+    catcher.scripts.OnMouseDown(catcher, "LeftButton")
+    cursor[1] = 160
+    W.tick(0.05, 1)
+    catcher.scripts.OnMouseUp(catcher, "LeftButton")
+    t.ok(S.dragged and math.abs(S.offset) > 0.3, "a drag turns the character")
+    local zoom = S.goal.zoom
+    catcher.scripts.OnMouseWheel(catcher, 1)
+    t.ok(S.goal.zoom < zoom, "the wheel zooms in")
+
+    -- The player's own clicks ---------------------------------------------------------------------------------------
+    head.scripts.OnEnter(head)
+    head.scripts.OnLeave(head)
+    W.shift = true
+    head.scripts.OnClick(head, "LeftButton")
+    W.shift = false
+    t.eq(handled[1], worn[1], "shift-click links it (Blizzard's modified click)")
+    W.cursorItem = true
+    neck.scripts.OnClick(neck, "LeftButton")
+    W.cursorItem = false
+    t.eq(picked[1], 2, "an item on the cursor goes in the clicked slot")
+    neck.scripts.OnReceiveDrag(neck)
+    t.eq(picked[2], 2, "dropping an item on a card equips it there")
+    head.scripts.OnDragStart(head)
+    t.eq(picked[3], 1, "dragging a card picks the item up")
+    neck.scripts.OnDragStart(neck)
+    t.eq(#picked, 3, "an empty slot has nothing to pick up")
+    local opened
+    local G = ns.gear
+    local open = G.openFromAnywhere
+    G.openFromAnywhere = function(tab, slot) opened = { tab, slot } end
+    P.cards.Finger1.scripts.OnClick(P.cards.Finger1, "RightButton")
+    G.openFromAnywhere = open
+    t.ok(opened and opened[1] == "bis" and opened[2] == "Finger0", "right-click opens the gear window on that slot")
+
+    -- Lifted windows ---------------------------------------------------------------------------------------------------
+    t.eq(ContainerFrame2:GetFrameStrata(), "DIALOG", "bags go over the armory, for dragging")
+
+    -- Tabs: Blizzard's pages under the header ----------------------------------------------------------------------------
+    local function tab(key) for _, tb in ipairs(A.TABS) do if tb.key == key then return tb end end end
+    t.ok(tab("rep").button:IsShown() and tab("gear").button:IsShown(), "reputation and gear tabs")
+    t.ok(not tab("pet").button:IsShown(), "no pet tab without a pet")
+    tab("rep").button.scripts.OnClick(tab("rep").button)
+    settle()
+    t.eq(tabs[#tabs], "ReputationFrame", "the tab asks Blizzard for its page")
+    t.eq(A.mode, "page", "a Blizzard page")
+    t.eq(CharacterFrame:GetAlpha(), 1, "the sheet shows")
+    t.eq(CharacterFrame:GetFrameStrata(), "DIALOG", "over the armory")
+    t.ok(not head:IsShown() and not St.left[1]:IsShown(), "gear and stats make way")
+    t.ok(A.frame:IsShown(), "the armory's header stays")
+    tab("doll").button.scripts.OnClick(tab("doll").button)
+    settle()
+    t.eq(A.mode, "doll", "back to the character")
+    t.eq(CharacterFrame:GetAlpha(), 0, "the sheet hides again")
+    t.eq(CharacterFrame:GetFrameStrata(), "MEDIUM", "at its own strata")
+    t.ok(head:IsShown(), "the gear is back")
+
+    -- The pet ----------------------------------------------------------------------------------------------------------------
+    W.petUI = true
+    A.refreshTabs()
+    t.ok(tab("pet").button:IsShown(), "a pet tab with a pet")
+    tab("pet").button.scripts.OnClick(tab("pet").button)
+    settle()
+    t.eq(A.mode, "pet", "the pet")
+    t.eq(W.actor.unit, "pet", "its model")
+    t.ok(St.pet:IsShown() and not head:IsShown(), "its card instead of gear")
+    t.ok(has(W.texts("Shadowclaw"), "Shadowclaw"), "its name")
+    tab("doll").button.scripts.OnClick(tab("doll").button)
+    settle()
+    t.eq(W.actor.unit, "player", "back to the player")
+    W.petUI = nil
+
+    -- Closing ------------------------------------------------------------------------------------------------------------------
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    t.ok(not A.frame:IsShown() and not A.shown, "C again closes it")
+    t.eq(CharacterFrame:GetAlpha(), 1, "the sheet's alpha is put back")
+    t.eq(ContainerFrame2:GetFrameStrata(), "MEDIUM", "bags back to their own strata")
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    ShowUIPanel(SpellBookFrame)
+    settle()
+    t.ok(not CharacterFrame:IsShown() and not A.frame:IsShown(), "another panel closes it")
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    ShowUIPanel(DressUpFrame)
+    settle()
+    t.ok(A.frame:IsShown() and DressUpFrame:GetFrameStrata() == "DIALOG", "the dressing room goes over it instead")
+    W.combat(true)
+    settle()
+    t.ok(not A.frame:IsShown() and not CharacterFrame:IsShown(), "a fight closes it")
+    W.combat(false)
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    t.ok(A.shown, "opens again after the fight")
+    A.header.close.scripts.OnClick(A.header.close, "LeftButton")
+    settle()
+    t.ok(not A.shown and not CharacterFrame:IsShown(), "the close button closes the sheet too")
+
+    -- Later suites show the character sheet for their own reasons: the armory stands down.
+    E.modules.armory.running = false
+    for name, v in pairs(saved) do _G[name] = v or nil end
+    CharacterFrame:Show()
+    t.eq(CharacterFrame:GetAlpha(), 1, "a stopped armory leaves the sheet alone")
+    CharacterFrame:SetShown(sheetWasShown)
+  end,
+}

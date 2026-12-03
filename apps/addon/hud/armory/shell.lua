@@ -1,0 +1,725 @@
+-- The armory's screen and how it follows Blizzard's character sheet.
+--
+-- It covers the screen (HIGH strata) whenever CharacterFrame is open: every way in (C, the micro
+-- menu, ToggleCharacter, `wai dev open character`) and out (Esc, C again, another panel) stays
+-- Blizzard's. On the Character tab CharacterFrame is only made invisible (alpha 0); the armory
+-- draws everything. The Reputation, Skills and Honor tabs are Blizzard's own pages (wai's skin):
+-- CharacterFrame shows again, raised to DIALOG and placed under the armory's header, while the
+-- stage dims behind it. Only alpha, strata and position are touched (no Lua state, so no taint);
+-- tabs call ToggleCharacter like Blizzard's own tab buttons. Bags, the gear window and the world
+-- map are lifted to DIALOG while it's open so items can still be dragged onto the cards.
+
+local _, ns = ...
+local E = ns.E
+local T, C = E.T, E.C
+local A = ns.armory
+local S, P, St = A.scene, A.slots, A.stats
+local M = A.module
+local guard = ns.core.guard
+local alpha = T.alpha
+local plain, call = A.plain, A.call
+
+local GLOW, VIGNETTE = A.MEDIA .. "glow.tga", A.MEDIA .. "vignette.tga"
+local GUILD = T.hex("7FD08A")
+local FACTION = { Alliance = T.hex("4A86E8"), Horde = T.hex("D8432F") }
+local CREST = {
+    Alliance = "Interface\\ICONS\\INV_SideTab_Honor_Alliance_c60",
+    Horde = "Interface\\ICONS\\INV_SideTab_Honor_Horde_c60",
+}
+
+A.t = 0
+
+local function charFrame() return rawget(_G, "CharacterFrame") end
+local function doll() return rawget(_G, "PaperDollFrame") end
+
+-- Light ---------------------------------------------------------------------------------------------------
+
+function A.lightColor()
+    local mode = M.db and M.db.light or "class"
+    if mode == "gold" then return C.goldSoft end
+    if mode == "faction" then
+        local faction = plain(call(UnitFactionGroup, "player"))
+        return FACTION[faction] or C.goldSoft
+    end
+    local _, class = call(UnitClass, "player")
+    return E.classColor(plain(class))
+end
+
+local function glow(parent, layer, sub)
+    local t = parent:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(GLOW)
+    return t
+end
+
+-- The stage: a near-black room, a soft light behind the character and a beam from above in the
+-- light colour, a pool of light and a shadow at its feet, dust drifting up through the light, and
+-- the vignette closing it in.
+local function backdrop(f, over)
+    local base = T.solid(f, "BACKGROUND", T.hex("05070A"), -8)
+    base:SetAllPoints()
+    local rise = T.solid(f, "BACKGROUND", C.clear, -7)
+    rise:SetAllPoints()
+    T.gradient(rise, "VERTICAL", alpha(T.hex("15120D"), 0.95), alpha(T.hex("0A0D13"), 0.6))
+    A.beam = glow(f, "BACKGROUND", -6)
+    A.halo = glow(f, "BACKGROUND", -5)
+    A.core = glow(f, "BACKGROUND", -4)
+    A.pool = glow(f, "BORDER", -2)
+    A.shadow = glow(f, "BORDER", -1)
+    E.paint(A.shadow, alpha(C.shadow, 0.9))
+    A.floorLine = T.fadedLine(f, alpha(C.goldDim, 0.35))
+
+    local vignette = over:CreateTexture(nil, "BACKGROUND", nil, -8)
+    vignette:SetTexture(VIGNETTE)
+    vignette:SetAllPoints()
+    E.paint(vignette, alpha(C.shadow, 1))
+    local top = T.solid(over, "BACKGROUND", C.clear, -7)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(A.HEADER_H + 60)
+    T.gradient(top, "VERTICAL", alpha(C.shadow, 0), alpha(C.shadow, 0.75))
+    local bottom = T.solid(over, "BACKGROUND", C.clear, -7)
+    bottom:SetPoint("BOTTOMLEFT")
+    bottom:SetPoint("BOTTOMRIGHT")
+    bottom:SetHeight(A.BOTTOM_H + 40)
+    T.gradient(bottom, "VERTICAL", alpha(C.shadow, 0.7), alpha(C.shadow, 0))
+
+    A.motes = {}
+    for i = 1, 26 do
+        local d = T.dot(over, 2 + (i % 3), C.text, "ARTWORK")
+        A.motes[i] = { tex = d, x = 0.3 + math.random() * 0.4, y = math.random(), v = 0.008 + math.random() * 0.018,
+            phase = math.random() * 6.28, a = 0.08 + math.random() * 0.22 }
+    end
+end
+
+function A.paintLight()
+    local c = A.lightColor()
+    E.paint(A.beam, alpha(c, 0.13))
+    E.paint(A.halo, alpha(c, 0.3))
+    E.paint(A.core, alpha({ 1, 0.95, 0.85 }, 0.1))
+    E.paint(A.pool, alpha(c, 0.22))
+    for _, m in ipairs(A.motes) do
+        m.tex:SetVertexColor(c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5, c[3] * 0.5 + 0.45, m.a)
+    end
+end
+
+-- The light and floor follow the model on screen as the camera moves.
+local function stage(w, h)
+    local mid, size = S.screen(0.55)
+    local feet = S.screen(0)
+    local body = size * h
+    A.halo:ClearAllPoints()
+    A.halo:SetPoint("CENTER", A.frame, "CENTER", 0, mid * h)
+    A.halo:SetSize(body * 1.25, body * 1.3)
+    A.core:ClearAllPoints()
+    A.core:SetPoint("CENTER", A.frame, "CENTER", 0, mid * h)
+    A.core:SetSize(body * 0.55, body * 0.8)
+    A.beam:ClearAllPoints()
+    A.beam:SetPoint("CENTER", A.frame, "TOP", 0, 0)
+    A.beam:SetSize(math.min(w, body * 1.1), h * 2.1)
+    A.pool:ClearAllPoints()
+    A.pool:SetPoint("CENTER", A.frame, "CENTER", 0, feet * h)
+    A.pool:SetSize(body * 1.3, body * 0.22)
+    A.shadow:ClearAllPoints()
+    A.shadow:SetPoint("CENTER", A.frame, "CENTER", 0, feet * h + body * 0.005)
+    A.shadow:SetSize(body * 0.5, body * 0.07)
+    A.floorLine:ClearAllPoints()
+    A.floorLine:SetPoint("CENTER", A.frame, "CENTER", 0, feet * h - body * 0.02)
+    A.floorLine:SetWidth(body * 1.6)
+end
+
+local function motes(dt, w, h)
+    local on = A.motion()
+    for _, m in ipairs(A.motes) do
+        m.tex:SetShown(on)
+        if on then
+            m.y = m.y + m.v * dt
+            if m.y > 1.02 then
+                m.y, m.x = -0.02, 0.3 + math.random() * 0.4
+            end
+            local fade = math.min(1, m.y * 4, (1 - m.y) * 3)
+            m.tex:SetAlpha(math.max(0, fade) * (0.6 + 0.4 * math.sin(A.t * 1.3 + m.phase)))
+            m.tex:ClearAllPoints()
+            m.tex:SetPoint("CENTER", A.frame, "BOTTOMLEFT", (m.x + math.sin(A.t * 0.25 + m.phase) * 0.015) * w, m.y * h)
+        end
+    end
+end
+
+-- Header ---------------------------------------------------------------------------------------------------
+-- The faction crest in a gold ring, the name in class colour, level race class and spec, the guild,
+-- and the average item level on the right; tabs under it on a faded rule.
+
+local function itemLevel()
+    local _, equipped = call(GetAverageItemLevel)
+    equipped = plain(equipped)
+    if type(equipped) == "number" and equipped > 0 then return math.floor(equipped) end
+    local H = ns.charSkin
+    if not (H and H.itemLevel) then return nil end
+    local sum, count = 0, 0
+    for _, slot in ipairs({ "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
+        "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged" }) do
+        local level = H.itemLevel("player", slot .. "Slot")
+        if level then sum, count = sum + level, count + 1 end
+    end
+    return count > 0 and math.floor(sum / count) or nil
+end
+
+local function specLabel(class)
+    local G = ns.gear
+    if not (G and G.spec and G.SPEC_LABEL and G.module and G.module.running) then return nil end
+    local ok, spec = pcall(G.spec, class)
+    return ok and spec and G.SPEC_LABEL[spec] or nil
+end
+
+function A.refreshHeader()
+    local hd = A.header
+    local name = plain(call(UnitName, "player")) or ""
+    local className, class = call(UnitClass, "player")
+    class, className = plain(class), plain(className)
+    local cc = E.classColor(class)
+    hd.title:SetText(name)
+    hd.title:SetTextColor(cc[1], cc[2], cc[3])
+    local level = plain(call(UnitLevel, "player"))
+    local race = plain(call(UnitRace, "player"))
+    local parts = {}
+    if type(level) == "number" then parts[#parts + 1] = "Level " .. level end
+    if race then parts[#parts + 1] = race end
+    if className then parts[#parts + 1] = className end
+    local line = table.concat(parts, " ")
+    local spec = specLabel(class)
+    if spec then line = line .. "  ·  " .. spec end
+    hd.info:SetText(line)
+    local guild = plain(call(GetGuildInfo, "player"))
+    hd.guild:SetText(guild and ("<" .. guild .. ">") or "")
+    local faction = plain(call(UnitFactionGroup, "player"))
+    hd.crest.art:SetTexture(CREST[faction] or T.WAI_ICON)
+    local il = itemLevel()
+    hd.ilvl:SetText(il and tostring(il) or "–")
+    hd.ilvlLabel:SetShown(il ~= nil)
+end
+
+-- Tabs ------------------------------------------------------------------------------------------------------
+
+A.TABS = {
+    { key = "doll", label = "Character", frame = "PaperDollFrame" },
+    { key = "pet", label = "Pet", pet = true },
+    { key = "rep", label = "Reputation", frame = "ReputationFrame" },
+    { key = "skills", label = "Skills", frame = "SkillsFrame" },
+    { key = "honor", label = "Honor", frame = "PVPRankFrame" },
+    { key = "gear", label = "Gear", gear = true },
+}
+
+local function hasPet()
+    return plain(call(HasPetUI)) and true or false
+end
+
+local function tabAvailable(tab)
+    if tab.pet then return hasPet() end
+    if tab.gear then return ns.gear and ns.gear.module and ns.gear.module.running and true or false end
+    return rawget(_G, tab.frame) ~= nil
+end
+
+function A.activeTab()
+    if A.mode == "pet" then return "pet" end
+    for _, tab in ipairs(A.TABS) do
+        local f = tab.frame and rawget(_G, tab.frame)
+        if f and f.IsShown and f:IsShown() then return tab.key end
+    end
+    return "doll"
+end
+
+function A.refreshTabs()
+    local active = A.activeTab()
+    local x = 0
+    for _, tab in ipairs(A.TABS) do
+        local b = tab.button
+        local show = tabAvailable(tab)
+        b:SetShown(show)
+        if show then
+            b:ClearAllPoints()
+            b:SetPoint("BOTTOMLEFT", A.header.tabs, "BOTTOMLEFT", x, 0)
+            local w = math.max(40, (plain(b.label:GetStringWidth()) or 60) + 6)
+            b:SetWidth(w)
+            x = x + w + 26
+            local on = tab.key == active
+            b.on = on
+            b.line:SetShown(on)
+            local c = on and C.gold or b.hover and C.text or C.muted
+            b.label:SetTextColor(c[1], c[2], c[3])
+        end
+    end
+end
+
+function A.pickTab(tab)
+    if tab.gear then return A.openGear(A.selected) end
+    if tab.pet then
+        A.mode = "pet"
+        if doll() and doll():IsShown() then return A.apply("pet") end
+        return call(ToggleCharacter, "PaperDollFrame", true)
+    end
+    if tab.key == "doll" then
+        A.mode = "doll"
+        if doll() and doll():IsShown() then return A.apply("doll") end
+    end
+    -- Blizzard's own tab buttons do exactly this.
+    call(ToggleCharacter, tab.frame, true)
+end
+
+local function buildTabs(hd)
+    hd.tabs = CreateFrame("Frame", nil, hd)
+    hd.tabs:SetHeight(28)
+    for _, tab in ipairs(A.TABS) do
+        local b = CreateFrame("Button", nil, hd.tabs)
+        b:SetHeight(28)
+        b.label = E.text(b, "display", 13, C.muted)
+        b.label:SetPoint("BOTTOMLEFT", 0, 9)
+        b.label:SetText(tab.label)
+        b.line = T.solid(b, "ARTWORK", C.goldSoft)
+        b.line:SetHeight(2)
+        b.line:SetPoint("BOTTOMLEFT")
+        b.line:SetPoint("BOTTOMRIGHT")
+        b.line:Hide()
+        b:SetScript("OnEnter", guard(function(self)
+            self.hover = true
+            A.refreshTabs()
+            if tab.gear then T.tooltip(self, "Gear", "Your best gear for this level, where it drops, and your wishlist.") end
+        end))
+        b:SetScript("OnLeave", guard(function(self)
+            self.hover = false
+            A.refreshTabs()
+            GameTooltip:Hide()
+        end))
+        b:SetScript("OnClick", guard(function() A.pickTab(tab) end))
+        tab.button = b
+    end
+end
+
+local function buildHeader(content)
+    local hd = CreateFrame("Frame", nil, content)
+    hd:SetHeight(A.HEADER_H)
+    A.header = hd
+    hd.crest = T.portrait(hd, 60, function(tex) tex:SetTexture(T.WAI_ICON) end)
+    hd.crest:SetPoint("TOPLEFT", 0, -30)
+    hd.crestGlow = glow(hd.crest, "BACKGROUND", -8)
+    hd.crestGlow:SetPoint("CENTER")
+    hd.crestGlow:SetSize(130, 130)
+    E.paint(hd.crestGlow, alpha(C.goldSoft, 0.18))
+    hd.title = E.text(hd, "display", 28, C.gold)
+    hd.title:SetPoint("TOPLEFT", hd.crest, "TOPRIGHT", 16, -2)
+    hd.info = E.text(hd, "regular", 13, C.muted)
+    hd.info:SetPoint("TOPLEFT", hd.title, "BOTTOMLEFT", 1, -7)
+    hd.guild = E.text(hd, "regular", 12, GUILD)
+    hd.guild:SetPoint("TOPLEFT", hd.info, "BOTTOMLEFT", 0, -5)
+
+    hd.ilvl = E.text(hd, "display", 30, C.gold)
+    hd.ilvl:SetPoint("TOPRIGHT", -54, -40)
+    hd.ilvl:SetJustifyH("RIGHT")
+    hd.ilvlLabel = E.text(hd, "display", 10, C.goldDim)
+    hd.ilvlLabel:SetPoint("BOTTOMRIGHT", hd.ilvl, "TOPRIGHT", 0, 6)
+    hd.ilvlLabel:SetJustifyH("RIGHT")
+    hd.ilvlLabel:SetText("ITEM LEVEL")
+
+    hd.close = T.button(hd, "ghost", nil, { width = 30, height = 30, radius = 15, onClick = function() A.closeAll() end })
+    hd.close:SetPoint("TOPRIGHT", 0, -26)
+    hd.close.label = T.label(hd.close, "regular", 20, C.goldSoft)
+    hd.close.label:SetPoint("CENTER", 0, 1)
+    hd.close.label:SetText("×")
+    hd.close.Paint(false)
+
+    buildTabs(hd)
+    hd.tabs:SetPoint("BOTTOMLEFT", 0, 6)
+    hd.tabs:SetPoint("BOTTOMRIGHT", 0, 6)
+    hd.rule = T.fadedLine(hd, alpha(C.goldDim, 0.75))
+    hd.rule:SetPoint("BOTTOMLEFT", 0, 5)
+    hd.rule:SetPoint("BOTTOMRIGHT", 0, 5)
+    return hd
+end
+
+-- Building ----------------------------------------------------------------------------------------------------
+
+local function cursorX()
+    local x = GetCursorPosition()
+    local s = UIParent:GetEffectiveScale()
+    return (plain(x) or 0) / ((plain(s) or 1) > 0 and s or 1)
+end
+
+function A.size()
+    return UIParent:GetWidth(), UIParent:GetHeight()
+end
+
+function A.layout()
+    if not A.frame then return end
+    local w, h = A.size()
+    local width = math.min(w - A.MARGIN * 2, 1720)
+    A.header:ClearAllPoints()
+    A.header:SetPoint("TOPLEFT", A.content, "TOP", -width / 2, 0)
+    A.header:SetWidth(width)
+    P.layout(A.content, w, h, A.HEADER_H, A.BOTTOM_H)
+    A.hint:ClearAllPoints()
+    A.hint:SetPoint("BOTTOMLEFT", A.content, "BOTTOMLEFT", A.MARGIN, 26)
+    -- A new screen size while it's open: the margins re-stack.
+    if A.shown and (A.mode == "doll" or A.mode == "pet") then
+        St.show(A.content, A.mode, A.HEADER_H, h - A.HEADER_H - A.BOTTOM_H, A.focusSide)
+    end
+end
+
+function A.build()
+    local f = CreateFrame("Frame", "WaiArmory", UIParent)
+    f:SetAllPoints(UIParent)
+    f:SetFrameStrata("HIGH")
+    f:EnableMouse(true)
+    f:Hide()
+    A.frame = f
+    local base = f:GetFrameLevel() or 1
+
+    local back = CreateFrame("Frame", nil, f)
+    back:SetAllPoints()
+    back:SetFrameLevel(base + 1)
+    local scene = S.build(f)
+    scene:SetFrameLevel(base + 2)
+    A.sceneFrame = scene
+
+    -- Empty space: drag to turn, wheel to zoom, a click steps back to the whole character.
+    local catcher = CreateFrame("Frame", nil, f)
+    catcher:SetAllPoints()
+    catcher:SetFrameLevel(base + 3)
+    catcher:EnableMouse(true)
+    catcher:EnableMouseWheel(true)
+    catcher:SetScript("OnMouseDown", guard(function(_, button)
+        if button == "LeftButton" then A.drag = { x = cursorX(), moved = 0 } end
+    end))
+    catcher:SetScript("OnMouseUp", guard(function(_, button)
+        if button ~= "LeftButton" then return end
+        local d = A.drag
+        A.drag = nil
+        if d and d.moved < 4 and A.mode ~= "page" then A.select(nil, true) end
+    end))
+    catcher:SetScript("OnMouseWheel", guard(function(_, delta)
+        if A.mode ~= "page" then S.zoom(delta) end
+    end))
+    A.catcher = catcher
+
+    local over = CreateFrame("Frame", nil, f)
+    over:SetAllPoints()
+    over:SetFrameLevel(base + 4)
+    backdrop(back, over)
+
+    local content = CreateFrame("Frame", nil, f)
+    content:SetAllPoints()
+    content:SetFrameLevel(base + 6)
+    A.content = content
+    buildHeader(content)
+    for _, list in ipairs({ P.LEFT, P.RIGHT, P.BOTTOM }) do
+        local side = list == P.LEFT and "left" or list == P.RIGHT and "right" or "bottom"
+        for _, slot in ipairs(list) do P.card(content, slot, side) end
+    end
+    P.buildFocus(content)
+    St.build(content)
+    A.hint = E.text(content, "regular", 11, C.subtle)
+
+    f:SetScript("OnUpdate", guard(function(_, dt)
+        A.t = A.t + dt
+        if A.drag then
+            local x = cursorX()
+            local dx = x - A.drag.x
+            A.drag.x = x
+            A.drag.moved = A.drag.moved + math.abs(dx)
+            if dx ~= 0 then S.turn(dx * 0.012) end
+        end
+        A.stepTweens(dt)
+        S.step(dt)
+        local w, h = A.size()
+        stage(w, h)
+        motes(dt, w, h)
+        St.float(A.t)
+    end))
+    f:SetScript("OnSizeChanged", guard(A.layout))
+    A.paintLight()
+    A.layout()
+end
+
+-- Modes ---------------------------------------------------------------------------------------------------------
+-- "doll" (your character and gear), "pet" (your pet and its stats), "page" (a Blizzard page).
+
+local lifted = {}
+local LIFT = { "WaiBags", "WaiBank", "WaiGear", "WaiWorldMap", "ContainerFrameCombinedBags", "DressUpFrame" }
+for i = 1, 13 do LIFT[#LIFT + 1] = "ContainerFrame" .. i end
+
+-- Windows the player uses with the armory open go over it (DIALOG) while it's up.
+local function lift(on)
+    for _, name in ipairs(LIFT) do
+        local f = rawget(_G, name)
+        if type(f) == "table" and f.SetFrameStrata and f.GetFrameStrata then
+            if on and not lifted[f] then
+                lifted[f] = f:GetFrameStrata() or "MEDIUM"
+                f:SetFrameStrata("DIALOG")
+            elseif not on and lifted[f] then
+                f:SetFrameStrata(lifted[f])
+                lifted[f] = nil
+            end
+        end
+    end
+end
+
+-- Blizzard's sheet: invisible under the armory, or shown as a page under its header.
+local function sheet(page)
+    local cf = charFrame()
+    if not cf then return end
+    if page then
+        if not A.sheetStrata then A.sheetStrata = cf:GetFrameStrata() or "MEDIUM" end
+        cf:SetFrameStrata("DIALOG")
+        cf:SetAlpha(1)
+        A.placePage()
+    else
+        cf:SetAlpha(0)
+        if A.sheetStrata then
+            cf:SetFrameStrata(A.sheetStrata)
+            A.sheetStrata = nil
+        end
+    end
+end
+
+-- A page sits under the header, centred. The panel manager re-places the sheet whenever panels
+-- change, so this runs again after it.
+function A.placePage()
+    if not (A.shown and A.mode == "page") then return end
+    local cf = charFrame()
+    if not cf then return end
+    cf:ClearAllPoints()
+    cf:SetPoint("TOP", A.frame, "TOP", 0, -(A.HEADER_H + 18))
+end
+
+function A.hintText()
+    if A.mode == "page" then return "" end
+    if A.mode == "pet" then return "Drag to turn  ·  Scroll to zoom" end
+    if A.selected then return "Click anywhere to see the whole character  ·  Drag to turn  ·  Scroll to zoom" end
+    return "Drag to turn  ·  Scroll to zoom  ·  Click a piece to look closer  ·  Right-click it for upgrades"
+end
+
+function A.apply(mode)
+    local was = A.mode
+    A.mode = mode
+    local w, h = A.size()
+    local avail = h - A.HEADER_H - A.BOTTOM_H
+    sheet(mode == "page")
+    local unit = mode == "pet" and "pet" or "player"
+    if mode ~= "page" and (S.unit ~= unit or A.arriving) then
+        S.load(unit)
+        A.selected = nil
+        A.focusSide = nil
+        S.focus(nil, true)
+        S.arrive()
+    end
+    A.method(A.sceneFrame, "SetAlpha", mode == "page" and 0.22 or 1)
+    if mode == "doll" then
+        P.setShown(true)
+        P.refresh()
+        if A.arriving then P.arrive() end
+    else
+        P.setShown(false)
+        A.selected, A.focusSide = nil, nil
+    end
+    if mode == "page" then
+        St.hideAll()
+    else
+        St.show(A.content, mode, A.HEADER_H, avail, A.focusSide, A.arriving or was ~= mode)
+    end
+    A.hint:SetText(A.hintText())
+    A.refreshTabs()
+    A.arriving = nil
+end
+
+-- Picks a piece (slot name) or the whole character (nil). Picking the picked piece steps back.
+function A.select(slot, fromSpace)
+    if A.mode ~= "doll" then
+        if A.mode == "pet" and fromSpace then S.focus(nil) end
+        return
+    end
+    if slot and slot == A.selected then slot = nil end
+    A.selected = slot
+    S.focus(slot)
+    P.paintAll()
+    local f = P.focus
+    -- The focus card takes the margin on its card's side (the weapons' goes right).
+    local card = slot and P.cards[slot]
+    local side = card and (card.side == "left" and "left" or "right") or nil
+    if slot then
+        P.fillFocus(slot)
+        local _, h = A.size()
+        local avail = h - A.HEADER_H - A.BOTTOM_H
+        local y = A.HEADER_H + math.max(0, (avail - f:GetHeight()) / 2)
+        if side == "left" then
+            A.place(f, "TOPLEFT", A.content, "TOPLEFT", A.MARGIN, -y)
+        else
+            A.place(f, "TOPRIGHT", A.content, "TOPRIGHT", -A.MARGIN, -y)
+        end
+        local moved = A.focusSide ~= side
+        if moved or not f:IsShown() then
+            f:SetAlpha(0)
+            A.drift(f, "focus", 1, { dx = side == "left" and -24 or 24, duration = 0.38, delay = 0.08 })
+        end
+    elseif f:IsShown() then
+        A.drift(f, "focus", 0, { dx = A.focusSide == "left" and -20 or 20, away = true, duration = 0.22 })
+    end
+    A.focusSide = side
+    local _, h = A.size()
+    St.show(A.content, "doll", A.HEADER_H, h - A.HEADER_H - A.BOTTOM_H, side)
+    A.hint:SetText(A.hintText())
+end
+
+-- Opening and closing ----------------------------------------------------------------------------------------------
+
+function A.show(mode)
+    if not A.frame then return end
+    if not A.shown then
+        A.layout()
+        A.shown = true
+        A.arriving = true
+        A.tweens["armory:fade"] = nil
+        A.frame:Show()
+        A.frame:SetAlpha(0)
+        A.tween("armory:fade", 0.26, function(p) A.frame:SetAlpha(p) end)
+        lift(true)
+        A.paintLight()
+        A.refreshHeader()
+        S.unit = nil
+    end
+    A.apply(mode)
+end
+
+function A.hide()
+    if not A.shown then return end
+    A.shown = false
+    A.drag = nil
+    lift(false)
+    local cf = charFrame()
+    if cf then
+        cf:SetAlpha(1)
+        if A.sheetStrata then
+            cf:SetFrameStrata(A.sheetStrata)
+            A.sheetStrata = nil
+        end
+    end
+    if GameTooltip:GetOwner() and A.frame then
+        local owner = GameTooltip:GetOwner()
+        while owner do
+            if owner == A.frame then GameTooltip:Hide() break end
+            owner = owner.GetParent and owner:GetParent()
+        end
+    end
+    A.selected, A.focusSide = nil, nil
+    if S.unit == "player" then S.sheathe() end
+    A.tween("armory:fade", 0.16, function(p) A.frame:SetAlpha(1 - p) end, { done = function()
+        if not A.shown then
+            A.frame:Hide()
+            for key in pairs(A.tweens) do A.tweens[key] = nil end
+        end
+    end })
+end
+
+-- What CharacterFrame shows decides the mode; the armory follows it.
+function A.sync()
+    local cf = charFrame()
+    if not (M.running and cf and cf:IsShown()) then return A.hide() end
+    local d = doll()
+    if d and d:IsShown() then
+        A.show(A.mode == "pet" and hasPet() and "pet" or "doll")
+    else
+        A.show("page")
+    end
+end
+
+function A.closeAll()
+    local cf = charFrame()
+    if cf and cf:IsShown() then
+        if not pcall(HideUIPanel, cf) then cf:Hide() end
+    end
+    A.hide()
+end
+
+function A.openGear(slot)
+    local G = ns.gear
+    if not (G and G.openFromAnywhere) then return end
+    local key = slot and G.PAIR and G.PAIR[slot] or slot
+    if key and not (G.SLOT_ID and G.SLOT_ID[key]) then key = nil end
+    G.openFromAnywhere("bis", key)
+    local win = rawget(_G, "WaiGear")
+    if win and win:IsShown() then
+        if not lifted[win] and A.shown then lift(true) end
+        win:Raise()
+    end
+end
+
+-- Another panel opening (a vendor, the spell book) closes the armory, a frame later so Blizzard's
+-- panel code finishes first. The dressing room (ctrl-click) is lifted over it instead.
+local function otherPanel(frame)
+    if not A.shown or frame == nil or frame == charFrame() then return end
+    if frame == rawget(_G, "DressUpFrame") then return lift(true) end
+    C_Timer.After(0, guard(function() if A.shown then A.closeAll() end end))
+end
+
+-- Refreshing ------------------------------------------------------------------------------------------------------
+
+local pending = {}
+local function soon(key, fn)
+    if pending[key] then return end
+    pending[key] = true
+    C_Timer.After(0.05, guard(function()
+        pending[key] = nil
+        if A.shown then fn() end
+    end))
+end
+A.soon = soon
+
+local function restats()
+    if A.mode == "doll" or A.mode == "pet" then St.refresh(A.mode) end
+end
+
+function M:Initialize()
+    local cf = charFrame()
+    if not cf then return end
+    A.build()
+    cf:HookScript("OnShow", guard(A.sync))
+    cf:HookScript("OnHide", guard(A.sync))
+    local d = doll()
+    if d then
+        d:HookScript("OnShow", guard(A.sync))
+        d:HookScript("OnHide", guard(A.sync))
+    end
+    if type(rawget(_G, "UpdateUIPanelPositions")) == "function" then hooksecurefunc("UpdateUIPanelPositions", guard(A.placePage)) end
+    if type(rawget(_G, "ShowUIPanel")) == "function" then hooksecurefunc("ShowUIPanel", guard(otherPanel)) end
+    E.on("PLAYER_REGEN_DISABLED", function()
+        if A.shown and M.db.closeInCombat ~= false then A.closeAll() end
+    end)
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED" }) do
+        E.on(event, function() soon("slots", function() if A.mode == "doll" then P.refresh() end end) end)
+    end
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_MODEL_CHANGED" }) do
+        E.on(event, function(_, unit)
+            if unit and unit ~= "player" and unit ~= "pet" then return end
+            soon("model", function() if A.mode ~= "page" then S.refresh() end end)
+        end)
+    end
+    for _, event in ipairs({ "UNIT_STATS", "UNIT_ATTACK_POWER", "UNIT_RANGED_ATTACK_POWER", "UNIT_RESISTANCES", "UNIT_DAMAGE",
+        "UNIT_RANGEDDAMAGE", "UNIT_ATTACK_SPEED", "UNIT_DEFENSE", "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS",
+        "PLAYER_EQUIPMENT_CHANGED", "UNIT_PET_EXPERIENCE", "UNIT_HAPPINESS", "UNIT_LEVEL" }) do
+        E.on(event, function() soon("stats", restats) end)
+    end
+    for _, event in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_GUILD_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "CHARACTER_POINTS_CHANGED" }) do
+        E.on(event, function() soon("header", A.refreshHeader) end)
+    end
+    E.on("UNIT_PET", function(_, unit)
+        if unit ~= "player" then return end
+        soon("pet", function()
+            if A.mode == "pet" and not hasPet() then A.apply("doll") end
+            A.refreshTabs()
+        end)
+    end)
+    for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do E.on(event, function() soon("layout", A.layout) end) end
+    if ns.gear and ns.gear.onChange then ns.gear.onChange(function() if A.shown and A.mode == "doll" then P.refresh() end end) end
+end
+
+function M:Update()
+    if not A.frame then return end
+    A.paintLight()
+    if A.shown then A.apply(A.mode) end
+end

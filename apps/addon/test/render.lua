@@ -12,6 +12,7 @@
 --     [--gear <tab>] [--slot <slot>]           (the gear window on a tab: bis, dungeons, quests, crafting, wishlist)
 --     [--combat]                               (mid-fight: Auto Shot running, Aimed Shot casting, clipping it)
 --     [--loot]                                 (the loot feed mid-flow, what auto loot left, two roll cards)
+--     [--armory] [--slot <slot>]               (the character armory, optionally on a piece; the 3D model is a stand-in figure)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -33,6 +34,7 @@ do
     elseif a == "--slot" then opt.slot = arg[i + 1]; i = i + 1
     elseif a == "--combat" then opt.combat = true
     elseif a == "--loot" then opt.loot = true
+    elseif a == "--armory" then opt.armory = true
     end
     i = i + 1
   end
@@ -213,6 +215,68 @@ if opt.loot then
   W.fire("START_LOOT_ROLL", 2, 60000)
   W.rollLeft = 41000
   W.tick(0.1, 4)
+end
+if opt.armory then
+  -- The hunter in middling catalogue gear, a few stats, then C. The model can't be drawn: a slate
+  -- figure stands where the camera frames it.
+  local ns, T = env.ns, env.ns.theme
+  local A, gear = ns.armory, ns.gear
+  local ctx = gear.context()
+  local worn, quality = {}, {}
+  for _, slot in ipairs(gear.ORDER) do
+    local list = gear.ranked(ctx, slot)
+    local pick = list[math.min(#list, slot == "Finger1" and 4 or 3)]
+    local id = gear.SLOT_ID[slot]
+    if pick and not pick.later and id ~= 13 then
+      worn[id] = ("|cff1eff00|Hitem:%d:%s:::::::::::|h[%s]|h|r"):format(pick.rec.id, slot == "Chest" and "1887" or "", pick.rec.name)
+      quality[id] = pick.rec.quality
+    end
+  end
+  worn[0], quality[0] = "|cffffffff|Hitem:2519::::::::::::|h[Heavy Shot]|h|r", 1
+  _G.GetInventoryItemLink = function(_, id) return worn[id] end
+  _G.GetInventoryItemTexture = function(_, id) return worn[id] and ("icon:inv" .. id) or nil end
+  _G.GetInventoryItemQuality = function(_, id) return quality[id] end
+  _G.GetInventoryItemCount = function(_, id) return id == 0 and 812 or 1 end
+  _G.UnitUsesAmmo = function() return true end
+  _G.GetAverageItemLevel = function() return 35.2, 34.8 end
+  _G.GetGuildInfo = function() return "Wardens of Ashenvale" end
+  _G.UnitFactionGroup = function() return "Alliance", "Alliance" end
+  _G.C_TooltipInfo = { GetInventoryItem = function(_, id) if id == 5 then return { lines = { { leftText = "+4 Agility", type = 15 } } } end end }
+  _G.Enum.TooltipDataLineType = { ItemEnchantmentPermanent = 15 }
+  _G.UnitStat = function(_, i) local v = ({ 61, 142, 118, 54, 70 })[i]; return v - 8, v, i == 2 and 8 or 0, 0 end
+  _G.UnitArmor = function() return 1180, 1342, 1342, 162, 0 end
+  _G.UnitDefenseSkill = function() return 170, 0 end
+  _G.GetDodgeChance = function() return 8.42 end
+  _G.UnitRangedDamage = function() return 2.9, 88.4, 121.6 end
+  _G.UnitRangedAttackPower = function() return 412, 55, 0 end
+  _G.GetRangedHitModifier = function() return 2 end
+  _G.GetRangedCritChance = function() return 9.31 end
+  _G.UnitResistance = function(_, school) return 0, ({ [2] = 15, [3] = 30, [4] = 0, [5] = 10, [6] = 5 })[school] or 0 end
+  PaperDollFrame:Show()
+  CharacterFrame:Hide()
+  CharacterFrame:Show()
+  W.tick(0.1, 30)
+  if opt.slot then
+    A.select(opt.slot)
+    W.tick(0.1, 30)
+  end
+  local S = A.scene
+  local sf = A.sceneFrame
+  local _, size = S.screen(0.5)
+  local bh = size * uiH
+  local function part(w, h, at, x, round)
+    local t = sf:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(round and T.CIRCLE or T.SOLID)
+    t:SetSize(w * bh, h * bh)
+    t:SetPoint("CENTER", sf, "CENTER", (x or 0) * bh, S.screen(at) * uiH)
+    T.gradient(t, "VERTICAL", { 0.10, 0.12, 0.16, 1 }, { 0.22, 0.25, 0.31, 1 })
+  end
+  part(0.13, 0.13, 0.91, 0, true)
+  part(0.30, 0.34, 0.67, 0)
+  part(0.07, 0.34, 0.6, -0.19)
+  part(0.07, 0.34, 0.6, 0.19)
+  part(0.11, 0.46, 0.25, -0.065)
+  part(0.11, 0.46, 0.25, 0.065)
 end
 local G = dofile(dir .. "/test/geometry.lua")(W)
 

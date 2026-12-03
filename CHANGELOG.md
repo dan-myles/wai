@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.4-nightly.68 (2026-12-03)
+
+**Restart the game client fully**: the armory is new files. After that, `/reload` is enough.
+
+- The character sheet is now wai's **character armory**: your character stands in the middle of a
+  dark, lit stage as a big 3D model, your gear runs down both sides (icon, name in its quality
+  colour, item level, enchant) with the weapons at its feet, and your stats float in the margins
+  (attributes, defence, ranged/melee/spells for your class, resistances). C, the micro menu and Esc
+  work as before.
+- Click a piece of gear and the camera glides to it on your character and turns it slowly: the
+  head, the shoulders, the boots. Click a weapon and your character draws it; a bow or gun is held.
+  Click anywhere on the stage (or the piece again) to see the whole character. Drag to turn, scroll
+  to zoom.
+- The piece you pick gets a card with what the gear advisor would put there now and next, and a way
+  into the gear window; right-click any piece to jump there. Hover shows the item, shift links,
+  ctrl tries on, alt asks wai, and dragging an item from your bags onto a piece equips it.
+- Tabs for Reputation, Skills and Honor show the game's own pages under the armory's header; Gear
+  opens the gear window; hunters and warlocks get a Pet tab with their pet's model, mood and stats.
+- Options under /wai → Interface → Character armory: floating stats, turning the picked piece,
+  motion, the light's colour, closing when a fight starts.
+
 ## 0.9.4-nightly.67 (2026-12-03)
 
 A `/reload` is enough: no new files.

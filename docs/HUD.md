@@ -18,6 +18,7 @@ hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, 
                install.lua (login offer, setup, the "general" module)
 hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
+hud/armory/    the character armory: wai's character screen over Blizzard's sheet (see below)
 hud/quests/    wai's own quest tracker (see below)
 hud/meter/     wai's own damage meter over C_DamageMeter (see below)
 hud/timeline/  the combat timeline: your cast bar and swing timers on one time axis (see below)
@@ -283,7 +284,47 @@ Always-on frames outside Edit Mode:
 | AFK screen | Replace | misc |
 | `ZoneTextFrame`, `RaidWarningFrame`, `RaidBossEmoteFrame`, `EventToastManagerFrame` | Kept: Friz text on the world, no chrome | none |
 | `TotemFrame`, combo points | Replace | overhaul (units) |
-| Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
+| `CharacterFrame` (Character tab) | Replace look: the armory covers the screen, Blizzard's sheet stays open underneath at alpha 0 | armory |
+| Windows (character pages, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
+
+## Character armory (hud/armory/)
+
+wai's character screen: the player as a 3D model centre stage on a dark, lit stage, gear down both
+sides, weapons at the feet, stats floating in the margins. `armory.lua` is the module and shared
+motion (keyed tweens, `A.place`/`A.drift`), `scene.lua` the model and camera, `slots.lua` the gear
+cards and focus card, `stats.lua` the stat panels and pet card, `shell.lua` the screen and wiring.
+
+- **It follows CharacterFrame, never replaces it.** Every way in and out stays Blizzard's (C, the
+  micro menu, `ToggleCharacter`, Esc, `wai dev open character`); hooks on CharacterFrame's and
+  PaperDollFrame's OnShow/OnHide decide the mode. Character tab: CharacterFrame stays open at alpha
+  0 under the armory (HIGH, full screen). Reputation, Skills, Honor: the tab calls `ToggleCharacter`
+  like Blizzard's tab buttons, CharacterFrame comes back at alpha 1, raised to DIALOG and placed
+  under the header (re-placed after `UpdateUIPanelPositions`), the stage dims. Only alpha, strata
+  and points are touched on Blizzard's frames, never their Lua state.
+- **Closing:** another UI panel opening (`ShowUIPanel` post-hook, a frame later), combat
+  (`armory.closeInCombat`), the × (which hides CharacterFrame). The dressing room, bags, the gear
+  window and the world map are lifted to DIALOG while it's open, so items can be dragged from the
+  bags onto cards; their strata are restored on close.
+- **Cards** are wai's own buttons: hover `SetInventoryItem`, shift/ctrl through
+  `HandleModifiedItemClick`, alt asks wai, drag picks up and dropping (or clicking with an item on
+  the cursor) calls `PickupInventoryItem` on that slot, exactly what the paper doll does on the
+  player's click. Right-click opens the gear window on the slot. Using an item (trinkets) isn't
+  possible from a non-secure button: that stays on the action bars.
+- **Camera** (`ModelScene` + one actor, no Blizzard camera mixin): `SetModelByUnit`, the actor's
+  `GetActiveBoundingBox` gives its height, and each view (`S.VIEWS`) is a height on the model, how
+  much of the model fills the screen, a turn and a pitch; the camera sits on +X at
+  `FOV / 2` distance and every value eases each frame. Pieces with `spin` turn slowly once there.
+  Weapons: `SetSheathed(false)` + the ready animation for the item (`S.stanceFor`); a ranged weapon
+  is tried on in the main hand (`TryOn(link, "MAINHANDSLOT")`, hands cleared) so the character
+  holds the bow or gun, and `Dress()` puts the worn gear back. Without `ModelScene` a `PlayerModel`
+  only turns and zooms to the face. The camera's facing and FOV conventions were set from
+  Blizzard's OrbitCameraMixin; check them in game after a change.
+- Stats use the same calls as Forever's stats pane (`UnitStat`, `UnitArmor`, `GetCritChance`...),
+  each through `A.call` and secret-checked; a hidden value shows "–". Hunters get Ranged, casters
+  Spells, hybrids Melee and Spells. The pet tab (only with `HasPetUI`) shows the pet model, its card
+  (happiness, loyalty, experience) and its stats.
+- The renderer can't draw 3D: `--armory` puts a slate stand-in figure where the camera frames the
+  model.
 
 ## Loot (hud/misc/feed.lua, loot.lua, rolls.lua)
 
@@ -321,7 +362,7 @@ or regenerated textures need a full client restart. The roll buttons' glyphs com
 ## Layout renderer (test/render.lua)
 
 Eyes for when the game isn't open. `luajit test/render.lua . [--size 1920x1080] [--scale 0.71]
-[--hover] [--tooltip unit|npc|item] [--loot]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
+[--hover] [--tooltip unit|npc|item] [--loot] [--armory [--slot Chest]]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
 realistic scene (a level 34 hunter with a pet and a target, buffs, a debuff, every bar bound and
 filled), resolves every frame's anchor chain into screen rects (`test/geometry.lua`: points,
 `SetAllPoints`, sizes, effective scale, status bar fills, strata and levels) and draws it over a dark

@@ -1,0 +1,7 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="armory.lua"/>
+	<Script file="scene.lua"/>
+	<Script file="slots.lua"/>
+	<Script file="stats.lua"/>
+	<Script file="shell.lua"/>
+</Ui>

@@ -188,7 +188,9 @@ the addon compartment, every `WowStyle1DropdownTemplate`) is a pooled `MenuTempl
   disallowed" through `assertsafe` (the error handler, not `error()`), already when the key is looked up,
   and return a function that returns nothing. `pcall` can't hide it, `IsForbidden()` is false and
   `issecure`/`CanChangeProtectedState` say nothing about it. Only `DisableCompositor()` on the menu
-  description turns it off.
+  description turns it off. Seen in game (Scarlet Monastery, 2026-12-03): the group finder's listing
+  right-click (`Blizzard_LFGVanilla_Browse` `CreateSearchEntryMenu`) and dropdown buttons
+  (`DropdownButton:SetMenuOpen`); by the code above it's every menu, not only those.
 - Tell a locked frame by the redirects the compositor adds: `frame.AttachTexture` (also
   `AttachFontString`, `AttachFrame`, `AttachTemplate`) is a function only then. `E.locked(frame)`.
 - Draw on a child instead: `CreateFrame` is global and children aren't locked (Blizzard dropped that,

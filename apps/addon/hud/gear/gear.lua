@@ -4,8 +4,8 @@
 -- rewards (with the best pick) and vendors. The agent asks the same numbers with the `gear` query.
 -- Scoring approach inspired by Forever Leveling BiS (Thunder); see weights.lua for the weights' source.
 --
--- This file: the module and its options, gain and threshold (ns.gear, which bags, the loot window and
--- roll cards call too), the upgrade mark every surface draws, and when to re-score. score.lua: stats,
+-- This file: the module and its options, gain and threshold (ns.gear, which bags, the loot feed and
+-- prompt and roll cards call too), the upgrade mark every surface draws, and when to re-score. score.lua: stats,
 -- weights and the class rules; surfaces.lua: tooltips, paper doll, quest rewards, merchant;
 -- describe.lua: the agent's query. Marks only inform: nothing here equips, buys, loots or rolls.
 
@@ -93,7 +93,7 @@ local M = E.module("gear", {
         } },
         { title = "Marks", rows = {
             { key = "character", type = "toggle", label = "Character sheet", hint = "An arrow on each gear slot you carry an upgrade for in your bags." },
-            { key = "loot", type = "toggle", label = "Loot and rolls", hint = "Arrows and the gain on upgrades in the wai loot window and loot rolls." },
+            { key = "loot", type = "toggle", label = "Loot and rolls", hint = "Arrows and the gain on upgrades in the loot feed, what auto loot leaves and loot rolls." },
             { key = "quest", type = "toggle", label = "Quest rewards", hint = "Arrows and the gain on reward choices that beat your gear." },
             { key = "best", type = "toggle", label = "Best reward", hint = "Highlights the reward choice with the biggest upgrade, or the one that sells for the most when none is an upgrade." },
             { key = "merchant", type = "toggle", label = "Vendors", hint = "Arrows and the gain on gear a vendor sells." },
@@ -207,7 +207,7 @@ end
 
 -- The mark -----------------------------------------------------------------------------------------------------
 -- A green arrow and "+12%" over an item button's corner (blue for gear the player can wear only
--- later). Bags, loot rows, roll cards, quest rewards, the merchant and the paper doll share it.
+-- later). Bags, the loot feed and prompt, roll cards, quest rewards, the merchant and the paper doll share it.
 
 -- parent: the frame to draw on; opts: { size = arrow size, text = font size, point = corner, raise }.
 function G.mark(parent, opts)

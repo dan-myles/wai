@@ -1,4 +1,4 @@
--- Loot window, loot rolls, AFK screen, error filter, raid tools and Blizzard frame movers.
+-- Loot feed and prompt, loot rolls, AFK screen, error filter, raid tools and Blizzard frame movers.
 local function find(parent, test)
   for _, c in ipairs(parent.children) do
     if test(c) then return c end
@@ -45,14 +45,49 @@ return {
     _G.LootSlotHasItem = function(slot) return W.loot[slot] ~= nil end
     _G.LootSlot = function(slot) table.insert(W.looted, slot) end
     _G.CloseLoot = function() W.lootClosed = W.lootClosed + 1 end
+    -- The client's loot strings (enUS) and item data for the feed.
+    _G.LOOT_ITEM_SELF = "You receive loot: %s."
+    _G.LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+    _G.LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
+    _G.LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %sx%d."
+    _G.LOOT_ITEM = "%s receives loot: %s."
+    _G.YOU_LOOT_MONEY = "You loot %s"
+    _G.LOOT_MONEY_SPLIT = "Your share of the loot is %s."
+    _G.GOLD_AMOUNT, _G.SILVER_AMOUNT, _G.COPPER_AMOUNT = "%d Gold", "%d Silver", "%d Copper"
+    _G.CURRENCY_GAINED = "You receive currency: %s."
+    _G.CURRENCY_GAINED_MULTIPLE = "You receive currency: %s x%d."
+    _G.LOOT_ROLL_ROLLED_NEED = "Need Roll - %d for %s by %s"
+    _G.LOOT_ROLL_ROLLED_GREED = "Greed Roll - %d for %s by %s"
+    _G.LOOT_ROLL_WON = "%s won: %s"
+    _G.LOOT_ROLL_YOU_WON = "You won: %s"
+    _G.LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s"
+    _G.LOOT_ROLL_NEED_SELF = "You have selected Need for: %s"
+    _G.LOOT_ROLL_PASSED_SELF = "You passed on: %s"
+    _G.LOOT_ROLL_INELIGIBLE_REASON2 = "You can't use this item."
+    W.items = {}
+    local function byLink(link) return W.items[(link or ""):match("%[(.-)%]")] end
+    _G.C_Item = _G.C_Item or {}
+    C_Item.GetItemInfo = function(link)
+      local i = byLink(link)
+      if i then return i.name, link, i.quality or 1 end
+    end
+    C_Item.GetItemInfoInstant = function(link)
+      local i = byLink(link)
+      if i then return 1, "", "", "", i.icon or 134400, i.class or 15 end
+    end
+    W.link = function(name) return "|cffffffff|Hitem:" .. (W.items[name] and W.items[name].id or 1) .. "::::::::|h[" .. name .. "]|h|r" end
 
     -- Rolls
     W.rolls, W.rolled, W.rollLeft = {}, {}, 60000
     _G.GetLootRollItemInfo = function(id)
       local r = W.rolls[id]
-      if r then return r.texture, r.name, 1, r.quality or 3, false, r.need ~= false, r.greed ~= false, r.de or false end
+      if r then return r.texture, r.name, 1, r.quality or 3, r.bop or false, r.need ~= false, r.greed ~= false, r.de or false, r.need == false and 2 or 0, 0, 0 end
     end
     _G.GetLootRollTimeLeft = function() return W.rollLeft end
+    _G.GetLootRollItemLink = function(id)
+      if W.rollLinks then return W.rollLinks[id] end
+      return W.rolls[id] and W.link(W.rolls[id].name)
+    end
     _G.RollOnLoot = function(id, kind) table.insert(W.rolled, { id, kind }) end
 
     -- AFK, guild, group tools
@@ -76,7 +111,7 @@ return {
     for _, p in ipairs(M.parts) do t.ok(p.ready, "part ready: " .. p.name) end
 
     -- Movers
-    for _, name in ipairs({ "Loot", "LootRoll", "Errors", "RaidUtility", "MirrorTimers", "Durability", "VehicleSeats",
+    for _, name in ipairs({ "LootFeed", "LootRoll", "Errors", "RaidUtility", "MirrorTimers", "Durability", "VehicleSeats",
       "WidgetTop", "WidgetSide", "Ticket", "Quests", "Toasts", "Alerts" }) do
       t.ok(E.movers[name], "mover " .. name)
     end
@@ -130,65 +165,183 @@ return {
     t.ok(not TalkingHeadFrame:IsShown(), "talking head hidden")
     t.ok(not TalkingHeadFrame:IsEventRegistered("TALKINGHEAD_REQUESTED"), "talking head stops listening")
 
-    -- Loot window
+    -- No loot window: Blizzard's is gone, and with auto loot nothing of wai's opens either.
+    local prompt = _G.WaiLootPrompt
+    W.loot = {
+      { texture = 133345, name = "Thistlefur Ring", quality = 3 },
+      { texture = 133970, name = "Thick Furbolg Hide", count = 5, quality = 1 },
+    }
+    W.fire("LOOT_OPENED", true, false)
+    t.ok(not prompt:IsShown(), "auto loot gets a moment first")
+    W.loot = {}
+    W.tick(0.5)
+    t.ok(not prompt:IsShown(), "auto loot took everything: no prompt")
+    W.fire("LOOT_CLOSED")
+
+    -- What auto loot leaves (bags full) waits in the prompt; a click on a slot is the only way it's taken.
     W.loot = {
       { texture = 133345, name = "Thistlefur Ring", quality = 3 },
       { texture = 133970, name = "Thick Furbolg Hide", count = 5, quality = 1 },
       { texture = 133784, name = "12 Silver", quality = 0 },
     }
-    W.fire("LOOT_OPENED", false, false)
-    local loot = _G.WaiLootFrame
-    t.ok(loot:IsShown(), "loot window opens")
-    t.eq(#W.texts("^Thistlefur Ring$"), 1, "item row")
+    W.fire("LOOT_OPENED", true, false)
+    W.tick(0.5)
+    t.ok(prompt:IsShown(), "leftovers offered")
+    t.eq(select(2, prompt:GetPoint(1)), _G.WaiLootFeed, "at the feed's foot")
     t.eq(#W.texts("^5$"), 1, "stack count")
-    t.eq(loot:GetPoint(1), "TOPLEFT", "at the cursor")
-    t.eq(select(2, loot:GetPoint(1)), UIParent, "cursor position")
-    local hide = find(loot, function(c) return c.slot == 2 end)
-    click(hide)
+    t.eq(#W.texts("^LOOT$"), 1, "small header")
+    t.eq(#W.looted, 0, "nothing looted on its own")
+    local slot = find(prompt, function(c) return c.slot == 2 end)
+    click(slot)
     t.eq(W.looted[1], 2, "click loots that slot")
-    t.eq(#W.looted, 1, "nothing looted on its own")
+    t.eq(#W.looted, 1, "one click, one slot")
     W.fire("LOOT_SLOT_CLEARED", 2)
-    t.eq(#W.texts("Thick Furbolg Hide"), 0, "cleared row gone")
-    t.eq(#W.texts("12 Silver"), 1, "others stay")
+    t.ok(not slot:IsShown() or slot.slot ~= 2, "cleared slot gone")
     W.fire("LOOT_CLOSED")
-    t.ok(not loot:IsShown(), "closes with loot")
+    t.ok(not prompt:IsShown(), "closes with loot")
     t.eq(W.lootClosed, 0, "LOOT_CLOSED doesn't close loot again")
-    E.set("misc.lootCursor", false)
+    -- Auto loot off: everything shows at once; closing the prompt ends looting.
     W.fire("LOOT_OPENED", false, false)
-    t.eq(select(2, loot:GetPoint(1)), _G.WaiLootHolder, "at its mover")
-    loot:Hide()
-    t.eq(W.lootClosed, 1, "closing the window ends looting")
-    E.set("misc.lootCursor", true)
+    t.ok(prompt:IsShown(), "shown straight away without auto loot")
+    prompt:Hide()
+    t.eq(W.lootClosed, 1, "closing the prompt ends looting")
+    W.fire("LOOT_CLOSED")
+    -- Taking the last slot lets the client close loot itself.
+    W.loot = { { texture = 133345, name = "Thistlefur Ring", quality = 3 } }
+    W.fire("LOOT_OPENED", false, false)
+    W.fire("LOOT_SLOT_CLEARED", 1)
+    t.ok(not prompt:IsShown(), "empty prompt hides")
+    t.eq(W.lootClosed, 1, "without closing loot")
+    W.fire("LOOT_CLOSED")
+    W.loot = {}
 
-    -- Loot rolls
+    -- The auto loot switch is the player's game setting, flipped only from the page's banner.
+    W.cvars = W.cvars or {}
+    W.cvars.autoLootDefault = "0"
+    t.ok(M.banner().text:find("Auto Loot is off"), "banner says it's off")
+    M.banner().onClick()
+    t.eq(W.cvars.autoLootDefault, "1", "button turns it on")
+    t.ok(M.banner().button:find("off"), "then offers to turn it off")
+
+    -- The loot feed: the player's own loot only, newest at the bottom.
+    W.items["Thistlefur Ring"] = { id = 5, quality = 3, icon = 133345 }
+    W.items["Thick Furbolg Hide"] = { id = 6, quality = 1, icon = 133970 }
+    W.items["Bathran's Hair"] = { id = 7, quality = 1, icon = 133971, class = 12 }
+    W.items["Broken Fang"] = { id = 8, quality = 0, icon = 133972 }
+    local feed = M.feedRows
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thistlefur Ring") .. ".")
+    t.eq(#feed, 1, "a line")
+    t.eq(feed[1].title:GetText(), "Thistlefur Ring", "item name")
+    t.eq(feed[1].count:GetText(), "", "no count for one")
+    t.ok(feed[1].plus:IsShown(), "the plus")
+    W.fire("CHAT_MSG_LOOT", "Brannock receives loot: " .. W.link("Thick Furbolg Hide") .. ".")
+    t.eq(#feed, 1, "other people's loot stays out")
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thick Furbolg Hide") .. "x2.")
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thick Furbolg Hide") .. "x3.")
+    t.eq(#feed, 2, "same item adds up")
+    t.eq(feed[2].count:GetText(), "×5", "count")
+    W.fire("CHAT_MSG_LOOT", "You receive item: " .. W.link("Bathran's Hair") .. ".")
+    t.eq(feed[3].detail:GetText(), "Quest item", "quest items marked")
+    W.fire("CHAT_MSG_LOOT", W.secret("You receive loot: " .. W.link("Broken Fang") .. "."))
+    t.eq(#feed, 3, "secret messages skipped")
+    E.set("misc.feedQuality", 1)
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Broken Fang") .. ".")
+    t.eq(#feed, 3, "below the smallest quality")
+    E.set("misc.feedQuality", 0)
+    -- Money adds up on one line.
+    W.fire("CHAT_MSG_MONEY", "You loot 1 Silver, 4 Copper")
+    W.fire("CHAT_MSG_MONEY", "Your share of the loot is 1 Gold, 2 Copper.")
+    t.eq(#feed, 4, "one money line")
+    t.eq(feed[4].amount, 10106, "copper added up")
+    t.ok(feed[4].title:GetText():find("^1|T.-GoldIcon.-|t  1|T.-SilverIcon.-|t  6|T.-CopperIcon"), "coins: " .. feed[4].title:GetText())
+    -- Motion: slides in, stacks upward, then floats away.
+    W.tick(0.05, 10)
+    t.eq(feed[4]:GetAlpha(), 1, "faded in")
+    t.eq(select(5, feed[4]:GetPoint(1)) < 1, true, "newest at the bottom")
+    t.ok(select(5, feed[1]:GetPoint(1)) > 80, "older lines stacked above")
+    -- Too many: the oldest leaves first.
+    E.set("misc.feedLines", 3)
+    W.fire("CHAT_MSG_CURRENCY", "You receive currency: |cffffffff|Hcurrency:1|h[Honor]|h|r x3.")
+    t.ok(feed[1].leaving and feed[2].leaving, "the oldest leave")
+    t.eq(feed[#feed].count:GetText(), "×3", "currency line")
+    E.set("misc.feedLines", 6)
+    W.tick(0.1, 80)
+    t.eq(#feed, 0, "everything floats away")
+
+    -- Loot rolls: a card with icon buttons; a roll only on a click.
     W.rolls[7] = { texture = 135274, name = "Furbolg Medicine Pouch", need = true, greed = true }
     W.fire("START_LOOT_ROLL", 7, 60000)
     local roll = _G.WaiLootRoll1
     t.ok(roll:IsShown(), "roll card")
     t.eq(#W.texts("Furbolg Medicine Pouch"), 1, "item name")
-    t.ok(not roll.de:IsShown(), "no disenchant roll here")
-    t.ok(#W.rolled == 0, "no roll until a click")
+    t.ok(not roll.disenchant:IsShown(), "no disenchant roll here")
+    t.ok(roll.need.glyph.texture:find("need%.tga"), "need glyph")
+    t.ok(roll.pass.glyph.texture:find("pass%.tga"), "pass glyph")
+    t.eq(#W.rolled, 0, "no roll until a click")
+    roll.need.scripts.OnEnter(roll.need)
+    t.ok(roll.need.hot, "hover lights the button")
+    roll.need.scripts.OnLeave(roll.need)
     click(roll.need)
     t.eq(W.rolled[1][1], 7, "rolled on that item")
     t.eq(W.rolled[1][2], 1, "need")
+    t.ok(roll.need.chosen, "the pick shows")
     t.ok(roll.greed.disabled, "one roll per item")
     click(roll.pass)
     t.eq(#W.rolled, 1, "no second roll")
-    W.fire("CANCEL_LOOT_ROLL", 7)
-    t.ok(not roll:IsShown(), "card closes")
+    W.tick(0.1, 10)
+    t.ok(not roll:IsShown(), "card fades once rolled")
+    -- Need off with the client's reason in the tooltip; disenchant where offered.
     W.rolls[8] = { texture = 135274, name = "Ring", need = false, de = true }
     W.fire("START_LOOT_ROLL", 8, 60000)
     t.ok(roll.need.disabled, "need off when you can't")
-    t.ok(roll.de:IsShown(), "disenchant when offered")
+    t.eq(roll.need.reason, "You can't use this item.", "why")
+    t.ok(roll.disenchant:IsShown(), "disenchant when offered")
     click(roll.greed)
     t.eq(W.rolled[2][2], 2, "greed")
+    W.fire("CANCEL_LOOT_ROLL", 8)
+    t.ok(not roll:IsShown(), "card closes when the roll ends")
+    -- Bind on pickup: the popup can be cancelled, so the card waits for the client's word.
+    W.rolls[9] = { texture = 135274, name = "Thistlefur Ring", bop = true }
+    W.fire("START_LOOT_ROLL", 9, 60000)
+    t.eq(#W.texts("Bind on pickup"), 1, "binds shown")
+    click(roll.need)
+    W.tick(0.1, 10)
+    t.ok(roll:IsShown(), "waits for the confirm")
+    click(roll.need)
+    t.eq(#W.rolled, 4, "can roll again after cancelling the popup")
+    W.fire("CHAT_MSG_LOOT", "You have selected Need for: " .. W.link("Thistlefur Ring"))
+    W.tick(0.1, 10)
+    t.ok(not roll:IsShown(), "confirmed: card fades")
+    -- The timer.
+    W.rolls[10] = { texture = 135274, name = "Ring" }
+    W.fire("START_LOOT_ROLL", 10, 60000)
     W.rollLeft = 30000
     W.tick(0.2)
     t.eq(roll.bar:GetValue(), 30000, "timer bar")
+    t.eq(roll.time:GetText(), "30s", "seconds left")
     W.rollLeft = 0
     W.tick(0.2)
     t.ok(not roll:IsShown(), "closes when time's up")
     W.rollLeft = 60000
+
+    -- Roll results in the feed: who won with what; your own win marks the item you receive.
+    W.fire("CHAT_MSG_LOOT", "Need Roll - 42 for " .. W.link("Thick Furbolg Hide") .. " by Brannock")
+    W.fire("CHAT_MSG_LOOT", "Need Roll - 87 for " .. W.link("Thick Furbolg Hide") .. " by Elune")
+    W.fire("CHAT_MSG_LOOT", "Elune won: " .. W.link("Thick Furbolg Hide"))
+    t.eq(feed[1].detail:GetText(), "Elune · Need 87", "winner and roll")
+    t.ok(feed[1].glyph:IsShown() and not feed[1].plus:IsShown(), "a die, not a plus")
+    W.fire("CHAT_MSG_LOOT", "Greed Roll - 64 for " .. W.link("Thistlefur Ring") .. " by Sylvaeth")
+    W.fire("CHAT_MSG_LOOT", "You won: " .. W.link("Thistlefur Ring"))
+    t.eq(#feed, 1, "your win waits for the item")
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thistlefur Ring") .. ".")
+    t.eq(feed[2].detail:GetText(), "Won · Greed 64", "your win on the item")
+    W.fire("CHAT_MSG_LOOT", "Everyone passed on: " .. W.link("Broken Fang"))
+    t.eq(feed[3].detail:GetText(), "Everyone passed", "all passed")
+    E.set("misc.feed", false)
+    t.eq(#feed, 0, "feed off clears it")
+    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thistlefur Ring") .. ".")
+    t.eq(#feed, 0, "and stays quiet")
+    E.set("misc.feed", true)
 
     -- AFK screen
     W.afk = true

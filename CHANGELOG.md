@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.58 (2026-12-03)
+
+**Restart the game client fully**: this adds files (the loot feed and the roll buttons' icons).
+
+- No more loot window. What you loot rises on screen right of your action bars: "+ icon Name ×3" in
+  the item's quality colour, money as gold, silver and copper, quest items marked, and the gear
+  arrow on upgrades. Each line slides in, stacks, then floats up and fades. Loot & misc → Loot feed:
+  how long lines stay, how many, the smallest quality, money and roll results.
+- Looting itself is the game's own Auto Loot setting; the Loot & misc page shows whether it's on with
+  a button to switch it. Anything auto loot can't take (full bags, bind on pickup), or everything
+  when it's off, waits in a small row of icons under the feed: click one to take it, Esc to close.
+- Loot rolls redesigned: slim cards with the item, a draining time bar and round icon buttons (a die
+  for Need, coins for Greed, a sparkle for Disenchant, an x for Pass) with tooltips. Who won, and with
+  what roll, shows in the feed.
+
 ## 0.9.4-nightly.57 (2026-12-03)
 
 No restart needed: `/reload` is enough.

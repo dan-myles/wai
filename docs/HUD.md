@@ -206,7 +206,7 @@ Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystem
 | Minimap: `MinimapCluster` | Replace (round minimap); size, mask and ring fit: overhaul; mail, tracking, queue, clock, addon buttons: maps | maps |
 | ChatFrame | Replace (restyled frames on a mover) | chat |
 | HudTooltip: `GameTooltipDefaultContainer` | Replace (wai tooltip anchor and look) | tooltip |
-| LootFrame | Replace (wai loot window) | misc |
+| LootFrame | Hide: no loot window. Loot shows in the feed; what auto loot leaves waits in the loot prompt | misc |
 | ObjectiveTracker: `ObjectiveTrackerFrame` (`QuestWatchFrame`, `WatchFrame`) | Replace (wai quest tracker) | quests |
 | TimerBars: `MirrorTimerContainer`, `MirrorTimer1-3` | Replace (wai breath and fatigue bars) | misc |
 | DurabilityFrame | Replace (wai armour card: most worn piece, a bar, what needs repair; shows at `misc.armourAt`) | misc |
@@ -227,31 +227,56 @@ Always-on frames outside Edit Mode:
 | `AlertFrame` (loot, level and achievement toasts), `BNToastFrame` | Move (`Alerts` and `Toasts` movers) | misc |
 | `UIWidgetTopCenterContainerFrame`, `UIWidgetBelowMinimapContainerFrame` | Move | misc |
 | `TicketStatusFrame` | Move | misc |
-| `GroupLootContainer`, `GroupLootFrame1-4` | Replace (wai roll cards) | misc |
+| `GroupLootContainer`, `GroupLootFrame1-4` | Replace (wai roll cards with icon buttons) | misc |
 | Raid tools (ready check, markers) | Replace (wai raid utility) | misc |
 | AFK screen | Replace | misc |
 | `ZoneTextFrame`, `RaidWarningFrame`, `RaidBossEmoteFrame`, `EventToastManagerFrame` | Kept: Friz text on the world, no chrome | none |
 | `TotemFrame`, combo points | Replace | overhaul (units) |
 | Windows (character, spellbook, quest log, merchant, game menu, settings, popups...) | Restyle | skins |
 
+## Loot (hud/misc/feed.lua, loot.lua, rolls.lua)
+
+No loot window. Blizzard's `LootFrame` is killed and loot shows in the **feed**: one line per item
+("+ [icon] Name ×N", money as coins, quest items marked, the gear mark on upgrades) that slides in,
+stacks over older lines, then floats up and fades; the same item while its line is up adds to it.
+Its only source is the client's loot messages (`CHAT_MSG_LOOT` / `MONEY` / `CURRENCY`) matched
+against the global format strings for the player's own loot (`LOOT_ITEM_SELF*`, `LOOT_ITEM_PUSHED_SELF*`,
+`YOU_LOOT_MONEY`, `LOOT_MONEY_SPLIT`, `CURRENCY_GAINED*`; `M.parse` handles positional `%2$s`).
+Secret messages are skipped. Group roll results (`LOOT_ROLL_ROLLED_*`, `LOOT_ROLL_WON`,
+`LOOT_ROLL_YOU_WON`, `LOOT_ROLL_ALL_PASSED`) become "Name · Need 87" lines; your own win marks the item
+when it lands. Nothing is sent anywhere.
+
+- Taking loot is the client's and the player's. wai never calls `LootSlot` on its own: the game's
+  Auto Loot (`autoLootDefault`) empties corpses, and the misc page's banner is the only thing that
+  flips it, on the player's click. After `LOOT_OPENED` with auto loot, what's still there 0.4s later
+  (bags full, bind-on-pickup, loot not yours yet), or everything without auto loot, waits in the
+  **prompt** at the feed's foot (the lines rise above it): one icon per slot, a click loots that slot,
+  Esc or x calls `CloseLoot`. BoP confirmation stays Blizzard's popup.
+- Master loot: Blizzard's master looter list hangs off `LootFrame`, which is gone; untested on Forever.
+- **Roll cards**: Need / Greed / Disenchant (only when `canDisenchant`) / Pass as round buttons with
+  generated glyphs (`hud/misc/media`, `tools/loot_media.lua`), tooltips with the client's ineligible
+  reason. A click calls `RollOnLoot` once; the card shows the pick and fades. Bind-on-pickup cards
+  stay clickable until the client's own "You have selected ..." line, so a cancelled popup can roll again.
+
 ## Art (tools/hud_art.lua)
 
 The HUD's own textures are generated, never drawn by hand: `luajit tools/hud_art.lua` writes
 `media/vital.tga` (bar fill), `media/frame.tga` (round frame), `media/orb.tga` and `media/gloss.tga`
 (the health orb), `media/square.tga` (portrait frame) and `hud/maps/media/rim.tga` (minimap rim). They're white with the shading in brightness and alpha, so the game tints them. New
-or regenerated textures need a full client restart.
+or regenerated textures need a full client restart. The roll buttons' glyphs come from
+`luajit tools/loot_media.lua` (`hud/misc/media/need|greed|disenchant|pass.tga`).
 
 ## Layout renderer (test/render.lua)
 
 Eyes for when the game isn't open. `luajit test/render.lua . [--size 1920x1080] [--scale 0.71]
-[--hover] [--tooltip unit|npc|item]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
+[--hover] [--tooltip unit|npc|item] [--loot]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
 realistic scene (a level 34 hunter with a pet and a target, buffs, a debuff, every bar bound and
 filled), resolves every frame's anchor chain into screen rects (`test/geometry.lua`: points,
 `SetAllPoints`, sizes, effective scale, status bar fills, strata and levels) and draws it over a dark
 world: wai's TGAs with their tint and texcoords, solid and gradient textures, text in Friz (Optima
 stands in) and Geist. It writes `.render/hud.svg` and, on macOS (QuickLook + ffmpeg),
 `.render/hud.png` plus `.render/hud-cluster.png`, a close-up of the bottom centre. Spell icons and
-portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `--tooltip unit|npc|item` lays a tooltip out mid-screen; `RENDER_DEBUG=<frame name
+portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `--tooltip unit|npc|item` lays a tooltip out mid-screen; `--loot` shows the loot feed, prompt and roll cards; `RENDER_DEBUG=<frame name
 or texture substring>` lists what's drawn there.
 
 `--check` (run by `task ci` at 1920x1080 / 0.71 and 2560x1440 / 0.64) fails when a part of the
@@ -300,7 +325,7 @@ from 40, dual wield, shields, relics) and compares it with what's worn in the sl
 
 - Any part that shows items marks them with `ns.gear.mark(parent, opts)` (an arrow and "+12%") and
   `ns.gear.show(mark, link, { later = true })`; `ns.gear.on(surface)` says whether the player wants
-  marks there. Bags, the loot window and roll cards do; `surfaces.lua` covers tooltips, the paper doll,
+  marks there. Bags, the loot feed and prompt and roll cards do; `surfaces.lua` covers tooltips, the paper doll,
   quest rewards (best pick: biggest upgrade, else best sell price) and the merchant.
 - `ns.gear.onChange(fn)` re-draws after gear, level, talents, options or item data change.
 - Marks only inform: nothing equips, buys, picks a reward or rolls.

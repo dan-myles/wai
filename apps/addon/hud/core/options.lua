@@ -90,7 +90,11 @@ local function banner(page, m)
     text:SetWordWrap(true)
     text:SetSpacing(3)
     local action
-    local b = T.button(row, "outline", " ", { width = 230, height = 26, radius = 8, onClick = function() if action then action() end end })
+    local b = T.button(row, "outline", " ", { width = 230, height = 26, radius = 8, onClick = function()
+        if not action then return end
+        action()
+        row:Refresh()
+    end })
     b:SetPoint("BOTTOMLEFT", 0, 0)
     function row:Refresh()
         local info = m.banner() or {}

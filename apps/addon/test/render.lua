@@ -11,6 +11,7 @@
 --     [--tooltip unit|npc|item]                (a tooltip in the middle of the screen, laid out like the client)
 --     [--gear <tab>] [--slot <slot>]           (the gear window on a tab: bis, dungeons, quests, crafting, wishlist)
 --     [--combat]                               (mid-fight: Auto Shot running, Aimed Shot casting, clipping it)
+--     [--loot]                                 (the loot feed mid-flow, what auto loot left, two roll cards)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -31,6 +32,7 @@ do
     elseif a == "--gear" then opt.gear = arg[i + 1]; i = i + 1
     elseif a == "--slot" then opt.slot = arg[i + 1]; i = i + 1
     elseif a == "--combat" then opt.combat = true
+    elseif a == "--loot" then opt.loot = true
     end
     i = i + 1
   end
@@ -178,6 +180,39 @@ if opt.gear then
   for i, r in ipairs(gear.ranked(gear.context({ level = 44 }), "Legs")) do if i == 1 then gear.wish(r.rec.id, true) end end
   gear.open(opt.gear, opt.slot)
   W.tick(0.2, 5) -- past the fade-in and the change debounce
+end
+if opt.loot then
+  -- A pull's worth of loot: items, a stack, a quest item, money and a roll result in the feed, a full
+  -- bag's leftovers in the prompt, and two rolls in flight (one with Disenchant, one you can't Need).
+  W.items["Thistlefur Ring"] = { id = 5, quality = 3, icon = "icon:ring" }
+  W.items["Thick Furbolg Hide"] = { id = 6, quality = 1, icon = "icon:hide" }
+  W.items["Bathran's Hair"] = { id = 7, quality = 1, icon = "icon:hair", class = 12 }
+  W.items["Gnarled Ash Staff"] = { id = 8, quality = 2, icon = "icon:staff" }
+  W.items["Ironpatch Blade"] = { id = 9, quality = 3, icon = "icon:blade" }
+  local function loot(msg) W.fire("CHAT_MSG_LOOT", msg) end
+  loot("Need Roll - 87 for " .. W.link("Ironpatch Blade") .. " by Brannock")
+  loot("Brannock won: " .. W.link("Ironpatch Blade"))
+  W.tick(0.1, 2)
+  loot("You receive loot: " .. W.link("Gnarled Ash Staff") .. ".")
+  W.tick(0.1, 2)
+  loot("You receive item: " .. W.link("Bathran's Hair") .. ".")
+  W.tick(0.1, 2)
+  loot("You receive loot: " .. W.link("Thick Furbolg Hide") .. "x4.")
+  W.tick(0.1, 2)
+  W.fire("CHAT_MSG_MONEY", "You loot 2 Silver, 37 Copper")
+  W.tick(0.1, 4)
+  W.loot = {
+    { texture = "icon:ring", name = "Thistlefur Ring", quality = 3 },
+    { texture = "icon:hide", name = "Thick Furbolg Hide", count = 2, quality = 1 },
+    { texture = "icon:coin", name = "Linen Cloth", count = 3, quality = 1 },
+  }
+  W.fire("LOOT_OPENED", false, false)
+  W.rolls[1] = { texture = "icon:blade", name = "Ironpatch Blade", quality = 3, de = true }
+  W.rolls[2] = { texture = "icon:helm", name = "Thistlefur Headband", quality = 2, need = false, bop = true }
+  W.fire("START_LOOT_ROLL", 1, 60000)
+  W.fire("START_LOOT_ROLL", 2, 60000)
+  W.rollLeft = 41000
+  W.tick(0.1, 4)
 end
 local G = dofile(dir .. "/test/geometry.lua")(W)
 

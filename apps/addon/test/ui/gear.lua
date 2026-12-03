@@ -243,13 +243,13 @@ return {
     E.set("gear.merchant", true)
     MerchantFrame:Hide()
 
-    -- Loot window and roll cards (the misc part draws them with ns.gear.mark) ------------------------------------------
+    -- The loot prompt and roll cards (the misc part draws them with ns.gear.mark) ------------------------------------------
     if E.modules.misc.running and W.loot then
       W.loot = { { texture = 1, name = "Owlbeard Bracers" } }
       swap("GetLootSlotLink", function() return "item:500" end)
       W.fire("LOOT_OPENED")
       local row
-      for _, c in ipairs(_G.WaiLootFrame.children) do if c.upgrade and c:IsShown() then row = c end end
+      for _, c in ipairs(_G.WaiLootPrompt.children) do if c.upgrade and c:IsShown() then row = c end end
       t.ok(row and row.upgrade.arrow:IsShown(), "loot row arrow")
       t.ok(row.upgrade.text:GetText():find("^%+%d+%%$"), "loot row gain")
       W.fire("LOOT_CLOSED")

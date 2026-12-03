@@ -1,5 +1,5 @@
--- Misc: the smaller pieces ElvUI keeps under "Misc" and "Blizzard": the loot window, group loot
--- rolls, the AFK screen, the combat error filter, raid tools, and movers for the Blizzard frames
+-- Misc: the smaller pieces ElvUI keeps under "Misc" and "Blizzard": the loot feed and what auto
+-- loot leaves behind, group loot rolls, the AFK screen, the combat error filter, raid tools, and movers for the Blizzard frames
 -- that are left on screen. Each lives in its own file (misc.xml) and registers a part here; parts
 -- initialise one by one so a client difference in one can't take the others down.
 --
@@ -13,7 +13,8 @@ local M = E.module("misc", {
     label = "Loot & misc",
     order = 46,
     defaults = {
-        loot = true, lootCursor = true, rolls = true,
+        loot = true, rolls = true,
+        feed = true, feedTime = 5, feedLines = 6, feedQuality = 0, feedMoney = true, feedRolls = true,
         afk = true,
         errors = true, errorSize = 14,
         raid = true,
@@ -21,9 +22,17 @@ local M = E.module("misc", {
     },
     options = {
         { title = "Loot", rows = {
-            { key = "loot", type = "toggle", reload = true, label = "wai loot window", hint = "Replaces the default loot window. Click an item to take it." },
-            { key = "lootCursor", type = "toggle", label = "Open at the cursor", hint = "Off: it opens where you put it in edit mode." },
-            { key = "rolls", type = "toggle", reload = true, label = "wai loot rolls", hint = "Need, Greed and Pass on group loot, in wai's style." },
+            { key = "loot", type = "toggle", reload = true, label = "No loot window", hint = "Loot goes to the feed. Anything auto loot can't take waits in a small row of items above it: click one to take it." },
+            { key = "rolls", type = "toggle", reload = true, label = "wai loot rolls", hint = "Need, Greed and Pass on group loot as wai cards, with icon buttons." },
+        } },
+        { title = "Loot feed", rows = {
+            { key = "feed", type = "toggle", label = "Loot feed", hint = "What you loot rises on screen: + icon, name and count, then fades." },
+            { key = "feedTime", type = "range", min = 2, max = 12, step = 1, label = "Seconds on screen", hint = "How long each line stays before it floats away." },
+            { key = "feedLines", type = "range", min = 3, max = 10, step = 1, label = "Lines", hint = "At most this many at once; the oldest leaves first." },
+            { key = "feedQuality", type = "select", label = "Smallest quality", hint = "Items below it stay out of the feed. Quest items always show.",
+              values = { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } } },
+            { key = "feedMoney", type = "toggle", label = "Money", hint = "Gold, silver and copper you loot, added up while it keeps coming." },
+            { key = "feedRolls", type = "toggle", label = "Roll results", hint = "Who won each group roll, with what roll." },
         } },
         { title = "Away", rows = {
             { key = "afk", type = "toggle", label = "AFK screen", hint = "Dims the screen while you're away. Any key or click hides it." },
@@ -44,6 +53,18 @@ local M = E.module("misc", {
         } },
     },
 })
+
+-- The game's own Auto Loot setting, shown over the page with a button to flip it. It's the player's
+-- Blizzard option: wai never takes loot itself, it only offers the switch.
+function M.banner()
+    local on = GetCVarBool and GetCVarBool("autoLootDefault")
+    if on then
+        return { text = "Auto Loot is on (a game setting): loot goes straight to your bags and shows in the feed. Hold Shift while looting to pick items yourself.",
+            button = "Turn Auto Loot off", onClick = function() SetCVar("autoLootDefault", "0") end }
+    end
+    return { text = "Auto Loot is off (a game setting): each corpse opens a small row of items to click. With it on, loot goes straight to your bags.",
+        button = "Turn Auto Loot on", onClick = function() SetCVar("autoLootDefault", "1") end }
+end
 
 -- Parts in load order: { name, init = fn, update = fn }.
 M.parts = {}

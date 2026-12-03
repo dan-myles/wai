@@ -430,12 +430,12 @@ M.add("worldmap", {
     apply = function(_, f) K.frame(key(f, "BorderFrame") or f, MAP) end,
 })
 
--- The misc part replaces the loot window; then Blizzard's never shows.
+-- The misc part removes the loot window (loot goes to its feed); then Blizzard's never shows.
 M.add("loot", {
     label = "Loot",
-    hint = "Only when the wai loot window isn't running",
+    hint = "Only when \"No loot window\" is off (Loot & misc)",
     frames = { "LootFrame" },
-    when = function() return not M.active("misc") end,
+    when = function() return not (M.active("misc") and E.db.misc and E.db.misc.loot) end,
     apply = function(_, f)
         K.frame(f)
         K.list(key(f, "ScrollBox"), function(r)

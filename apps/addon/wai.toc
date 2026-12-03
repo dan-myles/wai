@@ -2,7 +2,7 @@
 ## Title: wai
 ## Notes: Talk to Claude or Codex from inside the game. /wai
 ## Author: dan-myles
-## Version: 0.9.4-nightly.55
+## Version: 0.9.4-nightly.56
 ## Category: wai
 ## SavedVariables: WaiDB
 ## SavedVariablesPerCharacter: WaiCharDB
@@ -30,6 +30,7 @@ ui.lua
 hud\core\core.xml
 hud\gear\gear.xml
 hud\units\units.xml
+hud\timeline\timeline.xml
 hud\bars\bars.xml
 hud\plates\plates.xml
 hud\auras\auras.xml

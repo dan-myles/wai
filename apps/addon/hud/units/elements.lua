@@ -309,40 +309,6 @@ end
 
 -- Cast bars --------------------------------------------------------------------------------------------------
 
-local tenths
-local function tenthsFormatter()
-    if tenths ~= nil then return tenths or nil end
-    tenths = false
-    if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
-        local ok, f = pcall(function()
-            local f = C_StringUtil.CreateNumericRuleFormatter()
-            local round = Enum and Enum.NumericRuleFormatRounding and Enum.NumericRuleFormatRounding.Nearest or 0
-            f:SetBreakpoints({ { threshold = 0, step = 0.1, rounding = round, format = "%.1f" } })
-            return f
-        end)
-        if ok then tenths = f end
-    end
-    return tenths or nil
-end
-
--- Drives a FontString from a duration object (secret-safe, no OnUpdate). False if the client can't.
-local function bind(owner, fs, d, formatter)
-    if not (C_DurationUtil and C_DurationUtil.CreateDurationTextBinding) then return false end
-    return pcall(function()
-        owner.binding = owner.binding or C_DurationUtil.CreateDurationTextBinding()
-        local b = owner.binding
-        b:SetFontString(fs)
-        b:SetDuration(d)
-        if b.SetUpdateInterval then b:SetUpdateInterval(0.1) end
-        if formatter and b.SetFormatter then b:SetFormatter(formatter) end
-        if b.SetZeroDurationText then b:SetZeroDurationText("") end
-        b:SetEnabled(true)
-    end)
-end
-local function unbind(owner)
-    if owner.binding then pcall(owner.binding.SetEnabled, owner.binding, false) end
-end
-
 local CAST_EVENTS = {
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
     "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
@@ -384,7 +350,7 @@ function Cast:Start()
     self.icon:SetTexture(icon)
     self.start, self.finish = nil, nil
     self.time:SetText("")
-    unbind(self)
+    E.unbindTime(self)
     local bar = self.bar
     local durFn = channel and UnitChannelDuration or UnitCastingDuration
     local d = durFn and bar.SetTimerDuration and try(durFn, u)
@@ -392,7 +358,7 @@ function Cast:Start()
     if d then
         local I, D = Enum.StatusBarInterpolation, Enum.StatusBarTimerDirection
         timed = pcall(bar.SetTimerDuration, bar, d, I and I.Immediate, D and (channel and D.RemainingTime or D.ElapsedTime))
-        if timed then bind(self, self.time, d, tenthsFormatter()) end
+        if timed then E.bindTime(self, self.time, d, true) end
     end
     local s, f = plain(startMS), plain(endMS)
     if not timed then
@@ -406,7 +372,6 @@ function Cast:Start()
     end
     self:SetScript("OnUpdate", self.start and self.Tick or nil)
     self:Interruptible(notInterruptible)
-    self:Latency(s, f)
     self:Show()
     if self.start then self:Tick(0) end
 end
@@ -437,28 +402,12 @@ function Cast:Interruptible(flag)
     M.paint(self.bar, flag and db.uninterruptible or db.cast)
 end
 
--- Shades the part of the bar lag eats: the player can't act on it. Only with readable times.
-function Cast:Latency(s, f)
-    local conf = self.conf()
-    if not (conf.latency and s and f and f > s and GetNetStats) then return self.lag:Hide() end
-    local _, _, home, world = GetNetStats()
-    local lag = ((world or 0) > 0 and world or home or 0) / 1000
-    local ratio = math.min(1, lag / ((f - s) / 1000))
-    if ratio <= 0 then return self.lag:Hide() end
-    self.lag:ClearAllPoints()
-    self.lag:SetPoint("TOP")
-    self.lag:SetPoint("BOTTOM")
-    self.lag:SetPoint(self.channel and "LEFT" or "RIGHT")
-    self.lag:SetWidth(math.max(1, self.bar:GetWidth() * ratio))
-    self.lag:Show()
-end
-
 function Cast:Stop()
     self.casting = nil
     self.start = nil
     self.stoppedAt = GetTime()
     self:SetScript("OnUpdate", nil)
-    unbind(self)
+    E.unbindTime(self)
     -- STOP can follow INTERRUPTED; let the red flash finish.
     if self.failedAt and GetTime() - self.failedAt < 0.6 then return end
     self:Hide()
@@ -476,13 +425,12 @@ function Cast:Fail(reason)
     self.casting = nil
     self.start = nil
     self:SetScript("OnUpdate", nil)
-    unbind(self)
+    E.unbindTime(self)
     if self.bar.ClearTimerDuration then pcall(self.bar.ClearTimerDuration, self.bar) end
     self.bar:SetMinMaxValues(0, 1)
     self.bar:SetValue(1)
     M.paint(self.bar, M.db.colors.interrupted)
     self.shield:SetAlpha(0)
-    self.lag:Hide()
     self.name:SetText(reason)
     self.name:SetTextColor(C.red[1], C.red[2], C.red[3])
     self.time:SetText("")
@@ -550,7 +498,7 @@ function Cast:Layout()
     if not conf.enabled then self:Stop() end
 end
 
--- A cast bar for `unit`. conf() returns its options table { enabled, width, height, icon, style, latency }.
+-- A cast bar for `unit`. conf() returns its options table { enabled, width, height, icon, style }.
 function M.castbar(unit, parent, conf)
     local f = CreateFrame("Frame", nil, parent or UIParent)
     for k, v in pairs(Cast) do f[k] = v end
@@ -562,10 +510,6 @@ function M.castbar(unit, parent, conf)
     f.spark:SetWidth(2)
     f.spark:SetPoint("TOP", f.bar:GetStatusBarTexture(), "TOPRIGHT")
     f.spark:SetPoint("BOTTOM", f.bar:GetStatusBarTexture(), "BOTTOMRIGHT")
-    f.lag = f.bar:CreateTexture(nil, "ARTWORK", nil, 2)
-    f.lag:SetTexture(T.SOLID)
-    f.lag:SetVertexColor(0.85, 0.26, 0.25, 0.45)
-    f.lag:Hide()
     -- The "can't interrupt" cue, beside the grey fill: a light hairline round the bar.
     f.shield = CreateFrame("Frame", nil, f.bar)
     f.shield:SetAllPoints()
@@ -663,7 +607,7 @@ local function setIcon(holder, icon, entry, timers)
     if entry.filter:find("HARMFUL") then icon:SetBorderColor(M.dispelColor(unit, a)) else icon:SetBorderColor(C.line) end
     -- Countdown: a duration object when the client has one, readable times otherwise.
     icon.expires = nil
-    unbind(icon)
+    E.unbindTime(icon)
     icon.timer:SetText("")
     local cd = icon.cooldown
     local d = a.auraInstanceID and C_UnitAuras.GetAuraDuration and try(C_UnitAuras.GetAuraDuration, unit, a.auraInstanceID)
@@ -682,7 +626,7 @@ local function setIcon(holder, icon, entry, timers)
     local inside = timers == "inside"
     if timers == "below" and not icon.expires then
         -- Secret times: let the client write them, under the icon or failing that on it.
-        if not (swirl and d and bind(icon, icon.timer, d)) then inside = swirl end
+        if not (swirl and d and E.bindTime(icon, icon.timer, d)) then inside = swirl end
     end
     if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(not inside) end
     icon.timer:SetShown(timers == "below")

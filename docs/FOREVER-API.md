@@ -173,5 +173,24 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
   `MinimapCluster.Tracking`, `.IndicatorFrame.MailFrame`, `.ZoneTextButton`, `.BorderTop`, `Minimap.ZoomIn/ZoomOut`, `AddonCompartmentFrame`.
 - `BackdropTemplate` exists. Settings: `Settings.RegisterCanvasLayoutCategory` (fallback `InterfaceOptions_AddCategory`).
 - `C_AddOns.*` for addon metadata. `C_MerchantFrame.GetItemInfo(i)` (no `GetMerchantItemInfo`).
-- `PLAYER_SWING (duration, swingType)` and `Blizzard_SwingTimer` exist. Retail-only frames (garrison, covenant...) are absent.
+- Retail-only frames (garrison, covenant...) are absent.
+
+## Swing timers
+
+The combat log is closed, so Classic swing timers' CLEU approach can't work. Forever's own
+`Blizzard_SwingTimer` (Camelot flavour; read on the `forever` branch of wow-ui-source, 2026-12-03) runs on:
+- `PLAYER_SWING (swingDuration, swingType)`: fires as a swing goes off; the next lands `swingDuration`
+  later. `Enum.PlayerSwingType`: `MainHand` 0, `OffHand` 1, `Ranged` 2. Blizzard registers it only
+  while its frames need it; an addon can register it itself (no evidence it's gated by the
+  `showSwingTimer` CVar; verify in game).
+- `UnitAttackSpeed("player")` -> main hand, off hand (nil or 0 without one), **ranged** (third return).
+  `UNIT_ATTACK_SPEED`, `UNIT_INVENTORY_CHANGED` (`WEAPON_SLOT_CHANGED` isn't reliable on entering the world).
+- `C_SwingTimer.EnableRangeCheck(swingType, on)` turns on `PLAYER_SWING_RANGE_UPDATE (swingType, isInRange,
+  checksRange)`; `C_SwingTimer.IsTargetWithinSwingRange(swingType)` -> bool or nil (nil isn't "out of range").
+- Blizzard's bars: `SwingTimerMainHandFrame`, `SwingTimerOffHandFrame`, `SwingTimerRangedFrame`, Edit Mode
+  systems shown only with the `showSwingTimer` CVar on.
+- Not reported: parry haste and swing resets (Slam, a melee swing pushed back) show from the next
+  `PLAYER_SWING` on. Auto Shot and Shoot also come as `UNIT_SPELLCAST_SUCCEEDED` (spells 75, 5019).
+- `PLAYER_ENTER_COMBAT` / `PLAYER_LEAVE_COMBAT`: melee auto-attack on and off;
+  `START_AUTOREPEAT_SPELL` / `STOP_AUTOREPEAT_SPELL`: Auto Shot or Shoot on and off.
 - Avoid touching Blizzard menus when `InputUtil.IsGamepadUIEnabled()` (target menu init crashes).

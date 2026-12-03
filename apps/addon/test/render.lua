@@ -10,6 +10,7 @@
 --     [--settings <page>] [--search <text>]   (wai's settings window open on a page, e.g. chat, ui, ui:units)
 --     [--tooltip unit|npc|item]                (a tooltip in the middle of the screen, laid out like the client)
 --     [--gear <tab>] [--slot <slot>]           (the gear window on a tab: bis, dungeons, quests, crafting, wishlist)
+--     [--combat]                               (mid-fight: Auto Shot running, Aimed Shot casting, clipping it)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -29,6 +30,7 @@ do
     elseif a == "--tooltip" then opt.tooltip = arg[i + 1]; i = i + 1
     elseif a == "--gear" then opt.gear = arg[i + 1]; i = i + 1
     elseif a == "--slot" then opt.slot = arg[i + 1]; i = i + 1
+    elseif a == "--combat" then opt.combat = true
     end
     i = i + 1
   end
@@ -144,6 +146,15 @@ if opt.hover then
   local bars = E.modules.bars
   for _, bar in ipairs(bars and bars.bars or {}) do bar.hover = true; bars.fade(bar) end
   for _, bar in pairs(bars and bars.menus or {}) do bar.hover = true; bars.fade(bar) end
+end
+if opt.combat then
+  -- The combat timeline mid-fight: Auto Shot on, a shot just gone, Aimed Shot 0.6s into its cast.
+  W.fire("START_AUTOREPEAT_SPELL")
+  W.fire("PLAYER_SWING", 2.9, 2)
+  W.tick(0.1, 8)
+  W.units.player.cast = { name = "Aimed Shot", start = (W.now - 0.6) * 1000, duration = 3000, icon = 135130 }
+  W.fire("UNIT_SPELLCAST_START", "player")
+  W.tick(0.05, 30)
 end
 if opt.settings then
   env.ns.settings.open(opt.settings)
@@ -629,7 +640,7 @@ table.sort(parts, function(a, b) return a.name < b.name end)
 -- the HUD's own (bars, unit frames, auras, minimap): other modules' parts are anchors for transient
 -- windows (tooltip, loot, quest tracker) and their owners check them. Pairs meant to share space are
 -- listed: the ring is drawn round the minimap.
-local OWN = { Minimap = true, Ring = true, Player = true, Pet = true, PlayerCastbar = true, Target = true, TargetCastbar = true,
+local OWN = { Minimap = true, Ring = true, Player = true, Pet = true, Timeline = true, Target = true, TargetCastbar = true,
   Focus = true, FocusCastbar = true, Party = true, Boss = true, Buffs = true, Debuffs = true, VehicleExit = true,
   StanceBar = true, PetBar = true, MicroBar = true, BagBar = true, Meter = true }
 for i = 1, 8 do OWN["Bar" .. i] = true end

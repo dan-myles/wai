@@ -186,10 +186,6 @@ local function buildPlayer()
     addAuras(b)
     M.player = b
     E.mover(b, "Player", "Health orb", { "BOTTOM", "BOTTOM", 0, CL.centre - CL.orb / 2 })
-
-    M.playerCast = M.castbar("player", UIParent, castConf("player"))
-    -- Over the buff and debuff rows.
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.cast })
 end
 
 local function applyPlayer(db)
@@ -199,7 +195,6 @@ local function applyPlayer(db)
     b.powerPercent:SetShown(db.pet.powerPercent)
     b.auras.width = CL.width
     b:SetShown(conf.enabled)
-    M.playerCast:Layout()
 end
 
 -- Pet: the left wing ---------------------------------------------------------------------------------------

@@ -20,6 +20,7 @@ hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
 hud/quests/    wai's own quest tracker (see below)
 hud/meter/     wai's own damage meter over C_DamageMeter (see below)
+hud/timeline/  the combat timeline: your cast bar and swing timers on one time axis (see below)
 hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
 test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
 ```
@@ -158,6 +159,27 @@ draws it on the `Meter` mover (bottom right, on the cluster's baseline).
   player turns on `fade`. Reports go out only on that click, only to the player's group (solo:
   their own chat frame), never in combat.
 
+## Combat timeline (hud/timeline/)
+
+Your cast bar and swing timers in one element, on one time axis. `clock.lua` keeps the clock (when
+each swing lands, the cast going on) and owns the options; `view.lua` draws it on the `Timeline`
+mover, centred over the cluster just above the buff and debuff rows (`E.cluster.cast`).
+- **Swings without the combat log:** `PLAYER_SWING (duration, swingType)` fires as each main-hand,
+  off-hand or ranged swing goes off (it's what Blizzard's own swing timer runs on); Auto Shot (75)
+  and Shoot (5019) through `UNIT_SPELLCAST_SUCCEEDED` back it up for ranged, never counted twice.
+  `UnitAttackSpeed` gives the speeds (third return: ranged); `UNIT_ATTACK_SPEED` rescales a swing in
+  flight. `PLAYER_ENTER/LEAVE_COMBAT` and `START/STOP_AUTOREPEAT_SPELL` say auto-attack is on;
+  `C_SwingTimer` range checks dim a line whose target is out of reach.
+- **Hunters:** Auto Shot's last `windup` seconds (0.5) are amber at the end of its line; a cast still
+  going then holds the shot, so the wind-up turns red and a red mark shows where it lands instead.
+- **Casts** use plain times from `UnitCastingInfo`/`UnitChannelInfo` to sit on the shared axis; if
+  the client keeps them secret the bar runs on the duration object (`SetTimerDuration`) on its own
+  scale, with no landing hairline.
+- Blizzard's `PlayerCastingBarFrame` is killed; its swing timers (Edit Mode systems) are switched
+  off through their `showSwingTimer` CVar only, the player's value kept in
+  `WaiDB.hud.global.swingCVar` and put back with the timeline or the UI off.
+- It only shows timing: nothing casts, queues or stops.
+
 ## Inventory: Blizzard's HUD with the wai UI on
 
 Every Blizzard HUD system and always-on frame, what wai does with it and which part owns it.
@@ -172,7 +194,8 @@ Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystem
 |---|---|---|
 | Edit Mode itself (`EditModeManagerFrame`, its system dialogs) | Replace: wai's edit mode + inspector | core/editmode, core/movers |
 | ActionBar: `MainActionBar`/`MainMenuBar`, `MultiBar*`, `MultiBar5-7`, `StanceBar`, `PetActionBar`, `PossessActionBar` | Replace (Blizzard's buttons in wai bars) | overhaul (bars) |
-| CastBar: `PlayerCastingBarFrame` | Replace | overhaul (units) |
+| CastBar: `PlayerCastingBarFrame` | Replace (the combat timeline) | timeline |
+| SwingTimer: `SwingTimerMainHandFrame`, `SwingTimerOffHandFrame`, `SwingTimerRangedFrame` | Replace (the combat timeline; Blizzard's off through its `showSwingTimer` CVar, the player's value restored when the timeline is off) | timeline |
 | UnitFrame: player, target, focus, party, raid, boss, arena, pet | Replace | overhaul (units) |
 | AuraFrame: `BuffFrame`, `DebuffFrame` | Replace | overhaul (auras) |
 | MicroMenu: `MicroMenu` | Replace (wai bar) | overhaul (bars) |

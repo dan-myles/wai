@@ -108,7 +108,7 @@ return {
     t.eq(W.raidManager and W.raidManager[2], "0", "raid manager setting off")
 
     -- Movers --------------------------------------------------------------------------------------------
-    for _, n in ipairs({ "Player", "Pet", "PlayerCastbar", "Target", "TargetCastbar", "TargetTarget", "Focus", "FocusCastbar", "Party", "Raid", "Boss" }) do
+    for _, n in ipairs({ "Player", "Pet", "Target", "TargetCastbar", "TargetTarget", "Focus", "FocusCastbar", "Party", "Raid", "Boss" }) do
       t.ok(E.movers[n], "mover " .. n)
     end
     local CL = E.cluster
@@ -120,7 +120,7 @@ return {
     t.ok(not E.movers.PlayerPortrait, "no portrait of you: the orb is you")
     t.eq(select(5, E.movers.Power:GetPoint(1)), CL.mana, "mana across the cluster's top")
     t.eq(select(5, E.movers.Target:GetPoint(1)), -40, "target default y")
-    t.eq(E.movers.PlayerCastbar.frame, M.playerCast, "player cast bar on its mover")
+    t.ok(not M.playerCast, "your own cast bar is the combat timeline's")
 
     -- Health and power with secrets -----------------------------------------------------------------------
     W.fire("UNIT_HEALTH", "player")
@@ -199,18 +199,18 @@ return {
     W.units.party1 = nil
 
     -- Cast bars -------------------------------------------------------------------------------------------------
-    local pc = M.playerCast
-    W.units.player.cast = { name = "Aimed Shot", start = W.now * 1000, duration = 3000 }
-    W.fire("UNIT_SPELLCAST_START", "player")
+    local pc = M.focusCast
+    W.units.focus = { name = "Thistlefur Avenger", level = 35, health = 900, maxHealth = 1000, guid = "Creature-0-2", reaction = 2, canAttack = true }
+    W.units.focus.cast = { name = "Aimed Shot", start = W.now * 1000, duration = 3000 }
+    W.fire("UNIT_SPELLCAST_START", "focus")
     t.ok(pc:IsShown(), "cast bar shows")
     t.eq(pc.name:GetText(), "Aimed Shot", "spell name")
     W.tick(1)
     t.eq(pc.time:GetText(), "2.0", "time left")
     t.ok(math.abs(pc.bar:GetValue() - 1) < 0.01, "bar fills with elapsed time")
-    t.ok(pc.lag:IsShown(), "latency shading on the player")
     W.fire("UNIT_SPELLCAST_START", "target") -- someone else's cast doesn't touch it
-    W.units.player.cast = nil
-    W.fire("UNIT_SPELLCAST_STOP", "player")
+    W.units.focus.cast = nil
+    W.fire("UNIT_SPELLCAST_STOP", "focus")
     t.ok(not pc:IsShown(), "cast bar hides on stop")
 
     local tc = M.targetCast
@@ -232,10 +232,10 @@ return {
     W.Obj.SetTimerDuration = function(self, d) self.timer = d end
     W.Obj.SetAlphaFromBoolean = function(self, flag, a, b) self.fromBoolean = { flag, a, b } end
     _G.UnitCastingInfo = function(u)
-      if u ~= "player" then return castInfo(u) end
+      if u ~= "focus" then return castInfo(u) end
       return "Frostbolt", "Frostbolt", 135846, W.secret(1), W.secret(2), false, "g", W.secret(false), 116
     end
-    W.fire("UNIT_SPELLCAST_START", "player")
+    W.fire("UNIT_SPELLCAST_START", "focus")
     t.ok(pc:IsShown(), "secret cast shows")
     t.eq(pc.bar.timer, obj, "bar driven by the duration object")
     t.eq(pc.start, nil, "no OnUpdate maths on secret times")
@@ -243,8 +243,9 @@ return {
     _G.UnitCastingInfo = castInfo
     _G.UnitCastingDuration = nil
     W.Obj.SetTimerDuration = nil
-    W.fire("UNIT_SPELLCAST_STOP", "player")
+    W.fire("UNIT_SPELLCAST_STOP", "focus")
     t.ok(not pc:IsShown(), "secret cast stops")
+    W.units.focus = nil
 
     -- Auras ------------------------------------------------------------------------------------------------------
     W.auras.target = {

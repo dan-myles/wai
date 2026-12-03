@@ -144,6 +144,45 @@ function E.icon(parent, size, opts)
     return f
 end
 
+-- Duration text ------------------------------------------------------------------------------------
+
+local tenths
+local function tenthsFormatter()
+    if tenths ~= nil then return tenths or nil end
+    tenths = false
+    if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
+        local ok, f = pcall(function()
+            local f = C_StringUtil.CreateNumericRuleFormatter()
+            local round = Enum and Enum.NumericRuleFormatRounding and Enum.NumericRuleFormatRounding.Nearest or 0
+            f:SetBreakpoints({ { threshold = 0, step = 0.1, rounding = round, format = "%.1f" } })
+            return f
+        end)
+        if ok then tenths = f end
+    end
+    return tenths or nil
+end
+
+-- Drives a FontString from a duration object (secret-safe, no OnUpdate); `inTenths` shows "1.4".
+-- False if the client can't. The binding lives on `owner`, so E.unbindTime(owner) stops it.
+function E.bindTime(owner, fs, d, inTenths)
+    if not (C_DurationUtil and C_DurationUtil.CreateDurationTextBinding) then return false end
+    local formatter = inTenths and tenthsFormatter()
+    return pcall(function()
+        owner.binding = owner.binding or C_DurationUtil.CreateDurationTextBinding()
+        local b = owner.binding
+        b:SetFontString(fs)
+        b:SetDuration(d)
+        if b.SetUpdateInterval then b:SetUpdateInterval(0.1) end
+        if formatter and b.SetFormatter then b:SetFormatter(formatter) end
+        if b.SetZeroDurationText then b:SetZeroDurationText("") end
+        b:SetEnabled(true)
+    end)
+end
+
+function E.unbindTime(owner)
+    if owner.binding then pcall(owner.binding.SetEnabled, owner.binding, false) end
+end
+
 -- Styles a cooldown swirl's built-in countdown numbers (they accept secret durations, ours can't).
 function E.cooldownText(cd, size)
     if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(false) end

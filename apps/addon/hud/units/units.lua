@@ -22,8 +22,8 @@ local CASTSTYLE = { { "above", "Text above" }, { "inside", "Text inside" } }
 local function auras(enabled, size, max, kind, onlyMine)
     return { enabled = enabled, size = size, max = max, kind = kind, onlyMine = onlyMine, timers = "below" }
 end
-local function castbar(width, height, icon, latency)
-    return { enabled = true, width = width, height = height, icon = icon, style = "above", latency = latency or false }
+local function castbar(width, height, icon)
+    return { enabled = true, width = width, height = height, icon = icon, style = "above" }
 end
 
 local M = E.module("units", {
@@ -48,7 +48,6 @@ local M = E.module("units", {
             healthText = "current", percent = true, bar = true, barHeight = 20,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
-            castbar = castbar(184, 4, false, true),
         },
         pet = {
             enabled = true, width = 212, portrait = true, happiness = true,
@@ -111,14 +110,6 @@ local M = E.module("units", {
             { key = "player.auras.max", type = "range", min = 1, max = 20, step = 1, label = "Most buffs shown" },
             { key = "player.auras.kind", type = "select", values = KINDS, label = "Show", hint = "Buffs, debuffs or both above your name." },
             { key = "player.auras.timers", type = "select", values = TIMERS, label = "Buff timers" },
-        } },
-        { title = "Player cast bar", rows = {
-            { key = "player.castbar.enabled", type = "toggle", label = "Cast bar", hint = "Your cast bar above the minimap.", reload = true },
-            { key = "player.castbar.width", type = "range", min = 80, max = 400, step = 1, label = "Width" },
-            { key = "player.castbar.height", type = "range", min = 2, max = 30, step = 1, label = "Bar height" },
-            { key = "player.castbar.style", type = "select", values = CASTSTYLE, label = "Text", hint = "Spell name above the bar, or inside a thicker bar." },
-            { key = "player.castbar.icon", type = "toggle", label = "Spell icon" },
-            { key = "player.castbar.latency", type = "toggle", label = "Latency", hint = "Shades the end of the bar you can't act on because of lag." },
         } },
         { title = "Pet and power", rows = {
             { key = "pet.enabled", type = "toggle", label = "Pet frame", hint = "Your pet's name, health and happiness above the right bars.", reload = true },
@@ -509,7 +500,8 @@ local BLIZZARD = {
     raid = { "CompactRaidFrameContainer", "CompactRaidFrameManager" },
     boss = { "Boss1TargetFrame", "Boss2TargetFrame", "Boss3TargetFrame", "Boss4TargetFrame", "Boss5TargetFrame" },
 }
-local CASTBARS = { player = { "CastingBarFrame", "PlayerCastingBarFrame" }, target = { "TargetFrameSpellBar" }, focus = { "FocusFrameSpellBar" } }
+-- Your own cast bar is the combat timeline's (hud/timeline).
+local CASTBARS = { target = { "TargetFrameSpellBar" }, focus = { "FocusFrameSpellBar" } }
 
 function M.killBlizzard()
     local db = M.db

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.56 (2026-12-03)
+
+**Restart the game client fully**: the combat timeline is new files.
+
+- The combat timeline replaces your cast bar and Blizzard's swing timers: one element over the
+  cluster where your cast and your auto-attacks share one time axis. "Now" is the left edge, so each
+  bar ends where its thing lands: the cast on top, main hand, off hand and Auto Shot (or a wand's
+  Shoot) as thin lines under it, and a hairline drops from the cast's end through them. Hunters see
+  Auto Shot's wind-up in amber, red when a cast will hold the shot, with a mark where it lands
+  instead. Casts show latency and the spell queue window at their end, flash gold when they land and
+  turn red when interrupted; swings pulse as they land and dim out of range. It fades away when
+  you stop. Options under Interface > Combat timeline (lines, wind-up, latency, size, seconds shown).
+- Swings come from the client's own swing events (the combat log is closed to addons), so parry
+  haste and swing resets show from the next swing.
+
 ## 0.9.4-nightly.55 (2026-12-03)
 
 `/reload` is enough.

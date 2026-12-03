@@ -18,7 +18,7 @@ local M = E.module("quests", {
     order = 47,
     defaults = {
         show = "watched", group = "zone", maxQuests = 12, combat = "keep",
-        width = 240, height = 380, size = 12, levels = true, dimDone = true,
+        width = 240, height = E.compact and 280 or 380, size = 12, levels = true, dimDone = true,
     },
     options = {
         { title = "Tracker", rows = {

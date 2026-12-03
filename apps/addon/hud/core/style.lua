@@ -290,7 +290,22 @@ end
 -- right, your pet (portrait over its own bar) as the left wing and stances as the right. The
 -- minimap lives in the bottom-right corner. Every default
 -- position there derives from these numbers, so the parts line up and can't collide.
-E.cluster = {
+--
+-- Short screens (768 UI units tall: 1366x768, or any screen at UI scale 1) get a smaller cluster,
+-- so it clears the chat on the left and the minimap's column on the right. The height comes from
+-- the physical screen and the UI scale CVars, not UIParent, which may not be scaled yet while
+-- addons load: the client's own scale is 768 / height, kept between 0.64 and 1.
+function E.screenHeight()
+    local ok, _, h = pcall(GetPhysicalScreenSize)
+    if not ok or type(h) ~= "number" or h <= 0 then return GetScreenHeight and GetScreenHeight() or 768 end
+    local scale = GetCVarBool and GetCVarBool("useUiScale") and tonumber(GetCVar("uiScale"))
+    scale = scale or math.max(0.64, math.min(1, 768 / h))
+    return 768 / scale
+end
+E.compact = E.screenHeight() < 900
+E.cluster = E.compact and {
+    margin = 12, button = 28, gap = 3, layer = 8, orb = 120, small = 20, wing = 44, map = 180,
+} or {
     margin = 14,  -- screen bottom to the lower bar blocks
     button = 32,  -- action buttons
     gap = 4,      -- between buttons and rows
@@ -301,8 +316,8 @@ E.cluster = {
     map = 180,    -- minimap diameter, bottom right
 }
 local CL = E.cluster
-CL.width = 6 * CL.button + 5 * CL.gap         -- a bar's width (212)
-CL.height = 2 * CL.button + CL.gap            -- a bar's height (68)
+CL.width = 6 * CL.button + 5 * CL.gap         -- a bar's width (212; 183 compact)
+CL.height = 2 * CL.button + CL.gap            -- a bar's height (68; 59 compact)
 CL.side = CL.orb / 2 + 10                     -- centre to the bars' inner edge
 CL.outer = CL.side + CL.width                 -- centre to the bars' outer edge
 CL.row2 = CL.margin                           -- bars 3 and 4

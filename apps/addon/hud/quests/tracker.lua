@@ -218,7 +218,8 @@ function M.build()
     end))
     more = E.text(content, "regular", 11, C.muted)
     M.holder, M.content, M.header = holder, content, header
-    E.mover(holder, "Quests", "Quest tracker", { "TOPRIGHT", "TOPRIGHT", -16, -260 })
+    -- Short screens: up under the micro menu, so it ends over the damage meter.
+    E.mover(holder, "Quests", "Quest tracker", { "TOPRIGHT", "TOPRIGHT", -16, E.compact and -64 or -260 })
 end
 
 local function section(i)

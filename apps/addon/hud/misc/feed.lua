@@ -436,7 +436,10 @@ M.part("feed", function()
     holder = CreateFrame("Frame", "WaiLootFeed", UIParent)
     holder:SetSize(WIDTH, 6 * (LINE + GAP) - GAP)
     holder:EnableMouse(false)
-    E.mover(holder, "LootFeed", "Loot feed", { "BOTTOMLEFT", "BOTTOM", CL.outer + 50, CL.auras + 20 },
+    -- Short screens have no room between the cluster and the minimap: it goes left of the minimap's
+    -- column, over the debuffs.
+    local home = E.compact and { "BOTTOMRIGHT", "BOTTOMRIGHT", -(CL.map + 68), CL.cast } or { "BOTTOMLEFT", "BOTTOM", CL.outer + 50, CL.auras + 20 }
+    E.mover(holder, "LootFeed", "Loot feed", home,
         { keys = { "feed", "feedTime", "feedLines", "feedQuality", "feedMoney", "feedRolls", "loot" } })
     driver = CreateFrame("Frame", nil, holder)
     driver:SetScript("OnUpdate", ns.core.guard(step))

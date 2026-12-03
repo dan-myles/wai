@@ -373,7 +373,7 @@ stands in) and Geist. It writes `.render/hud.svg` and, on macOS (QuickLook + ffm
 portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `--tooltip unit|npc|item` lays a tooltip out mid-screen; `--loot` shows the loot feed, prompt and roll cards; `RENDER_DEBUG=<frame name
 or texture substring>` lists what's drawn there.
 
-`--check` (run by `task ci` at 1920x1080 / 0.71 and 2560x1440 / 0.64) fails when a part of the
+`--check` (run by `task ci` at 1920x1080 / 0.71, 2560x1440 / 0.64 and 1366x768 / 1) fails when a part of the
 HUD's own (bars, unit frames, auras, minimap, menus) is off screen or overlaps another part, or any two
 visible texts overlap. Parts meant to share space are listed in `SHARE`. Text widths are estimated a
 little wide, so the check errs towards flagging.
@@ -514,6 +514,11 @@ style.lua; every default position there derives from it, so parts line up and ca
 - **Buffs and debuffs** sit on the mana bar: buffs from its left end growing right, debuffs from its
   right end growing left, ten a row, wrapping upwards. Room above them is left for the player cast
   bar (owned by the combat timeline).
+- **Short screens** (768 UI units tall: 1366x768, or any screen at UI scale 1; `E.compact`, from the
+  physical height and the UI scale CVars) get a smaller cluster (28px buttons, a 120px orb) so it
+  clears the chat, buffs and debuffs nine a row, bars 5 and 6 as two columns of six, the quest
+  tracker up under the micro menu and shorter, and the loot feed, vehicle seats and side objectives
+  left of the minimap's column. Boss frames go top right, under the target of target.
 - **The minimap** sits in the bottom-right corner with room round it: map art in a round mask whose
   edge sits in the dark channel of wai's rim (`hud/maps/media/rim.tga`: a bevelled gold ring with
   diamond marks at the compass points), a soft shadow, an inner shade; the zone and clock as a line

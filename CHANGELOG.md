@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.71 (2026-12-03)
+
+A `/reload` is enough: no new files (if you skipped nightly.70, restart the client fully once).
+
+- The wai UI fits short screens: at 1366x768, or any screen at UI scale 1, the bottom cluster is a
+  little smaller so it clears the chat, and the right side stacks cleanly: bars 5 and 6 fold into
+  two columns of six, the quest tracker starts higher and ends over the damage meter, and the loot
+  feed, vehicle seats and side objectives sit left of the minimap. Boss frames sit top right.
+- The experience line is as wide as the action bars.
+
 ## 0.9.4-nightly.70 (2026-12-03)
 
 **Restart the game client fully**: this adds new glyph art and a new file for the minimap. After that,

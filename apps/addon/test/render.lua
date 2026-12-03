@@ -56,6 +56,8 @@ local BINDS = {
 
 local function scene(W)
   _G.GetPhysicalScreenSize = function() return physW, physH end
+  W.cvars = W.cvars or {}
+  W.cvars.useUiScale, W.cvars.uiScale = "1", tostring(opt.scale)
   UIParent.w, UIParent.h = uiW, uiH
   W.units.player = { name = "Sylvaeth", level = 34, class = "HUNTER", className = "Hunter", race = "Night Elf", health = 4210, maxHealth = 4800, power = 3456, maxPower = 4800, powerType = 0, powerToken = "MANA", guid = "Player-1-0001", player = true, reaction = 5 }
   W.units.pet = { name = "Shadowclaw", level = 33, health = 1300, maxHealth = 1500, power = 72, maxPower = 100, powerType = 2, powerToken = "FOCUS", guid = "Pet-0-1", reaction = 5 }
@@ -742,6 +744,10 @@ for name, m in pairs(E.movers) do
   end
 end
 table.sort(parts, function(a, b) return a.name < b.name end)
+-- RENDER_PARTS=1 lists every part's rect (for laying out a screen size).
+if os.getenv("RENDER_PARTS") then
+  for _, p in ipairs(parts) do say(("part: %-16s %s"):format(p.name, fmt(p.r))) end
+end
 -- No two parts on top of each other (a part's own children don't count), wherever one of them is
 -- the HUD's own (bars, unit frames, auras, minimap): other modules' parts are anchors for transient
 -- windows (tooltip, loot, quest tracker) and their owners check them. Pairs meant to share space are
@@ -752,7 +758,9 @@ local OWN = { Minimap = true, Ring = true, Player = true, Pet = true, Timeline =
 for i = 1, 8 do OWN["Bar" .. i] = true end
 -- Bars 5 and 6 own the screen's right edge (hidden until pointed at); the quest tracker still reaches
 -- it until its owner moves it in.
-local SHARE = { ["Minimap|Ring"] = true, ["Party|Raid"] = true, ["Bar5|Quests"] = true, ["Bar6|Quests"] = true }
+-- On short screens boss frames share room with the side objectives (battlegrounds and world PvP
+-- zones, which have no bosses).
+local SHARE = { ["Minimap|Ring"] = true, ["Party|Raid"] = true, ["Bar5|Quests"] = true, ["Bar6|Quests"] = true, ["Boss|WidgetSide"] = true }
 for i = 1, #parts do
   for j = i + 1, #parts do
     local a, b = parts[i], parts[j]

@@ -15,11 +15,12 @@ local M = E.modules.misc
 -- { frame names (first that exists), mover, label, default position, holder width, height }
 local FRAMES = {
     { { "DurabilityFrame" }, "Durability", "Armour damage", { "RIGHT", "RIGHT", -16, -40 }, 60, 75, { "armour", "durability" } },
-    { { "VehicleSeatIndicator" }, "VehicleSeats", "Vehicle seats", { "RIGHT", "RIGHT", -96, -40 }, 128, 128 },
+    -- Short screens: left of the minimap's column (the meter sits over the minimap there).
+    { { "VehicleSeatIndicator" }, "VehicleSeats", "Vehicle seats", E.compact and { "BOTTOMRIGHT", "BOTTOMRIGHT", -(E.cluster.map + 68), E.cluster.cast } or { "RIGHT", "RIGHT", -96, -40 }, 128, 128 },
     { { "UIWidgetTopCenterContainerFrame" }, "WidgetTop", "Objectives (top)", { "TOP", "TOP", 0, -176 }, 220, 40 },
-    { { "UIWidgetBelowMinimapContainerFrame" }, "WidgetSide", "Objectives (side)", { "TOPRIGHT", "TOPRIGHT", -270, -170 }, 160, 60 },
+    { { "UIWidgetBelowMinimapContainerFrame" }, "WidgetSide", "Objectives (side)", E.compact and { "BOTTOMRIGHT", "BOTTOMRIGHT", -(E.cluster.map + 68), 420 } or { "TOPRIGHT", "TOPRIGHT", -270, -170 }, 160, 60 },
     { { "TicketStatusFrame" }, "Ticket", "GM ticket", { "TOPLEFT", "TOPLEFT", 16, -16 }, 200, 40 },
-    { { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame" }, "Quests", "Quest tracker", { "TOPRIGHT", "TOPRIGHT", -16, -260 }, 240, 360 },
+    { { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame" }, "Quests", "Quest tracker", { "TOPRIGHT", "TOPRIGHT", -16, E.compact and -64 or -260 }, 240, E.compact and 280 or 360 },
     { { "BNToastFrame" }, "Toasts", "Friend toasts", { "BOTTOMLEFT", "BOTTOMLEFT", 16, 250 }, 250, 50 },
     { { "AlertFrame" }, "Alerts", "Alerts", { "BOTTOM", "BOTTOM", 0, 330 }, 300, 60 },
 }

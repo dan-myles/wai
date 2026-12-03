@@ -603,7 +603,7 @@ function M:Initialize()
     anchor = CreateFrame("Frame", "WaiTooltipAnchor", UIParent)
     anchor:SetSize(220, 60)
     -- The fixed spot: the right edge, above the damage meter that sits on the minimap.
-    E.mover(anchor, "Tooltip", "Tooltip", { "BOTTOMRIGHT", "BOTTOMRIGHT", -24, 470 })
+    E.mover(anchor, "Tooltip", "Tooltip", { "BOTTOMRIGHT", "BOTTOMRIGHT", -24, E.compact and 416 or 470 })
     self.anchor = anchor
     hooksecurefunc("GameTooltip_SetDefaultAnchor", ns.core.guard(onDefaultAnchor))
     self:Update()

@@ -42,7 +42,7 @@ local M = E.module("info", {
         strip = { enabled = false, width = 280, backdrop = false, slot1 = "gold", slot2 = "durability", slot3 = "system", slot4 = "bags", slot5 = "none" },
         clock = { realm = false, hours24 = true },
         bars = { text = "hover" },
-        xp = { enabled = true, width = 584, height = 4 }, -- under the action bars
+        xp = { enabled = true, width = 2 * E.cluster.outer, height = 4 }, -- under the action bars, as wide as the cluster
         rep = { enabled = true, width = 400, height = 4 },
         honor = { enabled = false, width = 400, height = 4 },
     },

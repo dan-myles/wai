@@ -607,7 +607,8 @@ local function buildBoss()
         holder.frames[i] = b
     end
     M.boss = holder
-    E.mover(holder, "Boss", "Boss", { "RIGHT", "RIGHT", -280, 120 })
+    -- Short screens: right, left of the quest tracker and under the target of target.
+    E.mover(holder, "Boss", "Boss", E.compact and { "TOPRIGHT", "TOPRIGHT", -262, -100 } or { "RIGHT", "RIGHT", -280, 120 })
 end
 
 local function applyBoss(db)

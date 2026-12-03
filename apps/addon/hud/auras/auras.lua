@@ -42,8 +42,8 @@ local M = E.module("auras", {
     order = 45,
     secure = true,
     defaults = {
-        buffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = 10, rows = 2, grow = "RIGHT", wrap = "UP", sort = "time", reverse = false, weapons = true },
-        debuffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = 10, rows = 2, grow = "LEFT", wrap = "UP", sort = "time", reverse = false },
+        buffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = E.compact and 9 or 10, rows = 2, grow = "RIGHT", wrap = "UP", sort = "time", reverse = false, weapons = true },
+        debuffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = E.compact and 9 or 10, rows = 2, grow = "LEFT", wrap = "UP", sort = "time", reverse = false },
         cancel = true,
         timers = true,
         swipe = false,

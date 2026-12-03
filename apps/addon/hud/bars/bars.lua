@@ -13,6 +13,8 @@ local _, ns = ...
 local E = ns.E
 local T = E.T
 local CL = E.cluster
+-- Bar 5's width and the gap to bar 6 beside it: two columns each on short screens.
+local COLUMN = E.compact and 2 * CL.button + 3 * CL.gap or CL.button + CL.gap
 
 -- Each bar: Blizzard's frames (whichever exist), its buttons' global prefix, the binding command
 -- prefix (key labels and keybind mode), its mover and default spot. `cond` limits when it shows.
@@ -32,7 +34,7 @@ local BARS = {
         hint = "Blizzard's right bar; by default under bar 2." },
     { id = "bar5", label = "Bar 5 (left)", blizz = { "MultiBarLeft" }, prefix = "MultiBarLeftButton", command = "MULTIACTIONBAR4BUTTON", mover = "Bar5", pos = { "TOPRIGHT", "TOPRIGHT", -12, -56 }, action = true, column = true,
         hint = "Blizzard's second right bar: a column on the screen's right edge, shown when you point at it." },
-    { id = "bar6", label = "Bar 6", blizz = { "MultiBar5" }, prefix = "MultiBar5Button", command = "MULTIACTIONBAR5BUTTON", mover = "Bar6", pos = { "TOPRIGHT", "TOPRIGHT", -12 - CL.button - CL.gap, -56 }, action = true, optional = true, column = true,
+    { id = "bar6", label = "Bar 6", blizz = { "MultiBar5" }, prefix = "MultiBar5Button", command = "MULTIACTIONBAR5BUTTON", mover = "Bar6", pos = { "TOPRIGHT", "TOPRIGHT", -12 - COLUMN, -56 }, action = true, optional = true, column = true,
         hint = "An extra bar: a column beside bar 5, shown when you point at it." },
     { id = "bar7", label = "Bar 7", blizz = { "MultiBar6" }, prefix = "MultiBar6Button", command = "MULTIACTIONBAR6BUTTON", mover = "Bar7", pos = { "BOTTOM", "BOTTOM", 0, 352 }, action = true, optional = true, off = true,
         hint = "An extra bar. Off by default." },
@@ -71,7 +73,8 @@ local defaults = {
 local function barDefaults(def)
     local d = { enabled = not def.off, buttons = def.count or 12, perRow = def.count or 12, size = CL.button, spacing = CL.gap, alpha = 1, visibility = "always" }
     if def.action and not def.column and not def.off then d.perRow = 6 end
-    if def.column then d.perRow, d.visibility = 1, "mouseover" end
+    -- On short screens bars 5 and 6 fold into two columns each, clear of the meter under them.
+    if def.column then d.perRow, d.visibility = E.compact and 2 or 1, "mouseover" end
     -- Two columns of five standing beside the blocks: the pet's under its portrait (left), stances
     -- mirrored on the right.
     if def.small then d.size, d.perRow, d.spacing = CL.small, 2, 3 end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.60 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Loot rolls and the loot row keep working if you `/reload` after updating to nightly.58 before
+  restarting the game (the restart is still what turns on the loot feed and the roll button icons).
+
 ## 0.9.4-nightly.59 (2026-12-03)
 
 `/reload` is enough.

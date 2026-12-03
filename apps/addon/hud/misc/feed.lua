@@ -23,8 +23,6 @@ local WIDTH, LINE, GAP, ICON = 300, 24, 4, 20
 local ENTER, LEAVE, RISE, SLIDE = 0.28, 0.7, 18, 16
 local MAXNAME = 180
 local QUEST = T.hex("FFFF00")
-local MEDIA = "Interface\\AddOns\\wai\\hud\\misc\\media\\"
-M.glyphs = { need = MEDIA .. "need.tga", greed = MEDIA .. "greed.tga", disenchant = MEDIA .. "disenchant.tga", pass = MEDIA .. "pass.tga" }
 
 local holder, driver
 -- Room kept at the bottom for the loot prompt (loot.lua); lines rise above it.
@@ -91,12 +89,7 @@ local function call(fn, ...)
     if ok then return a, b, c, d, e, f, g, h, i, j, k, l end
 end
 
-local function quality(q)
-    local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-    if c then return { c.r, c.g, c.b, 1 } end
-    return C.text
-end
-M.quality = quality
+local quality = M.quality
 
 -- What the feed shows for an item link: name, icon, quality, quest item.
 local function item(link)

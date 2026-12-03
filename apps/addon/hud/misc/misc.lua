@@ -66,6 +66,18 @@ function M.banner()
         button = "Turn Auto Loot on", onClick = function() SetCVar("autoLootDefault", "1") end }
 end
 
+-- Shared by the loot parts. They live here, in a file the client has always had, so loot.lua and
+-- rolls.lua still work after an update that a /reload picked up before the restart that loads
+-- feed.lua and the glyphs (a missing texture just draws nothing).
+local MEDIA = "Interface\\AddOns\\wai\\hud\\misc\\media\\"
+M.glyphs = { need = MEDIA .. "need.tga", greed = MEDIA .. "greed.tga", disenchant = MEDIA .. "disenchant.tga", pass = MEDIA .. "pass.tga" }
+
+function M.quality(q)
+    local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if c then return { c.r, c.g, c.b, 1 } end
+    return ns.E.C.text
+end
+
 -- Parts in load order: { name, init = fn, update = fn }.
 M.parts = {}
 function M.part(name, init, update)

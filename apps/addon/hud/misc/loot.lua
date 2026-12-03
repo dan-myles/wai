@@ -93,7 +93,12 @@ local function build()
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     E.panel(frame, "transparent")
-    frame:SetPoint("BOTTOMLEFT", M.feedHolder or UIParent, "BOTTOMLEFT", 0, 0)
+    if M.feedHolder then
+        frame:SetPoint("BOTTOMLEFT", M.feedHolder, "BOTTOMLEFT", 0, 0)
+    else
+        -- The feed's default spot, when feed.lua isn't loaded yet (an update before a restart).
+        frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOM", E.cluster.outer + 50, E.cluster.auras + 20)
+    end
     frame.title = E.text(frame, "display", 10, C.goldDim)
     frame.title:SetPoint("TOPLEFT", PAD, -7)
     frame.title:SetText("LOOT")

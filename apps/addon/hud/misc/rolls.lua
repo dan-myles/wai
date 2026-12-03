@@ -272,7 +272,8 @@ end
 
 -- The player's roll is in: that card's done.
 local function confirmed(_, msg)
-    if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+    -- M.parse is feed.lua's; without it (not loaded yet) BoP cards just wait for the roll to end.
+    if not M.parse or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
     for _, name in ipairs(SELF) do
         local link = M.parse(name, msg)
         if link then

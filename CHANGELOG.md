@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.73 (2026-12-03)
+
+`/reload` is enough.
+
+- Nameplate names use all the room up to the health text, so your target's name no longer gets cut
+  to "Scarlet…" when its health value shows.
+
 ## 0.9.4-nightly.72 (2026-12-03)
 
 A `/reload` is enough: no new files.

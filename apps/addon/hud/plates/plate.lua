@@ -166,7 +166,6 @@ function P:NameLine()
         raid:SetPoint("RIGHT", name, "LEFT", -3, 0)
         return
     end
-    local db = M.db
     name:SetJustifyH("LEFT")
     local anchor, point, x, y = self.health, "TOPLEFT", 0, GAP
     if raid:IsShown() then
@@ -182,13 +181,18 @@ function P:NameLine()
         anchor, point, x, y = badge, "BOTTOMRIGHT", 3, 0
     end
     name:SetPoint("BOTTOMLEFT", anchor, point, x, y)
-    local reserve = 0
-    if self.hp:IsShown() then reserve = db.health.textSize * (self:HealthMode() == "both" and 6 or 3) + 4 end
-    name:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", -reserve, GAP)
     self.hp:ClearAllPoints()
     self.hp:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", 0, GAP)
     self.hv:ClearAllPoints()
     self.hv:SetPoint("BOTTOMRIGHT", self.hp, "BOTTOMLEFT", -4, 0)
+    -- The name runs up to the health text, however wide that is (its width may be secret, so the
+    -- anchor measures it, not us).
+    local stop = self.hv:IsShown() and self.hv or self.hp:IsShown() and self.hp or nil
+    if stop then
+        name:SetPoint("BOTTOMRIGHT", stop, "BOTTOMLEFT", -6, 0)
+    else
+        name:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", 0, GAP)
+    end
 end
 
 -- Everything about the unit, for a new unit or after an option change.
@@ -404,7 +408,10 @@ function P:HealthText()
     end
     local both = mode == "both" and M.has(value)
     if both then M.text(self.hv, value) end
-    self.hv:SetShown(both)
+    if both ~= self.hv:IsShown() then
+        self.hv:SetShown(both)
+        if fs:IsShown() then self:NameLine() end
+    end
     if not fs:IsShown() then
         fs:Show()
         self:NameLine()

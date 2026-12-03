@@ -307,6 +307,8 @@ return {
       t.eq(reveal(f2.hp.text), "100%", "target keeps its percent")
       t.ok(f2.hv:IsShown(), "and shows its value"); t.eq(tostring(reveal(f2.hv.text)), "900", "its health value left of it")
       t.ok(not f1.hv:IsShown(), "others no value")
+      t.eq(select(2, f2.label:GetPoint(2)), f2.hv, "the name runs up to the value, not a fixed reserve")
+      t.eq(select(2, f1.label:GetPoint(2)), f1.hp, "or up to the percent")
       t.eq(reveal(f1.hp.text), "41%", "others just the percent")
       t.eq(f2:GetFrameStrata(), "LOW", "target drawn a stratum above the plates")
       t.eq(f1:GetFrameStrata(), "BACKGROUND", "others stay")

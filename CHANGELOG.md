@@ -58,18 +58,6 @@ log and two masks). Until then `/reload` loads half of it.
 - Click a zone to zoom onto it, double-click to zoom in, right-click to zoom out, Ctrl-click for a
   waypoint. The quest card's Map button opens wai's map on the quest.
 
-## 0.9.4-nightly.62 (2026-12-03)
-
-**Restart the game client fully**: this adds the elite wing art. After that, `/reload` is enough.
-
-- No more pills on the target frame. A player target shows its faction's crest set into the corner
-  of its portrait frame; elites and bosses get a gold wing wrapped round the portrait, rares a
-  silver one, and the line under the name says "Elite", "Rare" or "Boss".
-- Health numbers read cleanly: "435 / 4,329" all in one white, no dimmed maximum (the target, focus,
-  boss frames and the mana bar).
-- Fixed a "C stack overflow" from the 3D portraits: a model shown from its own load handler loaded
-  again, forever. Portraits now only reload their model when the unit changes.
-
 ## 0.9.4-nightly.61 (2026-12-03)
 
 No restart needed: `/reload` is enough.

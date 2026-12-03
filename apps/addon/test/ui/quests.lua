@@ -109,7 +109,7 @@ return {
     local real = { ns.ask, ns.way, ns.worldmap }
     ns.ask = { questLog = function(i) asked = i end }
     ns.way = { set = function(map, x, y, label) way = { map, x, y, label }; return true end }
-    ns.worldmap = { open = function(map, x, y) opened = { map, x, y } end }
+    ns.worldmap = { quest = function(q) opened = q end }
     C_QuestLog.GetNextWaypoint = function(id) if id == 1001 then return 1440, 0.5, 0.6 end end
     W.questSelected = 3
     click(blockFor("Bathran's Hair"))
@@ -121,7 +121,7 @@ return {
     t.eq(way and way[1], 1440, "waypoint set")
     t.eq(way[4], "Bathran's Hair", "waypoint label")
     click(card.map)
-    t.eq(opened and opened[2], 50, "shown on wai's map")
+    t.eq(opened and opened.title, "Bathran's Hair", "shown on wai's map")
     click(card.ask)
     t.eq(asked, 2, "asked wai with the log index")
     t.ok(not card:IsShown(), "asking closes the card")

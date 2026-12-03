@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.4-nightly.62 (2026-12-03)
+
+**Restart the game client fully**: the map has new files (its stitching, the zone table, the quest
+log and two masks). Until then `/reload` loads half of it.
+
+- The world map is one map now. Every zone sits in its place on a single world, so you scroll and zoom
+  from both continents down to a zone's roads and towns without ever switching maps or fading between
+  them. Zone names come and go as you zoom.
+- Ultra detail where it counts: each zone's own art is drawn in place, its ridges, rivers and coast
+  filling the land between zones; cities fade in with their street plan once you're close.
+- Places you haven't explored are dimmed, like the game's fog. Layers (or `/wai`) can show them as
+  they are, or leave them blank.
+- A floating quest log on the map: your quests by zone with their objectives. Click one and the map
+  glides to it and pulses over the spot. Click its title to fold it.
+- The quest log key (L) and the quest log button now open wai's map with its quest log, instead of
+  the game's "Map & Quest Log". The map key (M) still opens wai's map.
+- The map is the window: nearly full screen, no frame. Its controls (continents, search, layers,
+  zoom, back to you) show only while your pointer is on it, as plain text and icons.
+- Click a zone to zoom onto it, double-click to zoom in, right-click to zoom out, Ctrl-click for a
+  waypoint. The quest card's Map button opens wai's map on the quest.
+
 ## 0.9.4-nightly.61 (2026-12-03)
 
 No restart needed: `/reload` is enough.

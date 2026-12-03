@@ -2,7 +2,7 @@
 -- with a hairline ring and a glyph (tools/bars_media.lua) that turns gold on hover; the tooltip names
 -- the panel and its key. Blizzard's micro buttons stay alive but parked (blizzard.lua): where one
 -- exists, ours is a secure "click" button that clicks it, so protected panels (the game menu) open
--- untainted; otherwise ours calls the panel's toggle. The map opens wai's own world map.
+-- untainted; otherwise ours calls the panel's toggle. The map and the quest log open wai's own world map.
 
 local _, ns = ...
 local E = ns.E
@@ -24,7 +24,8 @@ M.MICRO = {
         fallback = function() call(ToggleSpellBook, BOOKTYPE_SPELL or "spell") end },
     { key = "talents", label = "Talents", names = { "TalentMicroButton", "PlayerSpellsMicroButton" }, bind = "TOGGLETALENTS",
         fallback = function() call(ToggleTalentFrame) end },
-    { key = "quests", label = "Quest log", names = { "QuestLogMicroButton" }, bind = "TOGGLEQUESTLOG",
+    -- WaiQuestLogToggle exists when wai's map runs (it initialises before the bars): the quest log on it.
+    { key = "quests", label = "Quest log", names = { "WaiQuestLogToggle", "QuestLogMicroButton" }, bind = "TOGGLEQUESTLOG",
         fallback = function() call(ToggleQuestLog) end },
     { key = "social", label = "Social", names = { "SocialsMicroButton", "FriendsMicroButton" }, bind = "TOGGLESOCIAL",
         fallback = function() call(ToggleFriendsFrame) end },

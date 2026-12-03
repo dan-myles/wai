@@ -40,6 +40,8 @@ function Obj:IsObjectType(k) return self.kind == k end
 function Obj:GetName() return self.name end
 -- A key handler switches keyboard input on, as in the client.
 function Obj:SetScript(name, fn) self.scripts[name] = fn; if name == "OnUpdate" then W.updaters[self] = fn end; if fn and (name == "OnKeyDown" or name == "OnKeyUp") then self.keyboard = true end end
+function Obj:EnableMouse(on) self.mouseOn = on and true or false end
+function Obj:IsMouseEnabled() return self.mouseOn == true end
 function Obj:EnableKeyboard(on) self.keyboard = on and true or false end
 function Obj:IsKeyboardEnabled() return self.keyboard == true end
 function Obj:SetPropagateKeyboardInput(on) self.propagate = on and true or false end

@@ -555,7 +555,7 @@ table.sort(parts, function(a, b) return a.name < b.name end)
 -- listed: the ring is drawn round the minimap.
 local OWN = { Minimap = true, Ring = true, Player = true, Pet = true, PlayerCastbar = true, Target = true, TargetCastbar = true,
   Focus = true, FocusCastbar = true, Party = true, Boss = true, Buffs = true, Debuffs = true, VehicleExit = true,
-  StanceBar = true, PetBar = true, MicroBar = true, BagBar = true }
+  StanceBar = true, PetBar = true, MicroBar = true, BagBar = true, Meter = true }
 for i = 1, 8 do OWN["Bar" .. i] = true end
 -- Bars 5 and 6 own the screen's right edge (hidden until pointed at); the quest tracker still reaches
 -- it until its owner moves it in.

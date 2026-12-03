@@ -19,6 +19,7 @@ hud/core/      engine.lua (E: modules, profiles, events, combat queue, colours, 
 hud/worldmap/  wai's own world map window (not WorldMapFrame; see below)
 hud/gear/      the gear advisor: item scores and upgrade marks other parts draw (see below)
 hud/quests/    wai's own quest tracker (see below)
+hud/meter/     wai's own damage meter over C_DamageMeter (see below)
 hud/<part>/    one folder per part; <part>.xml lists its Lua files in load order (the TOC includes it)
 test/ui.lua    headless runner; test/wow.lua is the client stub; test/ui/<part>.lua is each part's suite
 ```
@@ -136,6 +137,25 @@ call is pcall'd and secret-checked.
 - No quest item buttons: secure buttons would make the tracker protected in combat. Items are used
   from the bags.
 
+## Damage meter (hud/meter/)
+
+wai's own meter over `C_DamageMeter` (the combat log is closed to addons; it's the data behind
+Blizzard's meter). `data.lua` reads sessions, sources and spells and owns the options; `window.lua`
+draws it on the `Meter` mover (bottom right, on the cluster's baseline).
+- Blizzard's meter is an Edit Mode system: it's never touched, only switched off with its own
+  `damageMeterEnabled` CVar. The player's value is kept in `WaiDB.hud.global.meterCVar` and put back
+  when the meter part or the UI is off.
+- Secret values (in combat: amounts, names, classes, GUIDs) only go to widgets: the bar's value and
+  max, `AbbreviateNumbers` text, class colours through `C_ClassColor`. Sources arrive ranked, so the
+  order needs no comparison; shares, the spell list and reports wait for plain numbers.
+- Motion is one OnUpdate on the holder that idles when nothing moves. Rows are keyed by who they
+  show (GUID, else name), so a new rank slides the same row; plain bars and numbers are eased by
+  the meter, secret bars by the client (`Enum.StatusBarInterpolation`), and secret rows (no key)
+  stay in place. `motion` off lands everything at once.
+- Controls only show on hover: the title opens the mode menu (`E.menu`), the right side the fights,
+  right-click the actions. Reports go out only on that click, only to the player's group (solo:
+  their own chat frame), never in combat.
+
 ## Inventory: Blizzard's HUD with the wai UI on
 
 Every Blizzard HUD system and always-on frame, what wai does with it and which part owns it.
@@ -168,7 +188,8 @@ Edit Mode systems (`Enum.EditModeSystem`, `EditModeManagerFrame.registeredSystem
 | ExtraAbilities: `ExtraAbilityContainer` (`ExtraActionBarFrame`, `ZoneAbilityFrame`) | Kept where Blizzard puts it: its bottom container lays it out from secure code, so pinning it would write into frames that code reads (taint); Forever's content barely uses it | none |
 | EncounterBar: `EncounterBar`, `PlayerPowerBarAlt` | Kept, same reason | none |
 | TalkingHeadFrame | Hide: stops listening (option: keep it, on a mover) | misc |
-| ArchaeologyBar, CooldownViewer, PersonalResourceDisplay, EncounterEvents, DamageMeter | Not on Forever's HUD; left to Blizzard if they appear | none |
+| DamageMeter | Replace (wai's meter; Blizzard's off through its `damageMeterEnabled` CVar, the player's value restored when wai's is off) | meter |
+| ArchaeologyBar, CooldownViewer, PersonalResourceDisplay, EncounterEvents | Not on Forever's HUD; left to Blizzard if they appear | none |
 
 Always-on frames outside Edit Mode:
 

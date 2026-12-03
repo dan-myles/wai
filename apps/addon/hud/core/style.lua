@@ -380,6 +380,116 @@ function E.vital(parent, size)
     return bar
 end
 
+-- A small popup menu for HUD parts (the theme's dropdown is a settings row; this is free-standing and
+-- square like the rest of the HUD). items: { text, icon, right, checked, color, header, onClick }; a
+-- `header` item is a goldDim caps label over a faded rule. One menu at a time: a click anywhere else
+-- (a transparent catcher under it, mouse only, never the keyboard) or on an item closes it.
+-- opts: { point, relativePoint, x, y, width }. Returns the menu frame.
+local menu, catcher
+function E.closeMenu()
+    if menu then menu:Hide() end
+    if catcher then catcher:Hide() end
+end
+
+function E.menuOpen() return menu ~= nil and menu:IsShown() end
+
+function E.menu(owner, items, opts)
+    opts = opts or {}
+    if not menu then
+        catcher = CreateFrame("Button", nil, UIParent)
+        catcher:SetAllPoints(UIParent)
+        catcher:SetFrameStrata("FULLSCREEN")
+        catcher:RegisterForClicks("AnyUp")
+        catcher:SetScript("OnClick", E.closeMenu)
+        catcher:Hide()
+        menu = CreateFrame("Frame", "WaiHudMenu", UIParent)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        E.panel(menu, "panel", C.lineStrong)
+        menu.rows = {}
+        menu:Hide()
+    end
+    local ROW, PAD = 20, 4
+    local width = opts.width or 150
+    for i, item in ipairs(items) do
+        local r = menu.rows[i]
+        if not r then
+            r = CreateFrame("Button", nil, menu)
+            r:SetHeight(ROW)
+            r:RegisterForClicks("LeftButtonUp")
+            r.wash = T.solid(r, "BACKGROUND", T.alpha(C.gold, 0.08))
+            r.wash:SetAllPoints()
+            r.wash:Hide()
+            r.mark = T.solid(r, "ARTWORK", C.goldSoft)
+            r.mark:SetWidth(2)
+            r.mark:SetPoint("TOPLEFT")
+            r.mark:SetPoint("BOTTOMLEFT")
+            r.icon = r:CreateTexture(nil, "ARTWORK")
+            r.icon:SetSize(14, 14)
+            r.icon:SetPoint("LEFT", 8, 0)
+            r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            r.text = E.text(r, "regular", 11, C.text)
+            r.right = E.text(r, "regular", 10, C.subtle)
+            r.right:SetPoint("RIGHT", -8, 0)
+            r.right:SetJustifyH("RIGHT")
+            r.label = E.text(r, "display", 9, C.goldDim)
+            r.label:SetPoint("BOTTOMLEFT", 8, 4)
+            r.rule = T.fadedLine(r, T.alpha(C.goldDim, 0.5))
+            r.rule:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
+            r.rule:SetPoint("RIGHT", -8, 0)
+            r:SetScript("OnEnter", function(self)
+                if self.item.header then return end
+                self.wash:Show()
+                self.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+            end)
+            r:SetScript("OnLeave", function(self)
+                self.wash:Hide()
+                local c = self.item.color or (self.item.checked and C.gold) or C.text
+                self.text:SetTextColor(c[1], c[2], c[3])
+            end)
+            r:SetScript("OnClick", ns.core.guard(function(self)
+                if self.item.header then return end
+                E.closeMenu()
+                if self.item.onClick then self.item.onClick() end
+            end))
+            menu.rows[i] = r
+        end
+        r.item = item
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 1, -PAD - (i - 1) * ROW)
+        r:SetPoint("TOPRIGHT", -1, -PAD - (i - 1) * ROW)
+        r.label:SetShown(item.header ~= nil)
+        r.rule:SetShown(item.header ~= nil)
+        r.text:SetShown(not item.header)
+        r.right:SetShown(not item.header and item.right ~= nil)
+        r.mark:SetShown(item.checked == true)
+        r.icon:SetShown(not item.header and item.icon ~= nil)
+        r.wash:Hide()
+        r:EnableMouse(not item.header)
+        if item.header then
+            r.label:SetText(item.header:upper())
+        else
+            local c = item.color or (item.checked and C.gold) or C.text
+            r.text:SetTextColor(c[1], c[2], c[3])
+            r.text:SetText(item.text)
+            r.right:SetText(item.right or "")
+            r.text:ClearAllPoints()
+            r.text:SetPoint("LEFT", item.icon and 28 or 10, 0)
+            r.text:SetPoint("RIGHT", item.right and r.right or r, item.right and "LEFT" or "RIGHT", -8, 0)
+            if item.icon then r.icon:SetTexture(item.icon) end
+        end
+        r:Show()
+    end
+    for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
+    menu:SetSize(width, #items * ROW + PAD * 2)
+    menu:ClearAllPoints()
+    menu:SetPoint(opts.point or "TOPLEFT", owner, opts.relativePoint or "BOTTOMLEFT", opts.x or 0, opts.y or -4)
+    menu:SetClampedToScreen(true)
+    menu.owner = owner
+    catcher:Show()
+    menu:Show()
+    return menu
+end
+
 -- Puts wai's bevelled frame (tools/hud_art.lua) on a T.portrait, in place of the flat ring.
 function E.frame(portrait, color)
     color = color or C.goldSoft

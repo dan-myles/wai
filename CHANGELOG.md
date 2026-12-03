@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.4-nightly.45 (2026-12-03)
+
+**Restart the game client fully**: the damage meter is new files, which the game only picks up at
+launch.
+
+- wai's own damage meter replaces the game's (wai UI → Damage meter). At rest it's just a quiet
+  title over a thin gold rule and one line per player: rank, name, amount and per second over a
+  thin class-coloured bar. Bars glide to their new length, numbers count up, players slide to their
+  new rank, newcomers fade in, and the meter comes up when a fight starts and fades a while after
+  (pointing at it brings it back).
+- Point at it for its controls: click the title for damage, DPS, healing, HPS, absorbs, damage
+  taken, avoidable damage, enemy damage taken, interrupts, dispels or deaths; click the fight on the
+  right for the current fight, overall or one of the last ten. Click a player for their spells
+  (hover shows the top six; deaths show the last hits); right-click to report to your group, reset
+  or open its options. You always keep a bar, even below the ones shown.
+- The game hides names and numbers until a fight ends: the meter still fills its bars then, and
+  shares, spells and reports come back once it's over. The game's own meter is switched off while
+  wai's runs and comes back as you had it if you turn wai's off.
+
 ## 0.9.4-nightly.44 (2026-12-03)
 
 No restart needed: `/reload` is enough.

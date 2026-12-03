@@ -22,6 +22,7 @@ local ABOUT = {
     skins = "Blizzard's windows in wai's look.",
     gear = "Upgrade marks for your class, spec and level.",
     quests = "wai's quest tracker.",
+    meter = "Damage, healing and more, from the game's own combat data.",
     misc = "Loot, rolls, alerts, timers and smaller pieces.",
 }
 

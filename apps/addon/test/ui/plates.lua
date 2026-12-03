@@ -24,6 +24,53 @@ return {
       SetNamePlateSize = function(w, h) W.plateSize = { w, h } end,
     }
     _G.C_NamePlateManager = { SetNamePlateSimplified = function(unit, on) W.simplified[unit] = on end }
+    -- The aura container (stubbed by the auras suite) learns the client's filter tokens: PLAYER is
+    -- the caster, CROWD_CONTROL and BIG_DEFENSIVE come from flags on the test aura, and candidate
+    -- filters narrow by source. It fills buttons from secret fields our Lua never sees.
+    local base = W.templates.CustomAuraContainerTemplate
+    local function passes(a, filter, cand)
+      local helpful = a.isHelpful ~= false
+      if filter:find("HELPFUL") and not helpful then return false end
+      if filter:find("HARMFUL") and helpful then return false end
+      if filter:find("PLAYER") and a.sourceUnit ~= "player" then return false end
+      if filter:find("CROWD_CONTROL") and not a.cc then return false end
+      if filter:find("BIG_DEFENSIVE") and not a.defensive then return false end
+      if cand and cand.isFromPlayerOrPlayerPet == false and a.sourceUnit == "player" then return false end
+      return true
+    end
+    W.templates.CustomAuraContainerTemplate = function(c)
+      base(c)
+      local parent = c:GetParent()
+      if not (parent and parent.plate) then return end
+      c.UpdateAllAuras = function(self)
+        for _, g in pairs(self.groups) do
+          local n = 0
+          for _, a in ipairs(W.auras[self.unit] or {}) do
+            if n < g.opts.maxFrameCount and passes(a, g.filter, g.opts.candidateFilters) then
+              n = n + 1
+              local b = g.buttons[n]
+              if not b then
+                b = W.new("Button", self)
+                b.dispel = {}
+                b.SetIcon = function(btn, tex) btn.iconTex = tex end
+                b.SetDurationCooldown = function(btn, cd) btn.cd = cd end
+                b.SetApplicationCount = function(btn, fs) btn.countFs = fs end
+                b.SetMouseClickEnabled = function() end
+                b.SetMouseMotionEnabled = function() end
+                b.AddDispelTypeTexture = function(btn, tex, opts) btn.dispel[#btn.dispel + 1] = { tex, opts } end
+                g.opts.initializeFrame(b)
+                g.buttons[n] = b
+              end
+              if b.iconTex then b.iconTex:SetTexture(a.icon) end
+              local stacks = W.reveal(a.applications) or 0
+              if b.countFs then b.countFs:SetText(stacks > 1 and tostring(stacks) or "") end
+              b:Show()
+            end
+          end
+          for i = n + 1, #g.buttons do g.buttons[i]:Hide() end
+        end
+      end
+    end
     -- The player's own nameplate CVars before wai touches them.
     W.cvars = W.cvars or {}
     for k, v in pairs({
@@ -117,23 +164,6 @@ return {
     })
     W.tooltips = {}
     stub(_G, "C_TooltipInfo", { GetUnit = function(u) return W.tooltips[u] end })
-    local DISPEL = { Magic = 1, Curse = 2, Disease = 3, Poison = 4 }
-    stub(C_UnitAuras, "GetAuraDispelTypeColor", function(unit, id, curve)
-      local a = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
-      local c = a and curve:Evaluate(DISPEL[a.dispelName] or 0)
-      if c then return { GetRGBA = function() return c.r, c.g, c.b, c.a end } end
-    end)
-    W.auraDurations = {}
-    stub(C_UnitAuras, "GetAuraDuration", function(_, id) return W.auraDurations[id] end)
-    -- Filters like the client's: HARMFUL/HELPFUL by kind, PLAYER by caster.
-    stub(C_UnitAuras, "IsAuraFilteredOutByInstanceID", function(unit, id, filter)
-      local a = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
-      if not a then return true end
-      local helpful = a.isHelpful ~= false
-      if filter:find("HARMFUL") and helpful then return true end
-      if filter:find("HELPFUL") and not helpful then return true end
-      return filter:find("PLAYER") ~= nil and a.sourceUnit ~= "player"
-    end)
     stub(W.Obj, "SetAlphaFromBoolean", function(self, b, yes, no) self.alpha = reveal(b) and (yes or 1) or (no or 0); self.fromBoolean = true end)
     stub(W.Obj, "SetVertexColorFromBoolean", function(self, b, yes, no)
       local c = reveal(b) and yes or no
@@ -177,9 +207,11 @@ return {
       W.fire("NAME_PLATE_UNIT_REMOVED", token)
       W.plates[token] = nil
     end
-    local function shownIcons(f)
+    local function shown(c)
       local n = 0
-      for _, icon in ipairs(f.icons) do if icon:IsShown() then n = n + 1 end end
+      for _, g in pairs(c.groups) do
+        for _, b in ipairs(g.buttons) do if b:IsShown() then n = n + 1 end end
+      end
       return n
     end
 
@@ -441,64 +473,64 @@ return {
       W.units.nameplate1.cast = nil
       W.fire("UNIT_SPELLCAST_STOP", "nameplate1")
 
-      -- Debuffs ---------------------------------------------------------------------------------------
+      -- Auras: the client's own containers, never a Lua read ------------------------------------
+      local reads = 0
+      for _, k in ipairs({ "GetAuraDataByIndex", "GetUnitAuras", "GetAuraSlots", "GetAuraDataBySlot", "GetAuraDataByAuraInstanceID" }) do
+        local fn = C_UnitAuras[k]
+        stub(C_UnitAuras, k, function(...) reads = reads + 1; return fn(...) end)
+      end
+      t.ok(not f1:IsEventRegistered("UNIT_AURA"), "no UNIT_AURA handler: the container listens itself")
+      local mine, major = f1.rows.debuffs, f1.rows.major
+      t.ok(mine and major, "a debuff row and a CC/defensives row")
+      t.eq(mine.unit, "nameplate1", "pointed at the plate's unit")
+      t.ok(mine.enabled and mine:IsShown(), "enabled")
+      t.eq(mine.groups.mine.filter, "HARMFUL|PLAYER", "only my debuffs")
+      t.eq(major.groups.cc.filter, "HARMFUL|CROWD_CONTROL", "crowd control")
+      t.eq(major.groups.cc.opts.candidateFilters.isFromPlayerOrPlayerPet, false, "others' CC (mine is in my row)")
+      t.eq(major.groups.defensive.filter, "HELPFUL|BIG_DEFENSIVE", "big defensives")
+      t.eq(select(2, major:GetPoint(1)), f1.health, "left of the bars")
+      -- Every field the client would hide in combat is secret here.
+      local S = W.secret
       W.auras.nameplate1 = {
-        { name = "Serpent Sting", icon = 132204, isHelpful = false, sourceUnit = "player", auraInstanceID = 101, duration = 15, expirationTime = W.now + 12, dispelName = "Poison" },
-        { name = "Sunder Armor", icon = 132363, isHelpful = false, sourceUnit = "party1", auraInstanceID = 102, duration = 30, expirationTime = W.now + 20, applications = 3 },
-        { name = "Bloodlust", icon = 136012, isHelpful = true, sourceUnit = "nameplate1", auraInstanceID = 103, dispelName = "Magic" },
+        { name = "Serpent Sting", icon = 132204, isHelpful = false, sourceUnit = "player", auraInstanceID = 101, duration = S(15), expirationTime = S(W.now + 12), dispelName = S("Poison"), applications = S(0) },
+        { name = "Sunder Armor", icon = 132363, isHelpful = false, sourceUnit = "party1", auraInstanceID = 102, duration = S(30), expirationTime = S(W.now + 20), applications = S(3) },
+        { name = "Polymorph", icon = 136071, isHelpful = false, sourceUnit = "party2", auraInstanceID = 103, cc = true, duration = S(20), expirationTime = S(W.now + 9), applications = S(0) },
+        { name = "Divine Shield", icon = 135896, isHelpful = true, sourceUnit = "nameplate1", auraInstanceID = 104, defensive = true, duration = S(12), expirationTime = S(W.now + 8), applications = S(0) },
+        { name = "Bloodlust", icon = 136012, isHelpful = true, sourceUnit = "nameplate1", auraInstanceID = 105, dispelName = S("Magic"), applications = S(0) },
       }
       W.fire("UNIT_AURA", "nameplate1", { isFullUpdate = true })
-      t.eq(shownIcons(f1), 1, "only my debuff")
-      local icon = f1.icons[1]
-      t.eq(icon.icon.texture, 132204, "debuff icon")
-      t.eq(icon.cooldown.cooldown[2], 15, "swirl from the aura times")
-      same(icon.border.edges[1].color, E.colors.debuff.Poison, "poison border via the dispel curve")
-      t.ok(icon:GetWidth() > icon:GetHeight(), "icons are a little wide")
+      t.eq(reads, 0, "plates never read aura data (secret while tainted)")
+      mine:UpdateAllAuras()
+      major:UpdateAllAuras()
+      local b = mine.groups.mine.buttons[1]
+      t.eq(shown(mine), 1, "my sting only")
+      t.eq(b.iconTex:GetTexture(), 132204, "the sting's icon, set by the client")
+      t.ok(b:GetWidth() > b:GetHeight(), "debuff icons are a little wide")
+      t.eq(b.cd:GetObjectType(), "Cooldown", "swipe and countdown on the client's cooldown")
+      t.ok(not b:IsMouseEnabled(), "clicks go through to the plate")
+      t.ok(b.dispel[1] and b.dispel[1][2].customDispelColorCurve, "border in the dispel type's colour, by the client")
+      t.eq(major.groups.cc.buttons[1].iconTex:GetTexture(), 136071, "someone's sheep, large")
+      t.eq(major.groups.cc.buttons[1]:GetWidth(), db.major.size, "major size")
+      t.eq(major.groups.defensive.buttons[1].iconTex:GetTexture(), 135896, "bubble in the defensives group")
+      same(major.groups.defensive.buttons[1].waiBorder.edges[1].color, C.gold, "defensives in gold")
 
       t.ok(E.set("plates.debuffs.onlyMine", false), "everyone's debuffs")
-      t.eq(shownIcons(f1), 2, "both debuffs")
-      t.eq(f1.icons[2].count.text, "3", "stacks")
-
-      -- Incremental updates
-      local scans, scan = 0, f1.ScanAuras
-      f1.ScanAuras = function(...) scans = scans + 1; return scan(...) end
-      W.auraDurations[101] = { aura = 101 }
-      W.fire("UNIT_AURA", "nameplate1", { updatedAuraInstanceIDs = { 101 } })
-      t.eq(scans, 0, "an update to a shown aura doesn't rescan")
-      t.eq(icon.cooldown.durationObject, W.auraDurations[101], "it refreshes in place from the duration object")
-      W.fire("UNIT_AURA", "nameplate1", { removedAuraInstanceIDs = { 999 } })
-      t.eq(scans, 0, "removing an aura we don't show is ignored")
-      table.remove(W.auras.nameplate1, 1)
-      W.fire("UNIT_AURA", "nameplate1", { removedAuraInstanceIDs = { 101 } })
-      t.eq(scans, 1, "removing a shown aura rescans")
-      t.eq(shownIcons(f1), 1, "one left")
-      f1.ScanAuras = scan
-
-      -- Added auras only rescan when they pass the filter
-      E.set("plates.debuffs.onlyMine", true)
-      f1.ScanAuras = function(...) scans = scans + 1; return scan(...) end
-      scans = 0
-      local rend = { name = "Rend", icon = 132155, isHelpful = false, sourceUnit = "party2", auraInstanceID = 104 }
-      table.insert(W.auras.nameplate1, rend)
-      W.fire("UNIT_AURA", "nameplate1", { addedAuras = { rend } })
-      t.eq(scans, 0, "someone else's new debuff is ignored with only-mine on")
-      local mark = { name = "Hunter's Mark", icon = 132212, isHelpful = false, sourceUnit = "player", auraInstanceID = 105 }
-      table.insert(W.auras.nameplate1, mark)
-      W.fire("UNIT_AURA", "nameplate1", { addedAuras = { mark } })
-      t.eq(scans, 1, "my new debuff rescans")
-      t.eq(shownIcons(f1), 1, "and shows")
-      t.eq(f1.icons[1].icon.texture, 132212, "it's the mark")
-      f1.ScanAuras = scan
-      table.remove(W.auras.nameplate1)
-      table.remove(W.auras.nameplate1)
-      E.set("plates.debuffs.onlyMine", false)
-
+      local mine2 = f1.rows.debuffs
+      t.ok(mine2 ~= mine and not mine.enabled, "a style change builds a fresh container, the old one stops")
+      t.eq(mine2.groups.mine.filter, "HARMFUL", "every debuff")
+      t.eq(f1.rows.major.groups.cc.opts.candidateFilters, nil, "all CC once my row shows everything")
+      mine2:UpdateAllAuras()
+      t.eq(mine2.groups.mine.buttons[2].countFs:GetText(), "3", "stacks from the client")
       t.ok(E.set("plates.debuffs.buffs", true), "enemy buffs")
-      t.eq(shownIcons(f1), 2, "buff joins the row")
-      same(f1.icons[2].border.edges[1].color, E.colors.debuff.Magic, "purgeable buff in blue")
+      local g = f1.rows.debuffs.groups.buffs
+      t.eq(g and g.filter, "HELPFUL", "buff group after the debuffs")
+      t.eq(g.opts.layout.layoutIndex, 2, "after them")
       E.set("plates.debuffs.buffs", false)
       E.set("plates.debuffs.onlyMine", true)
-      t.eq(shownIcons(f1), 0, "none of mine left")
+      t.ok(E.set("plates.major.enabled", false), "CC row off")
+      t.eq(f1.rows.major, nil, "gone")
+      E.set("plates.major.enabled", true)
+      t.eq(reads, 0, "still no reads")
       W.auras.nameplate1 = nil
 
       -- Options re-apply to plates on screen ----------------------------------------------------------

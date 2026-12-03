@@ -1,11 +1,11 @@
 -- Nameplates: wai's own plate on top of every Blizzard nameplate, in the HUD's language (DESIGN.md):
 -- a dark slate health bar with a hairline border and a faint sheen, Friz names with the wai shadow,
--- a soft gold glow on the target, a cast bar under it and your own debuffs above.
+-- a soft gold glow on the target, a cast bar under it, your own debuffs above and crowd control and defensives large on the left.
 --
 -- Blizzard still owns the plate frames: it pools them and places them in the world. We build one
 -- frame per Blizzard plate the first time we see it and reuse it for every unit that plate shows,
--- so ours pool with theirs. Everything updates from events; the only OnUpdates are a cast bar
--- without duration objects and one module-wide mouseover watcher.
+-- so ours pool with theirs. Everything updates from events, and auras from the client's own containers; the only OnUpdates
+-- are a cast bar without duration objects and one module-wide mouseover watcher.
 --
 -- Files, in load order: plates.lua (this: the module, its options, shared helpers), filters.lua
 -- (colours, curves, style filters, quest mobs), plate.lua (the frame), cast.lua, auras.lua and
@@ -28,6 +28,7 @@ local M = E.module("plates", {
         name = { size = 10, level = true },
         cast = { enabled = true, height = 9, textSize = 8 },
         debuffs = { enabled = true, onlyMine = true, size = 20, count = 5, position = "above", buffs = false },
+        major = { enabled = true, size = 24, count = 2 },
         target = { glow = true, arrows = false },
         threat = { mode = "off" },
         friendly = { players = true, npcs = true },
@@ -93,6 +94,11 @@ local M = E.module("plates", {
             { key = "debuffs.count", type = "range", min = 1, max = 10, step = 1, label = "Most icons" },
             { key = "debuffs.position", type = "select", values = { { "above", "Above" }, { "below", "Below" } }, label = "Position", hint = "Above the name or under the cast bar" },
             { key = "debuffs.buffs", type = "toggle", label = "Enemy buffs", hint = "Also show buffs on enemies; blue borders are magic you can purge or steal" },
+        } },
+        { title = "Crowd control & defensives", rows = {
+            { key = "major.enabled", type = "toggle", label = "Show CC and defensives", hint = "Larger icons left of the bars: crowd control from others, then big defensives and immunities (gold)" },
+            { key = "major.size", type = "range", min = 14, max = 44, step = 1, label = "Icon size" },
+            { key = "major.count", type = "range", min = 1, max = 4, step = 1, label = "Most of each" },
         } },
         { title = "Friendly", rows = {
             { key = "friendly.players", type = "toggle", label = "Names only for friendly players", hint = "Class-coloured names, no bars" },

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.4-nightly.55 (2026-12-03)
+
+`/reload` is enough.
+
+- **Nameplate auras no longer flood chat**: plates stopped reading aura data from addon code (which
+  Forever forbids in combat: "Auras cannot be accessed when secret while tainted") and now use the
+  game's own aura containers. Your debuffs (stings, DoTs, your CC) show on every plate with the
+  game's countdown, swipe, stacks and dispel-type border, in combat too.
+- **Crowd control and defensives on plates**: larger icons left of the bars for CC someone else put
+  on the unit (a sheep you shouldn't break) and big defensives and immunities in gold. Options under
+  Nameplates > Crowd control & defensives.
+- Plate auras cost no addon code per aura change any more.
+
 ## 0.9.4-nightly.54 (2026-12-03)
 
 No restart needed: `/reload` is enough.

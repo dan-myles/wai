@@ -14,7 +14,6 @@ local EVENTS = {
     UNIT_NAME_UPDATE = "Refresh", UNIT_FACTION = "Refresh",
     UNIT_FLAGS = "Color", UNIT_THREAT_LIST_UPDATE = "Color",
     UNIT_LEVEL = "Level", UNIT_CLASSIFICATION_CHANGED = "Level",
-    UNIT_AURA = "Auras",
     UNIT_SPELLCAST_START = "CastStart", UNIT_SPELLCAST_DELAYED = "CastStart",
     UNIT_SPELLCAST_CHANNEL_START = "CastStart", UNIT_SPELLCAST_CHANNEL_UPDATE = "CastStart",
     UNIT_SPELLCAST_STOP = "CastStop", UNIT_SPELLCAST_CHANNEL_STOP = "CastStop", UNIT_SPELLCAST_FAILED = "CastStop",
@@ -275,6 +274,8 @@ end
 
 function M:Initialize()
     self.watch = CreateFrame("Frame")
+    -- Plate auras are native containers (auras.lua); load them now, while out of combat.
+    M.loadAuras()
     E.on("NAME_PLATE_CREATED", function(_, plate) if plate then M:Build(plate) end end)
     E.on("NAME_PLATE_UNIT_ADDED", function(_, unit) M:Add(unit) end)
     E.on("NAME_PLATE_UNIT_REMOVED", function(_, unit) M:Remove(unit) end)

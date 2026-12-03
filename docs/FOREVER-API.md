@@ -80,11 +80,17 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
 ## Auras
 
 - `C_Secrets.ShouldAurasBeSecret()`; `UNIT_AURA_BLOCKED` fires when hidden.
+- **Reading aura data from addon code errors in combat**: `GetAuraDataByIndex()` (and the other
+  getters) raise "Auras cannot be accessed when secret while tainted". Display auras through the
+  native `AuraContainer` instead (below): the client picks, sorts and fills every button. Plates use
+  one per Blizzard plate and re-point it with `SetUnit("nameplateN")`; creating containers and
+  `SetUnit` work in combat, `LoadAddOn("Blizzard_AuraContainer")` is done at login.
 - Scan: `local slots = { C_UnitAuras.GetAuraSlots(unit, filter, max) }` (index 1 is the continuation token; data from 2)
   then `C_UnitAuras.GetAuraDataBySlot(unit, slot)`. Or `C_UnitAuras.GetUnitAuras(unit, "HARMFUL", max, Enum.UnitAuraSortRule.Expiration)`.
 - `UNIT_AURA` updateInfo: `isFullUpdate`, `addedAuras`, `updatedAuraInstanceIDs`, `removedAuraInstanceIDs`.
 - Filter test: `not C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, id, "HARMFUL|PLAYER")`. Filters: `HELPFUL`, `HELPFUL|PLAYER`,
-  `HELPFUL|RAID`, `HARMFUL`, `HARMFUL|PLAYER`, `HARMFUL|RAID`, `HARMFUL|RAID_PLAYER_DISPELLABLE`, `HARMFUL|CROWD_CONTROL`.
+  `HELPFUL|RAID`, `HARMFUL`, `HARMFUL|PLAYER`, `HARMFUL|RAID`, `HARMFUL|RAID_PLAYER_DISPELLABLE`, `HARMFUL|CROWD_CONTROL`,
+  `HARMFUL|IMPORTANT`, `HELPFUL|BIG_DEFENSIVE` (immunities and major defensives, any unit).
 - Secret fields: `applications`, `dispelName`, `canActivePlayerDispel`, `duration`, `expirationTime`, `points`, `isDebuff`.
   Readable: `isHelpful`, `isHarmful`, `isRaid`, `isFromPlayerOrPlayerPet`, `isNameplateOnly`, `icon`, `spellId`, `auraInstanceID`.
 - Swirl: `cd:SetCooldownFromDurationObject(C_UnitAuras.GetAuraDuration(unit, id))`; countdown numbers via `cd:SetHideCountdownNumbers(false)`.
@@ -92,7 +98,11 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
 - Dispel colour: step colour curve keyed 0 none, 1 Magic, 2 Curse, 3 Disease, 4 Poison, 5 Bleed;
   `C_UnitAuras.GetAuraDispelTypeColor(unit, id, curve):GetRGBA()`.
 - Blizzard's native container: `C_AddOns.LoadAddOn("Blizzard_AuraContainer")`, `CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")`,
-  `SetUnit`, `AddAuraGroup(key, filter, { maxFrameCount, sortMethod, sortDirection, layout, initializeFrame })`, `SetEnabled(true)`.
+  `SetUnit`, `AddAuraGroup(key, filter, { maxFrameCount, sortMethod, sortDirection, layout, initializeFrame, candidateFilters })`, `SetEnabled(true)`.
+  `candidateFilters` narrows a group by readable flags: `{ isFromPlayerOrPlayerPet = false }`, `{ isBossAura = true }`,
+  `{ includeSpellIDs = {...} }`. Several groups share one container's flow in `layout.layoutIndex` order.
+  AuraButtons are access-restricted right after `initializeFrame` returns: style them there (size, mouse,
+  icon/cooldown/count regions, `AddDispelTypeTexture`), and build a new container to restyle.
 - Player buffs: nobody uses `SecureAuraHeaderTemplate`; `BuffFrame` / `DebuffFrame` exist (retail style).
 
 ## Nameplates

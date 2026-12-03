@@ -1,222 +1,243 @@
--- Debuffs on the plate: by default only yours, as a centred row of slightly wide icons above the
--- name, with the client's countdown numbers, stacks and a border in the debuff type's colour.
--- UNIT_AURA's updateInfo keeps it incremental: auras we don't show are ignored, timers on shown
--- ones refresh in place, and only adds/removes that matter rescan.
+-- Auras on the plate, on Blizzard's native AuraContainer (Blizzard_AuraContainer). The client picks,
+-- sorts and fills every icon itself: icon, stacks, swipe, countdown numbers and the dispel-type
+-- border all come from aura data that is secret in combat on Forever, and none of it passes
+-- through our Lua. Reading auras from addon code is what floods chat with "Auras cannot be
+-- accessed when secret while tainted"; this path never reads one. It also costs no Lua at all per
+-- UNIT_AURA: the container listens for itself.
+--
+-- Two rows per plate:
+-- - debuffs: yours by default (DoTs, stings, your CC), above the name, plus purgeable enemy buffs
+--   when that's on. Slightly wide icons so the row reads as a band.
+-- - major: what changes a fight, larger, left of the bars (BigDebuffs-style): crowd control from
+--   anyone else, then big defensives and immunities.
+--
+-- AuraButtons snapshot their look in initializeFrame (the client restricts them right after), so
+-- a style change builds fresh containers; containers can't be destroyed, old ones stop listening.
 
 local _, ns = ...
 local E = ns.E
-local C = E.C
+local T, C = E.T, E.C
 local M = E.modules.plates
 local P = M.Plate
-local secret, plain, ask, try = M.secret, M.plain, M.ask, M.try
 local GAP = M.GAP
 
-local BUFFS = 3 -- enemy buffs shown after the debuffs, when that's on
+local BUFFS = 3 -- enemy buffs shown after your debuffs, when that's on
+local SPACING = 2
+
+local function call(obj, method, ...)
+    local fn = obj and obj[method]
+    if type(fn) ~= "function" then return false end
+    return pcall(fn, obj, ...)
+end
+
+-- The container is a load-on-demand Blizzard addon. LoadAddOn isn't documented as combat-safe;
+-- Initialize loads it at login, so a plate built in combat before that just waits for Layout.
+function M.loadAuras()
+    if not (C_AddOns and C_AddOns.LoadAddOn) then return false end
+    if C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then return true end
+    if InCombatLockdown() then return false end
+    pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
+    return true
+end
+
+-- What each row shows, from the options: { size, wide, groups = { { key, filter, max, ... } } }.
+local function rows()
+    local db = M.db
+    local out = {}
+    local d = db.debuffs
+    if d.enabled then
+        local groups = { { key = "mine", filter = d.onlyMine and "HARMFUL|PLAYER" or "HARMFUL", max = d.count } }
+        if d.buffs then groups[2] = { key = "buffs", filter = "HELPFUL", max = BUFFS, helpful = true } end
+        out.debuffs = { size = d.size, wide = true, groups = groups }
+    end
+    local m = db.major
+    if m.enabled then
+        -- With only-mine debuffs on, your own CC is already in your row; this one shows the rest.
+        local others = d.enabled and d.onlyMine
+        out.major = { size = m.size, groups = {
+            { key = "cc", filter = "HARMFUL|CROWD_CONTROL", max = m.count, candidates = others and { isFromPlayerOrPlayerPet = false } or nil },
+            { key = "defensive", filter = "HELPFUL|BIG_DEFENSIVE", max = m.count, helpful = true, gold = true },
+        } }
+    end
+    return out
+end
+
+-- Everything a button snapshots; containers are rebuilt only when this changes.
+local function signature()
+    local d, m = M.db.debuffs, M.db.major
+    return table.concat({
+        tostring(d.enabled), tostring(d.onlyMine), d.size, d.count, tostring(d.buffs),
+        tostring(m.enabled), m.size, m.count,
+    }, ";")
+end
 
 function M.CreateAuras(f)
-    f.auras = CreateFrame("Frame", nil, f)
-    f.auras:SetSize(1, 1)
-    f.auras:SetFrameLevel(f:GetFrameLevel() + 4)
-    f.icons = {}
-    f.live = {} -- auraInstanceID -> icon
+    f.rows = {}
 end
 
-local function filter()
-    return M.db.debuffs.onlyMine and "HARMFUL|PLAYER" or "HARMFUL"
+local function height(row)
+    if row.wide then return math.floor(row.size * 0.78 + 0.5) end
+    return row.size
 end
 
-function P:LayoutAuras()
-    local db = M.db
-    local a = self.auras
-    a:ClearAllPoints()
-    if db.debuffs.position == "below" then
-        a:SetPoint("TOP", self.health, "BOTTOM", 0, -(GAP * 2 + db.cast.height))
-    else
-        a:SetPoint("BOTTOM", self.health, "TOP", 0, db.name.size + GAP * 2)
-    end
-    for _, icon in ipairs(self.icons) do self:SizeIcon(icon) end
-    self:PlaceIcons()
-end
+-- Styles one AuraButton as the container makes it. Mouse stays off so clicks reach the plate.
+local function style(button, row, group)
+    local w, h = row.size, height(row)
+    button:SetSize(w, h)
+    call(button, "EnableMouse", false)
+    call(button, "SetMouseClickEnabled", false)
+    call(button, "SetMouseMotionEnabled", false)
 
--- Icons are a little wider than tall, so a row of them reads as a band over the name.
-function P:SizeIcon(icon)
-    local w = M.db.debuffs.size
-    if icon.size == w then return end
-    icon.size = w
-    local h = math.floor(w * 0.78 + 0.5)
-    icon:SetSize(w, h)
+    local border = E.border(button, group.gold and C.gold or C.line, C.inset)
+    button.waiBorder = border
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", T.px(), -T.px())
+    icon:SetPoint("BOTTOMRIGHT", -T.px(), T.px())
     local crop = 0.42 * h / w
-    icon.icon:SetTexCoord(0.08, 0.92, 0.5 - crop, 0.5 + crop)
-    E.cooldownText(icon.cooldown, math.max(8, math.floor(h * 0.55)))
-end
+    icon:SetTexCoord(0.08, 0.92, 0.5 - crop, 0.5 + crop)
+    call(button, "SetIcon", icon)
+    button.waiIcon = icon
 
-function P:Icon(i)
-    local icon = self.icons[i]
-    if icon then return icon end
-    icon = E.icon(self.auras, M.db.debuffs.size)
-    icon.timer:Hide()
-    if icon.EnableMouse then icon:EnableMouse(false) end
-    self:SizeIcon(icon)
-    self.icons[i] = icon
-    return icon
-end
+    -- The client's countdown numbers on the icon (they take secret times; ours couldn't).
+    local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    cd:SetAllPoints(icon)
+    call(cd, "SetDrawEdge", false)
+    call(cd, "SetSwipeColor", 0, 0, 0, 0.55)
+    call(cd, "SetUseAuraDisplayTime", true)
+    E.cooldownText(cd, math.max(8, math.floor(h * 0.55)))
+    call(button, "SetDurationCooldown", cd)
+    button.waiCooldown = cd
 
-function P:PlaceIcons()
-    local db = M.db.debuffs
-    local n = 0
-    for _, icon in ipairs(self.icons) do
-        if icon:IsShown() then n = n + 1 end
+    local top = CreateFrame("Frame", nil, button)
+    top:SetAllPoints()
+    top:SetFrameLevel((button:GetFrameLevel() or 1) + 3)
+    local count = E.text(top, "display", math.max(8, math.floor(h * 0.5)), C.text, { outline = true, layer = "OVERLAY" })
+    count:SetPoint("BOTTOMRIGHT", 1, 0)
+    count:SetJustifyH("RIGHT")
+    call(button, "SetApplicationCount", count)
+    button.waiCount = count
+
+    -- Debuffs take their dispel type's colour; enemy buffs only when purgeable (magic).
+    local kind = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+    local k = not group.gold and kind and M.dispelCurve(group.helpful and "buff" or "debuff")
+    if not k then return end
+    for _, edge in ipairs(border.edges) do
+        call(button, "AddDispelTypeTexture", edge, {
+            style = kind.PreserveAsset, showWhenHarmful = not group.helpful, showWhenHelpful = group.helpful or false,
+            showWithoutDispelType = not group.helpful, customDispelColorCurve = k,
+        })
     end
-    local w, gap = db.size, 2
-    local x = -(n * w + (n - 1) * gap) / 2
-    local point, rel = "BOTTOMLEFT", "BOTTOM"
-    if db.position == "below" then point, rel = "TOPLEFT", "TOP" end
-    for _, icon in ipairs(self.icons) do
-        if icon:IsShown() then
-            icon:ClearAllPoints()
-            icon:SetPoint(point, self.auras, rel, x, 0)
-            x = x + w + gap
+end
+
+local function sorting()
+    local S, D = AuraContainerSortMethod, AuraContainerSortDirection
+    if not (S and D) then return nil, nil end
+    return S.Expiration or S.Default, D.Normal
+end
+
+-- One row's container: its groups in order, flowing away from `anchor` ("BOTTOMLEFT"...).
+local function build(f, row, anchor, grow)
+    if not M.loadAuras() then return nil end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, f, "CustomAuraContainerTemplate")
+    if not ok or not c or type(c.AddAuraGroup) ~= "function" or type(c.SetUnit) ~= "function" then return nil end
+    c:SetFrameLevel(f:GetFrameLevel() + 4)
+    local w, h = row.size, height(row)
+    local per = 0
+    for _, g in ipairs(row.groups) do per = per + g.max end
+    c:SetSize(per * w + (per - 1) * SPACING, h)
+    local A = AnchorUtil
+    if A and A.FlowLayoutAxis and A.FlowDirection then
+        call(c, "SetFlowLayoutAxis", A.FlowLayoutAxis.Horizontal)
+        call(c, "SetFlowLayoutAnchorPoint", anchor)
+        call(c, "SetFlowLayoutGrowthDirection", grow == "LEFT" and A.FlowDirection.Left or A.FlowDirection.Right,
+            anchor:find("^TOP") and A.FlowDirection.Down or A.FlowDirection.Up)
+        -- One pixel of slack: the client wraps on a strict comparison of summed float sizes.
+        call(c, "SetFlowLayoutMaximumLineSize", per * w + (per - 1) * SPACING + T.px())
+    end
+    local method, direction = sorting()
+    for i, g in ipairs(row.groups) do
+        local opts = {
+            maxFrameCount = g.max, sortMethod = method, sortDirection = direction,
+            initializeFrame = function(button) ns.core.guard(style)(button, row, g) end,
+            layout = {
+                elementSpacing = SPACING, lineSpacing = SPACING, groupSpacing = SPACING, groupLineSpacing = SPACING,
+                forceNewLine = false, elementWidth = w, elementHeight = h, layoutIndex = i,
+            },
+            candidateFilters = g.candidates,
+        }
+        -- A client that doesn't know a candidate filter still gets the group, unfiltered.
+        if not call(c, "AddAuraGroup", g.key, g.filter, opts) then
+            opts.candidateFilters = nil
+            call(c, "AddAuraGroup", g.key, g.filter, opts)
         end
     end
+    c:Hide()
+    return c
+end
+
+local function retire(c)
+    call(c, "SetEnabled", false)
+    c:Hide()
+end
+
+-- Rebuilds this plate's containers when the options they snapshot changed, then places them.
+function P:LayoutAuras()
+    local sig = signature()
+    if self.auraSig ~= sig then
+        for key, c in pairs(self.rows) do
+            retire(c)
+            self.rows[key] = nil
+        end
+        local spec = rows()
+        local below = M.db.debuffs.position == "below"
+        if spec.debuffs then self.rows.debuffs = build(self, spec.debuffs, below and "TOPLEFT" or "BOTTOMLEFT", "RIGHT") end
+        if spec.major then self.rows.major = build(self, spec.major, "TOPRIGHT", "LEFT") end
+        -- Without the container (still loading) try again on the next layout.
+        self.auraSig = (spec.debuffs and not self.rows.debuffs or spec.major and not self.rows.major) and nil or sig
+        self.auraUnit = nil
+    end
+    self:PlaceAuras()
+    self:Auras()
+end
+
+function P:PlaceAuras()
+    local db = M.db
+    local d, m = self.rows.debuffs, self.rows.major
+    if d then
+        d:ClearAllPoints()
+        if db.debuffs.position == "below" then
+            d:SetPoint("TOPLEFT", self.health, "BOTTOMLEFT", 0, -(GAP * 2 + db.cast.height))
+        else
+            d:SetPoint("BOTTOMLEFT", self.health, "TOPLEFT", 0, db.name.size + GAP * 2)
+        end
+    end
+    if m then
+        -- Left of the cast icon's slot, so a cast starting never pushes it around.
+        local x = GAP
+        if db.cast.enabled then x = x + db.health.height + GAP + db.cast.height + GAP end
+        m:ClearAllPoints()
+        m:SetPoint("TOPRIGHT", self.health, "TOPLEFT", -x, 0)
+    end
+end
+
+-- Points the containers at this plate's unit (or switches them off). Runs on Add and Refresh; the
+-- container does the rest on its own.
+function P:Auras()
+    local on = self.unit ~= nil and not self.nameOnly
+    for _, c in pairs(self.rows) do
+        if not on then
+            retire(c)
+        elseif self.auraUnit ~= self.unit or not c:IsShown() then
+            call(c, "SetUnit", self.unit)
+            call(c, "SetEnabled", true)
+            c:Show()
+            call(c, "UpdateAllAuras")
+        end
+    end
+    self.auraUnit = on and self.unit or nil
 end
 
 function P:ClearAuras()
-    for _, icon in ipairs(self.icons) do icon:Hide() end
-    wipe(self.live)
-end
-
--- Whether the client says an aura passes a filter; nil when it can't say.
-local function passes(u, id, f)
-    local api = C_UnitAuras and C_UnitAuras.IsAuraFilteredOutByInstanceID
-    local out = api and ask(api, u, id, f)
-    if type(out) == "boolean" then return not out end
-    return nil
-end
-
--- Whether a newly added aura could be one we show (unknown counts: a rescan is the safe side).
-function P:Wants(aura)
-    if type(aura) ~= "table" or secret(aura) then return true end
-    local id = plain(aura.auraInstanceID)
-    if not id then return true end
-    local ok = passes(self.unit, id, filter())
-    if ok == nil then return true end
-    if ok then return true end
-    return M.db.debuffs.buffs and self.hostile and passes(self.unit, id, "HELPFUL") ~= false
-end
-
--- UNIT_AURA. No updateInfo (or a full update) rescans; otherwise only what touches our icons does.
-function P:Auras(_, info)
-    local db = M.db.debuffs
-    if not self.unit or not db.enabled or self.nameOnly then return self:ClearAuras() end
-    if type(info) == "table" and not info.isFullUpdate then
-        local rescan = false
-        for _, id in ipairs(info.removedAuraInstanceIDs or {}) do
-            if not secret(id) and self.live[id] then rescan = true end
-        end
-        for _, aura in ipairs(info.addedAuras or {}) do
-            if not rescan and self:Wants(aura) then rescan = true end
-        end
-        if not rescan then
-            for _, id in ipairs(info.updatedAuraInstanceIDs or {}) do
-                local icon = not secret(id) and self.live[id]
-                if icon then self:FillIcon(icon) end
-            end
-            return
-        end
-    end
-    self:ScanAuras()
-end
-
--- Collects up to `max` auras for a filter with whichever API this client has.
-local function collect(u, f, max, out, kind)
-    local api = C_UnitAuras
-    if not api or max <= 0 then return end
-    local n = 0
-    local function add(aura)
-        if secret(aura) or type(aura) ~= "table" then return false end
-        n = n + 1
-        out[#out + 1] = { id = plain(aura.auraInstanceID), icon = aura.icon, kind = kind, data = aura }
-        return n >= max
-    end
-    if api.GetUnitAuras then
-        local sort = Enum and Enum.UnitAuraSortRule and Enum.UnitAuraSortRule.Expiration
-        local list = try(api.GetUnitAuras, u, f, max, sort)
-        if type(list) == "table" and not secret(list) then
-            for _, aura in ipairs(list) do
-                if add(aura) then break end
-            end
-            return
-        end
-    end
-    if api.GetAuraDataByIndex then
-        for i = 1, 40 do
-            local aura = try(api.GetAuraDataByIndex, u, i, f)
-            if aura == nil or add(aura) then break end
-        end
-        return
-    end
-    if api.GetAuraSlots and api.GetAuraDataBySlot then
-        -- The first return is a continuation token; slots follow it.
-        local slots = { try(api.GetAuraSlots, u, f, max) }
-        for i = 2, table.maxn(slots) do
-            local aura = try(api.GetAuraDataBySlot, u, slots[i])
-            if aura ~= nil and add(aura) then break end
-        end
-    end
-end
-
-function P:ScanAuras()
-    local db = M.db.debuffs
-    local list = {}
-    collect(self.unit, filter(), db.count, list, "debuff")
-    if db.buffs and self.hostile then collect(self.unit, "HELPFUL", BUFFS, list, "buff") end
-    wipe(self.live)
-    for i, entry in ipairs(list) do
-        local icon = self:Icon(i)
-        icon.aura, icon.group = entry.id, entry.kind
-        icon.icon:SetTexture(entry.icon)
-        self:FillIcon(icon, entry.data)
-        icon:Show()
-        if entry.id then self.live[entry.id] = icon end
-    end
-    for i = #list + 1, #self.icons do self.icons[i]:Hide() end
-    self:PlaceIcons()
-end
-
-local function tint(icon, col)
-    local r, g, b, a = col:GetRGBA()
-    for _, edge in ipairs(icon.border.edges) do edge:SetVertexColor(r, g, b, a) end
-end
-
--- Swirl and countdown, stacks and the border colour for one icon.
-function P:FillIcon(icon, aura)
-    local u, id, api = self.unit, icon.aura, C_UnitAuras or {}
-    if aura == nil and id then aura = try(api.GetAuraDataByAuraInstanceID, u, id) end
-    if secret(aura) or type(aura) ~= "table" then aura = nil end
-
-    local cd = icon.cooldown
-    local d = id and try(api.GetAuraDuration, u, id)
-    if not (M.has(d) and pcall(cd.SetCooldownFromDurationObject, cd, d)) then
-        local dur, exp = aura and plain(aura.duration), aura and plain(aura.expirationTime)
-        if type(dur) == "number" and type(exp) == "number" and dur > 0 then
-            cd:SetCooldown(exp - dur, dur)
-        else
-            cd:Clear()
-        end
-    end
-
-    local count = id and try(api.GetAuraApplicationDisplayCount, u, id, 2, 1000)
-    if M.has(count) then
-        M.text(icon.count, count)
-    else
-        local n = aura and plain(aura.applications)
-        icon.count:SetText(type(n) == "number" and n > 1 and tostring(n) or "")
-    end
-
-    local k = id and M.dispelCurve(icon.group)
-    local col = k and try(api.GetAuraDispelTypeColor, u, id, k)
-    if not secret(col) and type(col) == "table" and col.GetRGBA and pcall(tint, icon, col) then return end
-    local kind = aura and plain(aura.dispelName)
-    local c = kind and E.colors.debuff[kind] or (icon.group == "buff" and C.lineStrong or E.colors.debuff.none)
-    icon:SetBorderColor(c)
+    for _, c in pairs(self.rows) do retire(c) end
+    self.auraUnit = nil
 end

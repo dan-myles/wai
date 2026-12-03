@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.4-nightly.49 (2026-12-03)
+
+**Restart the game client fully**: the gear window brings new files (its code, item catalogue and
+glyphs). It's part of the wai UI.
+
+- **The gear window** (`/wai gear`, a key under Key Bindings > AddOns, the shield in the micro menu,
+  the Gear button on the character sheet, or Interface > General): your best gear for your level and
+  spec, wai's own take on Forever Leveling BiS.
+  - **Best in slot**: every slot you wear, how close it is to the best you can get and what the best
+    would gain you; pick a slot for "Wearing → Best now" and its candidates by where they come from
+    (quests, dungeons, raids, world drops, crafted, vendors, PvP), or one ranked list.
+  - Plan ahead: a level stepper, look ahead up to 10 levels (later gear in blue), your spec (from
+    talents or picked) and weapon setup (two-hander, dual wield, shield, off-hand item).
+  - **Dungeons** by boss and the quests picked up for them, **Quests** by zone with "For you now" (the
+    best rewards in reach; click a quest for a waypoint to its giver with Questie, else its zone on the
+    map), **Crafting** by profession (yours first), and a **Wishlist**.
+  - Star anything to wishlist it: it shows in the Wishlist tab, in its tooltip, optionally on screen,
+    and wai tells you when it lands in your bags. Right-click hides an item; search filters every tab.
+    Hover for the item, shift links, ctrl tries on, alt asks wai. Nothing equips, buys or rolls.
+- Item tooltips name where gear comes from (quest, boss, vendor, profession).
+- Ask wai "what's best for my wrists?": it now names the best you can get and where.
+- This nightly's item catalogue is partial (mostly low-level gear) while wai finishes reading
+  Wowhead's Forever database; the full catalogue follows in the next nightly.
+
 ## 0.9.4-nightly.48 (2026-12-03)
 
 **Restart the game client fully**: this adds a file (chat bubbles).

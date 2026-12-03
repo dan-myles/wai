@@ -1,3 +1,4 @@
 <Bindings>
     <Binding name="WAI_TOGGLE" header="WAI" category="ADDONS">WaiToggle()</Binding>
+    <Binding name="WAI_GEAR" category="ADDONS">WaiGearToggle()</Binding>
 </Bindings>

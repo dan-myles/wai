@@ -447,6 +447,11 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     -- wai's own settings window (/wai), on its first page and on the wai UI's General page.
     waisettings = { function() ns.settings.open("chat") end },
     waiui = { function() ns.settings.open("ui") end },
+    -- The wai UI's gear window, on its Best in slot tab.
+    waigear = { function()
+        if not (ns.gear and ns.gear.open and ns.gear.module.running) then error("the gear window needs the wai UI on", 0) end
+        ns.gear.open("bis")
+    end },
     -- The Esc menu's Edit Mode button, clicked as the player would (wai's edit mode with the UI on).
     editmode = { function()
         ShowUIPanel(GameMenuFrame)
@@ -790,10 +795,10 @@ end
 BINDING_HEADER_WAI = "wai"
 BINDING_NAME_WAI_TOGGLE = "Toggle wai"
 
--- /wai opens settings; /wai move, bind and setup open the wai UI's tools; anything else goes to wai
+-- /wai opens settings; /wai move, bind, setup and gear open the wai UI's tools; anything else goes to wai
 -- as a message ("/wai help" runs a chat command). The chat itself opens with the Toggle wai key or
 -- the minimap button.
-local TOOLS = { move = "move", edit = "move", bind = "bind", keybind = "bind", setup = "setup", install = "setup" }
+local TOOLS = { move = "move", edit = "move", bind = "bind", keybind = "bind", setup = "setup", install = "setup", gear = "gear", bis = "gear" }
 SLASH_WAI1 = "/wai"
 SlashCmdList.WAI = guard(function(msg)
     msg = strtrim(msg or "")

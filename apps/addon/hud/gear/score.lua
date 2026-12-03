@@ -78,13 +78,17 @@ function G.spec(class)
     return tab and specs[tab] or G.LEVELLING[class]
 end
 
--- The weights for a spec at the player's level (a copy, with crit and hit filled in).
-function G.weights(spec, class)
+-- The weights for a spec at a level (default: the player's), a copy with crit and hit filled in.
+-- Kept per class, spec and level: the window scores thousands of items against the same few.
+local weightCache = {}
+function G.weights(spec, class, lvl)
     class = class or G.class()
     spec = spec or G.spec(class)
+    lvl = lvl or G.level()
+    local key = tostring(class) .. ":" .. tostring(spec) .. ":" .. lvl
+    if weightCache[key] then return weightCache[key] end
     local brackets = G.WEIGHTS[class or ""] and G.WEIGHTS[class][spec or ""]
     if not brackets then return nil end
-    local lvl = G.level()
     local pick = brackets[#brackets]
     for _, b in ipairs(brackets) do
         if lvl <= b.upTo then pick = b break end
@@ -97,6 +101,7 @@ function G.weights(spec, class)
             w[key] = base * math.min(lvl, 60) / 60
         end
     end
+    weightCache[key] = w
     return w
 end
 
@@ -234,11 +239,10 @@ function G.usable(info, class, lvl)
     return "yes", need
 end
 
--- An item's score in a slot ("MainHand", "SecondaryHand", "Ranged" or any other), for a spec.
-function G.score(link, slot, spec, class)
-    local stats, loading = G.stats(link)
-    if not stats then return nil, loading end
-    local w = G.weights(spec, class)
+-- A stats table's score in a slot ("MainHand", "SecondaryHand", "Ranged" or any other), for a spec
+-- at a level (default: the player's).
+function G.scoreStats(stats, slot, spec, class, lvl)
+    local w = G.weights(spec, class, lvl)
     if not w then return nil end
     local s = 0
     for k, v in pairs(stats) do
@@ -257,6 +261,13 @@ function G.score(link, slot, spec, class)
         s = s + math.max(0, dps * weight)
     end
     return s
+end
+
+-- An item's score from the client's stats; nil, true while they load.
+function G.score(link, slot, spec, class, lvl)
+    local stats, loading = G.stats(link)
+    if not stats then return nil, loading end
+    return G.scoreStats(stats, slot, spec, class, lvl)
 end
 
 -- Against what's worn -------------------------------------------------------------------------------------------

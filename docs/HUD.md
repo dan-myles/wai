@@ -282,6 +282,37 @@ from 40, dual wield, shields, relics) and compares it with what's worn in the sl
   v0.12.0-beta stat model, reshaped, with its licence. Don't copy anything from its later releases
   (All Rights Reserved).
 
+### The gear window
+
+wai's own best-in-slot browser (`WaiGear`): `/wai gear`, the "Toggle the gear window" key, the micro
+menu's shield, the General page's Gear window button and the Gear pill on the character sheet. It's
+part of the gear part, so it needs the wai UI on.
+
+- **Catalogue** (`items.lua`, generated; `catalog.lua`): every equippable Forever item a player can get,
+  one string per item (name, inventory type, levels, quality, type, faction, stats in score.lua's keys,
+  sources), plus zones (type, level range, the zone a dungeon is in) and quest levels. Regenerate with
+  `bun scripts/gear-items.ts` in `apps/cli` (tooltips from Wowhead's CDN to find the gear, then each
+  item's XML from the site, slowly: its firewall blocks a fast client, and every wai bridge on that
+  machine with it; responses cache in `apps/cli/.cache/`). Candidates are scored from the catalogue's
+  stats at any level; worn gear from the client's (random suffixes).
+- **A plan** (`G.context`): class, spec (`gear.specs`), level (the header's stepper; the window's own),
+  look-ahead (`gear.ahead`, gear wearable that many levels on, blue), weapon setup (`gear.weapons`:
+  from what's worn, else the spec's usual), faction, sources (`gear.sources.*`).
+- **Tabs** (`views.lua`): Best in slot (your slots with how close each is to the best and the gain the
+  best brings; a slot's candidates grouped by source, top `gear.top` each, or one list), Dungeons (loot
+  by boss and the quests filed under it; Show on map), Quests (zones; "For you now": the best rewards
+  in reach; a quest header sets wai's waypoint on its giver when Questie knows it, else shows its zone),
+  Crafting (by profession, yours first), Wishlist.
+- **Rows**: hover for the item, shift links, ctrl tries on, alt asks wai, the star wishlists,
+  right-click hides (the Hidden chip shows them again). Owned: worn, in bags, in the bank as last seen.
+- **Wishlist** (`WaiCharDB.gear`): per character; a tooltip line, an on-screen card (`tracker.lua`,
+  `GearWishlist` mover, `gear.tracker`), and a note and sound when one reaches your bags (it leaves).
+- The agent's `gear` query reads the same catalogue (best per slot, a slot's top five).
+- Not built (FLBiS has them): plans for other classes and races, custom weight profiles and their
+  editor, hit-cap and set-bonus maths, item proc values, several wishlists, hiding whole bosses or
+  vendors. Left out on purpose: equipping the best gear and auction house searches (wai never acts
+  for the player), skins and music.
+
 ## The agent
 
 wai reads the UI with the `layout` game query (`E.describe`, with a part name for its options) and

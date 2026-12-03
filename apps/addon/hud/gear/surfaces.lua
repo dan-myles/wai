@@ -67,16 +67,41 @@ function G.tooltipLines(link)
     return out
 end
 
+local STAR = "|TInterface\\AddOns\\wai\\hud\\gear\\media\\star.tga:12:12:0:0:64:64:0:64:0:64:255:209:0|t"
+
+-- The gear window's extras on an item: that it's on the wishlist, and where it comes from.
+function G.extraLines(link)
+    local db = M.db
+    local out = {}
+    local id = tonumber(link:match("item:(%d+)"))
+    if not id then return out end
+    if db.tooltipWish and G.wished and G.wished(id) then out[#out + 1] = { STAR .. " On your wishlist", C.gold } end
+    local rec = db.tooltipSource and G.item and G.item(id)
+    if rec then
+        for i, src in ipairs(rec.sources) do
+            if i > 2 then break end
+            out[#out + 1] = { G.sourceText(src), C.muted }
+        end
+    end
+    return out
+end
+
 local function onItem(tt)
     if not TOOLTIPS[tt and tt.GetName and tt:GetName() or ""] then return end
     if tt.IsForbidden and tt:IsForbidden() then return end
-    if not (G.on("tooltip") and tt.GetItem) then return end
+    if not (M.running and M.db and tt.GetItem) then return end
     local ok, _, link = pcall(tt.GetItem, tt)
     link = ok and plain(link)
     if type(link) ~= "string" then return end
-    for _, l in ipairs(G.tooltipLines(link)) do
-        local c = l[3]
-        tt:AddDoubleLine(l[1], l[2], c[1], c[2], c[3], c[1], c[2], c[3])
+    if G.on("tooltip") then
+        for _, l in ipairs(G.tooltipLines(link)) do
+            local c = l[3]
+            tt:AddDoubleLine(l[1], l[2], c[1], c[2], c[3], c[1], c[2], c[3])
+        end
+    end
+    for _, l in ipairs(G.extraLines(link)) do
+        local c = l[2]
+        tt:AddLine(l[1], c[1], c[2], c[3], true)
     end
 end
 
@@ -154,6 +179,35 @@ local function character()
     end
 end
 G.character = character
+
+-- The character sheet's way into the gear window: an outline pill over the model's top right.
+local sheetButton
+local function sheet()
+    local doll = rawget(_G, "PaperDollFrame")
+    if not doll then return end
+    if not sheetButton then
+        sheetButton = ns.theme.button(doll, "outline", "Gear", { height = 22, size = 11, padding = 34, radius = 11,
+            onClick = function() if G.open then G.open("bis") end end })
+        sheetButton:SetFrameLevel((doll:GetFrameLevel() or 1) + 20)
+        sheetButton.icon = sheetButton:CreateTexture(nil, "OVERLAY")
+        sheetButton.icon:SetTexture("Interface\\AddOns\\wai\\hud\\gear\\media\\star.tga")
+        sheetButton.icon:SetSize(11, 11)
+        sheetButton.icon:SetPoint("LEFT", 9, 0)
+        sheetButton.label:ClearAllPoints()
+        sheetButton.label:SetPoint("LEFT", sheetButton.icon, "RIGHT", 5, 0)
+        sheetButton.Paint(false)
+        sheetButton:HookScript("OnEnter", function(self) T.tooltip(self, "Gear", "Your best gear for this level, where it drops, and your wishlist.") end)
+        sheetButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        local model = rawget(_G, "CharacterModelScene") or rawget(_G, "CharacterModelFrame")
+        if model then
+            sheetButton:SetPoint("TOPRIGHT", model, "TOPRIGHT", -6, -6)
+        else
+            sheetButton:SetPoint("TOPRIGHT", doll, "TOPRIGHT", -50, -32)
+        end
+    end
+    sheetButton:SetShown(M.running and M.db.sheetButton and true or false)
+end
+G.sheet = sheet
 
 -- Quest rewards -------------------------------------------------------------------------------------------------
 
@@ -299,6 +353,7 @@ end
 function G.refresh()
     if not M.running then return end
     character()
+    sheet()
     merchant()
     if lastQuest and lastQuest.frame.IsVisible and lastQuest.frame:IsVisible() then
         quest(lastQuest.frame, lastQuest.questLog)
@@ -313,7 +368,10 @@ function G.surfaces()
     hook("MerchantFrame_UpdateMerchantInfo", merchant)
     hook("MerchantFrame_UpdateBuybackInfo", merchant)
     local char = rawget(_G, "CharacterFrame")
-    if char and char.HookScript then char:HookScript("OnShow", ns.core.guard(character)) end
+    if char and char.HookScript then
+        char:HookScript("OnShow", ns.core.guard(character))
+        char:HookScript("OnShow", ns.core.guard(sheet))
+    end
     for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP" }) do
         E.on(event, character)
     end

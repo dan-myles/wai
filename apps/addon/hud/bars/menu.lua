@@ -33,6 +33,8 @@ M.MICRO = {
             if ns.worldmap and ns.worldmap.toggle then return ns.worldmap.toggle() end
             call(ToggleWorldMap)
         end },
+    { key = "gear", label = "Gear", bind = "WAI_GEAR",
+        own = function() if ns.gear and ns.gear.openFromAnywhere then ns.gear.openFromAnywhere() end end },
     { key = "menu", label = "Game menu", names = { "MainMenuMicroButton" }, bind = "TOGGLEGAMEMENU",
         fallback = function() call(ToggleGameMenu) end },
 }

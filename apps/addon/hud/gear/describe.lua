@@ -1,7 +1,8 @@
 -- The agent's `gear` game query (query.lua -> ns.gear.describe): wai's own gear scores as plain text.
 -- No arguments: the spec and level scored for, and per gear slot what the player wears (with its
--- score) and the best upgrade they carry. With an item (id, or a name the client has cached) or a
--- slot name: that item's verdict for every spec of their class, or that slot.
+-- score), the best upgrade they carry and the best they can get at their level (the gear window's
+-- catalogue, with where it comes from). With an item (id, or a name the client has cached) or a
+-- slot name: that item's verdict for every spec of their class, or that slot with its top picks.
 
 local _, ns = ...
 local G = ns.gear
@@ -65,7 +66,15 @@ local function itemReport(link, class, mine)
     return table.concat(lines, "\n")
 end
 
-local function slotReport(slot, best)
+-- "[Ranger Cap] (item 1001), Drops from Boss A · Test Deeps, +12%" for a catalogue rating.
+local function pick(r)
+    local src = r.rec.sources[1]
+    local gain = r.worn and "worn" or ((r.gain >= 0 and "+" or "") .. num(r.gain) .. pct(r.pct))
+    local at = r.later and (", from level " .. r.need) or ""
+    return ("[%s] (item %d), %s, %s%s"):format(r.rec.name, r.rec.id, G.sourceText(src), gain, at)
+end
+
+local function slotReport(slot, best, over, top)
     local worn = G.wornLink(slot)
     local text = (LABEL[slot] or slot) .. ": "
     if worn then
@@ -76,6 +85,10 @@ local function slotReport(slot, best)
     end
     local u = best[slot]
     if u then text = text .. "; carries an upgrade: " .. named(u.link) .. " +" .. num(u.gain) .. pct(u.pct) end
+    local o = over and over[slot]
+    if o and o.best and not o.best.worn then text = text .. "; best at their level: " .. pick(o.best) end
+    if o and o.next then text = text .. "; better soon: " .. pick(o.next) end
+    for i, r in ipairs(top or {}) do text = text .. "\n  " .. i .. ". " .. pick(r) end
     return text
 end
 
@@ -110,9 +123,22 @@ function G.describe(a)
         end
     else
         local best = G.bagUpgrades()
-        out[#out + 1] = slots and "Slot:" or "Gear by slot (worn, and the best upgrade carried in the bags):"
-        for _, slot in ipairs(slots or ORDER) do out[#out + 1] = "- " .. slotReport(slot, best) end
+        local ok, ctx = pcall(G.context)
+        local over = ok and #G.items() > 0 and G.overview(ctx) or nil
+        out[#out + 1] = slots and "Slot (worn, then its top picks at their level, best first):"
+            or "Gear by slot (worn, the best upgrade carried in the bags, and the best they can get at their level from wai's catalogue):"
+        for _, slot in ipairs(slots or ORDER) do
+            local top
+            if slots and over and not G.PAIR[slot] then
+                top = {}
+                for i, r in ipairs(G.ranked(ctx, slot)) do
+                    if i > 5 then break end
+                    top[#top + 1] = r
+                end
+            end
+            out[#out + 1] = "- " .. slotReport(slot, best, over, top)
+        end
     end
-    out[#out + 1] = "For the best item for a slot at their level, find candidates on Wowhead's Forever pages and check each here by id."
+    out[#out + 1] = "The player can browse all of this in the gear window (/wai gear): per-slot lists by source, dungeons by boss, quest rewards by zone, crafted gear and their wishlist. For an item the catalogue lacks, check it here by id."
     return table.concat(out, "\n")
 end

@@ -9,6 +9,7 @@
 --   luajit test/render.lua . [--size 1920x1080] [--scale 0.71] [--out .render/hud] [--check] [--no-png]
 --     [--settings <page>] [--search <text>]   (wai's settings window open on a page, e.g. chat, ui, ui:units)
 --     [--tooltip unit|npc|item]                (a tooltip in the middle of the screen, laid out like the client)
+--     [--gear <tab>] [--slot <slot>]           (the gear window on a tab: bis, dungeons, quests, crafting, wishlist)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -26,6 +27,8 @@ do
     elseif a == "--settings" then opt.settings = arg[i + 1]; i = i + 1
     elseif a == "--search" then opt.search = arg[i + 1]; i = i + 1
     elseif a == "--tooltip" then opt.tooltip = arg[i + 1]; i = i + 1
+    elseif a == "--gear" then opt.gear = arg[i + 1]; i = i + 1
+    elseif a == "--slot" then opt.slot = arg[i + 1]; i = i + 1
     end
     i = i + 1
   end
@@ -146,6 +149,24 @@ if opt.settings then
   env.ns.settings.open(opt.settings)
   if opt.search then env.ns.settings.search(opt.search) end
   W.tick(0.1, 5) -- past the fade-in
+end
+if opt.gear then
+  -- The hunter wears the weakest catalogue piece for each slot, so the window has upgrades to show,
+  -- and has starred a few things.
+  local gear = env.ns.gear
+  local ctx = gear.context()
+  local worn = {}
+  for _, slot in ipairs(gear.ORDER) do
+    local list = gear.ranked(ctx, slot)
+    local pick = list[#list]
+    if slot == "Finger1" or slot == "Trinket1" then pick = list[#list - 1] end
+    if pick and not pick.later then worn[gear.SLOT_ID[slot]] = ("|cff1eff00|Hitem:%d::::::::::::|h[%s]|h|r"):format(pick.rec.id, pick.rec.name) end
+  end
+  _G.GetInventoryItemLink = function(_, id) return worn[id] end
+  for i, r in ipairs(gear.ranked(ctx, "Chest")) do if i <= 2 then gear.wish(r.rec.id, true) end end
+  for i, r in ipairs(gear.ranked(gear.context({ level = 44 }), "Legs")) do if i == 1 then gear.wish(r.rec.id, true) end end
+  gear.open(opt.gear, opt.slot)
+  W.tick(0.2, 5) -- past the fade-in and the change debounce
 end
 local G = dofile(dir .. "/test/geometry.lua")(W)
 

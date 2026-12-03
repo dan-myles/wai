@@ -2,6 +2,11 @@
 	<Script file="gear.lua"/>
 	<Script file="weights.lua"/>
 	<Script file="score.lua"/>
+	<Script file="items.lua"/>
+	<Script file="catalog.lua"/>
 	<Script file="surfaces.lua"/>
 	<Script file="describe.lua"/>
+	<Script file="window.lua"/>
+	<Script file="views.lua"/>
+	<Script file="tracker.lua"/>
 </Ui>

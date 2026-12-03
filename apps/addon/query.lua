@@ -268,6 +268,31 @@ local function quest(a)
     return table.concat(lines, "\n")
 end
 
+-- Where a quest starts, for the gear window's quest headers: { name, zone, x, y (0..100) } for the first
+-- starter NPC (or object) with a spawn confirmed on Forever's maps; nil without Questie or a spawn.
+function query.questStart(id)
+    local db = questie()
+    local q = db and db.Quest
+    id = tonumber(id)
+    if not (q and q.Get and id and q.Exists(id)) then return nil end
+    local by = q.Get(id, "startedBy")
+    if type(by) ~= "table" then return nil end
+    local zoneDB = module("ZoneDB")
+    for i, entity in ipairs({ db.Npc, db.Object }) do
+        for _, who in ipairs(type(by[i]) == "table" and by[i] or {}) do
+            if entity and entity.Exists and entity.Exists(who) then
+                for areaId, points in pairs(entity.Get(who, "spawns") or {}) do
+                    local zone = zoneOf(areaId, zoneDB)
+                    local p = type(points) == "table" and points[1]
+                    if zone and p and type(p[1]) == "number" and type(p[2]) == "number" and onForeverMap(db, areaId, p[1], p[2]) then
+                        return { name = entity.Get(who, "name"), zone = zone, x = p[1], y = p[2] }
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- The wai UI's profile, what's changed and where everything is; with a name, that part's options.
 local function layout(a)
     if not ns.E then return "The wai UI isn't installed in this client yet; it needs a full restart after updating." end

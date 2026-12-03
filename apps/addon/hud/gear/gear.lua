@@ -44,8 +44,11 @@ G.SPEC_LABEL = {
     demonology = "Demonology", destruction = "Destruction", balance = "Balance", feral = "Feral (cat)", bear = "Feral (bear)",
 }
 
-local specDefaults = {}
-for class in pairs(G.SPECS) do specDefaults[class] = "auto" end
+local specDefaults, weaponDefaults = {}, {}
+for class in pairs(G.SPECS) do
+    specDefaults[class] = "auto"
+    weaponDefaults[class] = "auto"
+end
 
 local M = E.module("gear", {
     label = "Gear",
@@ -62,6 +65,20 @@ local M = E.module("gear", {
         quest = true,
         best = true,
         merchant = true,
+        -- The gear window (window.lua) and its wishlist tracker.
+        weapons = weaponDefaults,
+        ahead = 2,
+        top = 6,
+        oneList = false,
+        upgradesOnly = false,
+        hideDone = true,
+        scale = 1,
+        sources = { quest = true, dungeon = true, raid = true, world = true, crafted = true, vendor = true, pvp = false },
+        tooltipSource = true,
+        tooltipWish = true,
+        wishAlert = true,
+        tracker = false,
+        sheetButton = true,
     },
     options = {
         { title = "Scoring", rows = {
@@ -80,6 +97,30 @@ local M = E.module("gear", {
             { key = "quest", type = "toggle", label = "Quest rewards", hint = "Arrows and the gain on reward choices that beat your gear." },
             { key = "best", type = "toggle", label = "Best reward", hint = "Highlights the reward choice with the biggest upgrade, or the one that sells for the most when none is an upgrade." },
             { key = "merchant", type = "toggle", label = "Vendors", hint = "Arrows and the gain on gear a vendor sells." },
+            { key = "sheetButton", type = "toggle", label = "Gear button on the character sheet", hint = "A button on your character sheet that opens the gear window." },
+        } },
+        { title = "Gear window", rows = {
+            { key = "ahead", type = "range", min = 0, max = 10, step = 1, label = "Look ahead (levels)", hint = "Also list gear you can wear this many levels from now, marked in blue." },
+            { key = "top", type = "range", min = 3, max = 20, step = 1, label = "Items per source", hint = "How many items each source lists for a slot (quests, dungeons, vendors...)." },
+            { key = "oneList", type = "toggle", label = "One list", hint = "Rank every source together instead of a list per source." },
+            { key = "upgradesOnly", type = "toggle", label = "Upgrades only", hint = "Only list gear better than what you wear." },
+            { key = "hideDone", type = "toggle", label = "Hide finished quests", hint = "Quests you've turned in drop out of the Quests and Dungeons tabs." },
+            { key = "scale", type = "range", min = 0.7, max = 1.4, step = 0.05, label = "Scale", hint = "Makes the gear window, text and all, bigger or smaller." },
+        } },
+        { title = "Where gear comes from", rows = {
+            { key = "sources.quest", type = "toggle", label = "Quests", hint = "Quest rewards." },
+            { key = "sources.dungeon", type = "toggle", label = "Dungeon drops", hint = "Loot from dungeon bosses and trash." },
+            { key = "sources.raid", type = "toggle", label = "Raid drops", hint = "Loot from raids." },
+            { key = "sources.world", type = "toggle", label = "World drops", hint = "Bind-on-equip drops and named mobs out in the world (or the auction house)." },
+            { key = "sources.crafted", type = "toggle", label = "Crafted", hint = "Gear professions make, yours or someone else's." },
+            { key = "sources.vendor", type = "toggle", label = "Vendors", hint = "Gear you can buy." },
+            { key = "sources.pvp", type = "toggle", label = "PvP", hint = "PvP rewards." },
+        } },
+        { title = "Wishlist", rows = {
+            { key = "tracker", type = "toggle", label = "Wishlist on screen", hint = "A small list of the gear you've starred, with where it comes from. Move it in edit mode." },
+            { key = "wishAlert", type = "toggle", label = "Tell me when I get one", hint = "A note in chat and a sound when a starred item reaches your bags; it leaves the list." },
+            { key = "tooltipWish", type = "toggle", label = "Wishlist line on items", hint = "Starred items say so in their tooltip." },
+            { key = "tooltipSource", type = "toggle", label = "Where it comes from on items", hint = "A line in item tooltips naming the quest, boss or vendor that gives it." },
         } },
     },
 })
@@ -91,6 +132,17 @@ function G.specRow(class)
     for _, s in ipairs(G.SPECS[class] or {}) do values[#values + 1] = { s, G.SPEC_LABEL[s] or s } end
     return { key = "specs." .. class, type = "select", values = values, label = "Spec",
         hint = "What gear is scored for. From talents: the tree you've put the most points in (" .. (G.SPEC_LABEL[G.LEVELLING[class]] or "") .. " before any)." }
+end
+
+-- The weapon setup row for one class: which hands the window ranks weapons for.
+function G.weaponRow(class)
+    local c = G.CLASS and G.CLASS[class] or {}
+    local values = {}
+    for _, v in ipairs(G.SETUPS) do
+        if (v[1] ~= "dual" or c.dual) and (v[1] ~= "shield" or c.shield) then values[#values + 1] = v end
+    end
+    return { key = "weapons." .. class, type = "select", values = values, label = "Weapons",
+        hint = "How you hold your weapons: the gear window ranks main and off hands for this." }
 end
 
 -- Secret first: even comparing a secret with nil can throw.
@@ -217,20 +269,35 @@ function M.banner()
     local spec = class and G.spec(class)
     if not spec then return { text = "wai scores gear for your class, spec and level." } end
     local how = (M.db and M.db.specs and M.db.specs[class] == "auto") and " (from your talents)" or ""
-    return { text = ("Scoring gear for %s%s at level %d. Arrows mark what beats what you wear; ask wai \"is this an upgrade?\" for the numbers."):format(G.SPEC_LABEL[spec] or spec, how, G.level()) }
+    return { text = ("Scoring gear for %s%s at level %d. Arrows mark what beats what you wear."):format(G.SPEC_LABEL[spec] or spec, how, G.level()),
+        button = "Open the gear window", onClick = function() if G.open then G.open() end end }
 end
 
 -- Module ---------------------------------------------------------------------------------------------------------
 
 function M:Initialize()
     local class = G.class()
-    if class and G.SPECS[class] then table.insert(self.options[1].rows, 1, G.specRow(class)) end
+    if class and G.SPECS[class] then
+        table.insert(self.options[1].rows, 1, G.specRow(class))
+        table.insert(self.options[1].rows, 2, G.weaponRow(class))
+    end
     for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE" }) do
         E.on(event, function() G.changed() end)
     end
     -- Item data the client loads later: their stats (and so their scores) come with it.
     E.on("GET_ITEM_INFO_RECEIVED", function() G.changed() end)
+    -- What the player owns, for the window's "in bags" and the wishlist's "got it".
+    E.on("BAG_UPDATE_DELAYED", function()
+        G.scanBags()
+        G.checkWishes()
+        G.changed()
+    end)
+    E.on("PLAYER_EQUIPMENT_CHANGED", function() G.checkWishes() end)
+    E.on("BANKFRAME_OPENED", function() G.scanBank() end)
+    E.on("PLAYERBANKSLOTS_CHANGED", function() G.scanBank() end)
     if G.surfaces then G.surfaces() end
+    if G.buildWindow then G.buildWindow() end
+    if G.buildTracker then G.buildTracker() end
     self:Update()
 end
 

@@ -133,6 +133,7 @@ local function generalPage(page)
         { "Edit layout", E.tools.move, "Drag every piece; click one for its options. Also /wai move or /editmode." },
         { "Keybind mode", E.tools.bind, "Point at an action button and press a key. Also /wai bind." },
         { "Run setup again", E.tools.setup, "Pick a starting layout. Also /wai setup." },
+        { "Gear window", function() if E.tools.gear then E.tools.gear() end end, "Your best gear for this level, where it drops, and your wishlist. Also /wai gear." },
     })
 
     page:section("Parts")

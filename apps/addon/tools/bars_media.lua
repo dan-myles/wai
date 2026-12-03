@@ -96,6 +96,9 @@ local glyphs = {
   map = cut(poly({ { 8, 14 }, { 23, 8 }, { 41, 14 }, { 56, 8 }, { 56, 50 }, { 41, 56 }, { 23, 50 }, { 8, 56 } }), union(capsule(23, 10, 23, 48, 1.3), capsule(41, 16, 41, 54, 1.3))),
   -- Main menu: three bars.
   menu = union(capsule(14, 18, 50, 18, 3.6), capsule(14, 32, 50, 32, 3.6), capsule(14, 46, 50, 46, 3.6)),
+  -- Gear: a heater shield with a chevron cut across it.
+  gear = cut(poly({ { 12, 10 }, { 52, 10 }, { 52, 30 }, { 46, 44 }, { 32, 56 }, { 18, 44 }, { 12, 30 } }),
+    poly({ { 20, 24 }, { 32, 34 }, { 44, 24 }, { 44, 30.5 }, { 32, 40.5 }, { 20, 30.5 } })),
   -- Bags: a satchel with a handle, a flap seam and a clasp.
   bag = cut(union(poly({ { 15, 24 }, { 49, 24 }, { 55, 56 }, { 9, 56 } }), box(9, 46, 55, 57, 4), clipBelow(ring(32, 24, 9, 4.5), 24)),
     union(capsule(13, 35, 51, 35, 1.4), ring(32, 41, 3.4, 1.6))),

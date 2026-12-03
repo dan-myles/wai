@@ -44,11 +44,12 @@ end
 
 -- Key labels -------------------------------------------------------------------------------------------
 
--- Modifiers as capitals, then the key: "S1", "C=", "A-". Keys get short, readable names ("CWUp" is
--- Ctrl + wheel up). ASCII only: the client draws arrow glyphs as empty boxes here.
-local MODS = { ALT = "A", CTRL = "C", SHIFT = "S", META = "Cmd" }
+-- Modifiers as capitals, then the key: "S1", "C=", "A-". Keys get short, readable names ("CWU" is
+-- Ctrl + wheel up, "MWU" Cmd + wheel up). ASCII only: the client draws arrow glyphs as empty boxes
+-- here. Kept to about four characters so a label fits a button's corner.
+local MODS = { ALT = "A", CTRL = "C", SHIFT = "S", META = "M" }
 local KEYS = {
-    MOUSEWHEELUP = "WUp", MOUSEWHEELDOWN = "WDn", MIDDLEMOUSE = "M3", SPACE = "Spc", BACKSPACE = "Bks",
+    MOUSEWHEELUP = "WU", MOUSEWHEELDOWN = "WD", MIDDLEMOUSE = "M3", SPACE = "Spc", BACKSPACE = "Bks",
     ESCAPE = "Esc", INSERT = "Ins", DELETE = "Del", HOME = "Home", END = "End", PAGEUP = "PgUp",
     PAGEDOWN = "PgDn", CAPSLOCK = "Caps", TAB = "Tab", ENTER = "Ent", MINUS = "-", EQUALS = "=",
     PLUS = "+", UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt", BACKQUOTE = "`", NUMLOCK = "NmLk",
@@ -56,7 +57,7 @@ local KEYS = {
     NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.",
 }
 
--- "SHIFT-1" -> "S1", "CTRL-MOUSEWHEELUP" -> "CWUp", "ALT-BUTTON4" -> "AM4", "NUMPAD3" -> "N3".
+-- "SHIFT-1" -> "S1", "CTRL-MOUSEWHEELUP" -> "CWU", "ALT-BUTTON4" -> "AM4", "NUMPAD3" -> "N3".
 function M.shortKey(key)
     if type(key) ~= "string" or key == "" then return "" end
     local mods, rest = "", key
@@ -100,7 +101,10 @@ end
 function M.keys()
     if not M.db then return end
     for b, s in pairs(state) do
-        if s.key then s.key:SetText(M.db.hotkeys and M.shortKey(keyFor(b, s)) or "") end
+        if s.key then
+            s.key:SetText(M.db.hotkeys and M.shortKey(keyFor(b, s)) or "")
+            M.fitKey(b, s)
+        end
     end
 end
 
@@ -296,12 +300,27 @@ function M.empties()
     for b in pairs(state) do M.empty(b) end
 end
 
+-- A label too wide for the button's corner drops a size or two rather than spill into the next
+-- button.
+function M.fitKey(b, s)
+    local size = s.keySize or 9
+    local room = (b:GetWidth() or 32) - 6
+    for sz = size, math.max(6, size - 3), -1 do
+        s.key:SetFontObject(T.font("medium", sz))
+        local w = s.key:GetStringWidth()
+        if issecretvalue and issecretvalue(w) then return end
+        if (tonumber(w) or 0) <= room then return end
+    end
+end
+
 -- Size-dependent pieces and option-driven ones; runs in Update (out of combat).
 function M.restyle(b, size)
     local s = state[b]
     if not s then return end
     local db = M.db
-    s.key:SetFontObject(T.font("medium", math.max(8, math.floor(size * 0.28 + 0.5))))
+    s.keySize = math.max(8, math.floor(size * 0.28 + 0.5))
+    s.key:SetFontObject(T.font("medium", s.keySize))
+    M.fitKey(b, s)
     if s.count and s.count.SetFont then
         s.count:SetFont(E.media.font, math.max(9, math.floor(size * 0.36)), "OUTLINE")
         s.count:SetShadowOffset(0, 0)

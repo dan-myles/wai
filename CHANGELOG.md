@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.41 (2026-12-02)
+
+`/reload` is enough.
+
+- Mouse-wheel key labels are short (`WU`, `CWD`, `MWU` for Cmd + wheel up) and any label too wide
+  for its button shrinks to fit instead of spilling into the next one.
+
 ## 0.9.4-nightly.40 (2026-12-02)
 
 `/reload` is enough.

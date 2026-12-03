@@ -296,7 +296,7 @@ default position there derives from it, so parts line up and can't drift into ea
   right edge; the micro menu and bag bar are hover-only top right. Stances are a small wing left of
   bars 1/3, the pet bar (hover-only) a wing right of bars 2/4. Key labels are Geist Medium, ASCII
   only (the client draws arrow glyphs as boxes): modifiers as capitals, then the key (`S1`, `C=`,
-  `CWUp`).
+  `CWU`; a label too wide shrinks to fit).
 - **Auras.** Buffs over your name (left), debuffs over the pet's strip (right), timers under each
   icon inside their holders.
 - **Colour.** Gold only for names, the rim, focus and "on" states. Health green and power colours

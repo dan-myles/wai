@@ -116,6 +116,13 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
   `nameplateShowOffscreen`. Legacy scale/motion/inset CVars are ignored.
 - Level `UnitLevel` (plain; -1 = "??"), colour `GetCreatureDifficultyColor`/`GetRelativeDifficultyColor`; `UnitClassification`.
 - Secret target/focus states: treat as false.
+- Floating unit names (not plates) are `UnitName*` CVars: `UnitNameOwn`, `UnitNameNPC`,
+  `UnitNameFriendly{Player,Pet,Guardian,Minion,Totem}Name`, `UnitNameEnemy*Name`. `UnitNameFocused`
+  forces the target's floating name on regardless (large, with the "<Owner's Pet>" title; also
+  corpses), so it's what shows a giant name over a targeted pet in a dungeon.
+- Friendly plates are forbidden inside instances (`FORBIDDEN_NAME_PLATE_UNIT_ADDED`): the client
+  draws its own name-only plates for party members there; addons can't style them. The
+  `nameplateShowOnlyNameForFriendlyPlayerUnits` CVar keeps them names only.
 
 ## Action bars
 

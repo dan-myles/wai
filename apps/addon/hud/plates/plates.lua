@@ -48,7 +48,7 @@ local M = E.module("plates", {
             manage = true, stacking = true, enemyMinions = true, enemyPets = true,
             friendlyPlayers = true, friendlyNPCs = true, friendlyMinions = false, friendlyPets = false,
         },
-        names = { own = false, pets = false },
+        names = { own = false, pets = false, target = false },
     },
     options = {
         { title = "Size", rows = {
@@ -114,6 +114,7 @@ local M = E.module("plates", {
         { title = "Floating names", rows = {
             { key = "names.own", type = "toggle", label = "Your own name", hint = "The game's name over your character" },
             { key = "names.pets", type = "toggle", label = "Pet names", hint = "The game's names over your pet and other friendly pets, guardians and totems" },
+            { key = "names.target", type = "toggle", label = "Your target's name", hint = "The game's large name over whatever you target, even your pet or a corpse; the target frame already names it" },
         } },
         { title = "Style filters", rows = {
             { key = "filters.units", type = "text", label = "Highlighted mobs", hint = "Comma-separated NPC names or NPC IDs, e.g. \"Hogger, 448\"; their plates get the highlight colour and scale" },

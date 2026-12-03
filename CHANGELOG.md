@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.77 (2026-12-03)
+
+`/reload` is enough.
+
+- No more giant floating name over your target: targeting your pet put a huge "Ghostty <Owner's
+  Pet>" on screen, and corpses got the same. wai now turns off the game's forced target name
+  (your target frame already names it). Nameplates > Floating names > Your target's name brings it
+  back.
+
 ## 0.9.4-nightly.76 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -235,12 +235,15 @@ end
 -- The names the game floats over units, separate from plates. Each is off where wai's plates
 -- already show that name (friendly players and NPCs, name-only by default), so there's never a
 -- second, default-looking name over a unit; your own and your pet's are options. NPC names also
--- cover hostile mobs, whose wai plates carry their names.
+-- cover hostile mobs, whose wai plates carry their names. UnitNameFocused forces your target's
+-- floating name on whatever the categories say: a huge "Pet <Owner's Pet>" over a targeted pet, a
+-- corpse's name; the target frame already names it.
 local function floatingNames(self)
     local plates, names = self.db.cvars, self.db.names
     local pets = names.pets and "1" or "0"
     return {
         { "UnitNameOwn", names.own and "1" or "0" },
+        { "UnitNameFocused", names.target and "1" or "0" },
         { "UnitNameFriendlyPetName", pets },
         { "UnitNameFriendlyGuardianName", pets },
         { "UnitNameFriendlyTotemName", pets },

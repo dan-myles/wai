@@ -274,7 +274,7 @@ Always-on frames outside Edit Mode:
 | Frame | wai | Owner |
 |---|---|---|
 | Nameplates (`NamePlate*.UnitFrame`) | Replace (wai plates; name-only for friendly players and NPCs) | plates |
-| Floating unit names (the world's own name text; `UnitName*` CVars) | Hide: yours and pets' (options), and friendly players' and NPCs' wherever wai's name-only plates show them (friendly plates are switched on for that); the player's values come back with `cvars.manage` off or the UI off | plates |
+| Floating unit names (the world's own name text; `UnitName*` CVars) | Hide: yours, pets' and the forced one over your target (`UnitNameFocused`; options), and friendly players' and NPCs' wherever wai's name-only plates show them (friendly plates are switched on for that); the player's values come back with `cvars.manage` off or the UI off | plates |
 | `UIErrorsFrame` | Replace look, mover, quiet in combat | misc |
 | `AlertFrame` (loot, level and achievement toasts), `BNToastFrame` | Move (`Alerts` and `Toasts` movers) | misc |
 | `UIWidgetTopCenterContainerFrame`, `UIWidgetBelowMinimapContainerFrame` | Move | misc |

@@ -78,7 +78,7 @@ return {
       nameplateShowFriendlyNPCs = "0", nameplateShowFriendlyMinions = "1", nameplateShowFriendlyPets = "1",
       nameplateMotion = "0", nameplateShowFriends = "0",
       -- The game's floating names, all on.
-      UnitNameOwn = "1", UnitNameFriendlyPetName = "1", UnitNameFriendlyGuardianName = "1", UnitNameFriendlyTotemName = "1",
+      UnitNameOwn = "1", UnitNameFocused = "1", UnitNameFriendlyPetName = "1", UnitNameFriendlyGuardianName = "1", UnitNameFriendlyTotemName = "1",
       UnitNameFriendlyPlayerName = "1", UnitNameNPC = "1",
     }) do
       if W.cvars[k] == nil then W.cvars[k] = v end
@@ -713,6 +713,10 @@ return {
       t.eq(W.cvars.nameplateMotion, "1", "stacking on")
       -- No default floating names: yours, your pet's, friendly players' and NPCs' (wai's plates name them).
       t.eq(W.cvars.UnitNameOwn, "0", "own name off")
+      t.eq(W.cvars.UnitNameFocused, "0", "no forced name over the target (a targeted pet, a corpse)")
+      t.ok(E.set("plates.names.target", true), "target name option")
+      t.eq(W.cvars.UnitNameFocused, "1", "target's name back")
+      E.set("plates.names.target", false)
       t.eq(W.cvars.UnitNameFriendlyPetName, "0", "pet name off")
       t.eq(W.cvars.UnitNameFriendlyTotemName, "0", "totem names off")
       t.eq(W.cvars.UnitNameFriendlyPlayerName, "0", "friendly player names off")
@@ -732,6 +736,7 @@ return {
       t.eq(W.cvars.nameplateShowFriendlyNPCs, "0", "player's value back (2)")
       t.eq(W.cvars.nameplateMotion, "0", "player's value back (3)")
       t.eq(W.cvars.UnitNameOwn, "1", "own name back")
+      t.eq(W.cvars.UnitNameFocused, "1", "target name back")
       t.eq(W.cvars.UnitNameNPC, "1", "NPC names back")
       t.eq(W.cvars.nameplateShowFriends, "0", "friendly plates switch back")
       t.eq(next(WaiDB.hud.global.plateCVars), nil, "nothing left to restore")

@@ -175,6 +175,31 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
 - `C_AddOns.*` for addon metadata. `C_MerchantFrame.GetItemInfo(i)` (no `GetMerchantItemInfo`).
 - Retail-only frames (garrison, covenant...) are absent.
 
+## Menus
+
+Every dropdown and right-click menu on the retail `Blizzard_Menu` system (unit and party frame
+menus through `UnitPopup` -> `MenuUtil.CreateContextMenu`, the minimap's tracking, the queue eye,
+the addon compartment, every `WowStyle1DropdownTemplate`) is a pooled `MenuTemplateBase` frame from
+`Menu.GetManager()`. Read on the `forever` branch of wow-ui-source, 2026-12-03:
+- **An open menu is compositor-locked**, in and out of instances alike: `MenuMixin:Init` runs
+  `CreateCompositor(frame)` (`Blizzard_Menu/Compositor.lua`) on each acquire, which swaps the frame's
+  metatable until the menu closes. `CreateTexture`, `CreateMaskTexture`, `CreateFontString`,
+  `CreateAnimationGroup`, `CreateLine` and `SetForbidden` then report "Use of function '...' is
+  disallowed" through `assertsafe` (the error handler, not `error()`), already when the key is looked up,
+  and return a function that returns nothing. `pcall` can't hide it, `IsForbidden()` is false and
+  `issecure`/`CanChangeProtectedState` say nothing about it. Only `DisableCompositor()` on the menu
+  description turns it off.
+- Tell a locked frame by the redirects the compositor adds: `frame.AttachTexture` (also
+  `AttachFontString`, `AttachFrame`, `AttachTemplate`) is a function only then. `E.locked(frame)`.
+- Draw on a child instead: `CreateFrame` is global and children aren't locked (Blizzard dropped that,
+  too costly), and menu frames are never freed, so one child per frame lasts. `E.canvas(frame)` does
+  this and `E.shadow`, `E.border` and `K.border` draw through it. Keys written on a locked frame go to a
+  discard table and vanish on close: keep state in our own weak tables. Regions already on it and its
+  children (entries, the ScrollBox) can be restyled freely.
+- Hook `manager.OpenMenu` / `OpenContextMenu` (runs after the menu is built) and
+  `description:AddMenuAcquiredCallback` for submenus.
+- Avoid touching Blizzard menus when `InputUtil.IsGamepadUIEnabled()` (target menu init crashes).
+
 ## Swing timers
 
 The combat log is closed, so Classic swing timers' CLEU approach can't work. Forever's own
@@ -193,4 +218,3 @@ The combat log is closed, so Classic swing timers' CLEU approach can't work. For
   `PLAYER_SWING` on. Auto Shot and Shoot also come as `UNIT_SPELLCAST_SUCCEEDED` (spells 75, 5019).
 - `PLAYER_ENTER_COMBAT` / `PLAYER_LEAVE_COMBAT`: melee auto-attack on and off;
   `START_AUTOREPEAT_SPELL` / `STOP_AUTOREPEAT_SPELL`: Auto Shot or Shoot on and off.
-- Avoid touching Blizzard menus when `InputUtil.IsGamepadUIEnabled()` (target menu init crashes).

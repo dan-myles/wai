@@ -23,10 +23,37 @@ local function paint(tex, c)
 end
 E.paint = paint
 
+-- Blizzard's Menu compositor (Blizzard_Menu/Compositor.lua) swaps every open menu frame's metatable:
+-- CreateTexture, CreateFontString, CreateLine, CreateMaskTexture and CreateAnimationGroup then report
+-- "Use of function '...' is disallowed" straight to the error handler, already on lookup, so neither
+-- a pcall nor `frame.CreateTexture` as a test is safe. The redirects it adds (AttachTexture...) are
+-- the only tell we can index. FOREVER-API.md, "Menus".
+local function locked(frame)
+    return type(frame.AttachTexture) == "function"
+end
+E.locked = locked
+
+-- Where to draw on `frame`: itself, or for a locked frame our own child just beneath it, made with
+-- the global CreateFrame (the compositor only guards the frame's own methods, not its children) and
+-- kept across opens (menu frames are pooled, never freed). Its level follows the frame on every call.
+local canvases = setmetatable({}, { __mode = "k" })
+function E.canvas(frame)
+    if not locked(frame) then return frame end
+    local c = canvases[frame]
+    if not c then
+        c = CreateFrame("Frame", nil, frame)
+        c:SetAllPoints(frame)
+        canvases[frame] = c
+    end
+    c:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+    return c
+end
+
 -- A square 1px border with an optional fill, drawn behind `frame`.
 -- Returns { fill, SetBorder(c), SetFill(c) }.
 function E.border(frame, border, fill, layer)
     layer = layer or "BACKGROUND"
+    frame = E.canvas(frame)
     local b = { edges = {} }
     if fill then
         b.fill = T.solid(frame, layer, fill, -7)
@@ -53,6 +80,7 @@ end
 -- A soft drop shadow around a square frame (three stacked rounded rects, like T.panel's).
 function E.shadow(frame, strength)
     strength = strength or 1
+    frame = E.canvas(frame)
     for i, a in ipairs({ 0.30, 0.14, 0.06 }) do
         local spread = i * 3
         T.shape(frame, "BACKGROUND", -8 + i, -spread, 2 + spread):SetColor(T.alpha(C.shadow, a * strength))

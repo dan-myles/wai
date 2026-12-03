@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.72 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Right-click and dropdown menus (unit and party frames, the queue eye, the addon menu, every
+  dropdown) get the wai look instead of a "Use of function 'CreateTexture' is disallowed" error:
+  Blizzard locks open menus against new art, so the slate panel and its shadow now sit on a layer of
+  wai's own just beneath the menu.
+
 ## 0.9.4-nightly.71 (2026-12-03)
 
 A `/reload` is enough: no new files (if you skipped nightly.70, restart the client fully once).

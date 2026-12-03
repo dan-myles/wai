@@ -160,6 +160,7 @@ end
 function K.border(owner, rect, border, fill, layer)
     layer = layer or "BACKGROUND"
     rect = rect or owner
+    owner = E.canvas(owner)
     local b = { edges = {} }
     if fill then
         b.fill = T.solid(owner, layer, fill, -7)
@@ -961,6 +962,8 @@ local function entry(e, depth)
     end
 end
 
+-- Every Blizzard_Menu frame is compositor-locked while open (E.locked): our shadow and border land
+-- on E.canvas, a child beneath it, so `own` only holds regions on a menu whose compositor is off.
 function K.menu(m)
     if type(m) ~= "table" or not m.GetRegions or (m.IsForbidden and m:IsForbidden()) then return end
     local own = menus[m]
@@ -975,6 +978,7 @@ function K.menu(m)
         end
         menus[m] = own
     end
+    E.canvas(m) -- the menu's level changes between opens
     K.strip(m, own)
     local box = key(m, "ScrollBox")
     local target = box and key(box, "ScrollTarget")

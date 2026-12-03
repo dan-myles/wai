@@ -253,18 +253,39 @@ return {
       m.entry.empty:SetAtlas("common-dropdown-ticksquare-classic")
       return m
     end
+    -- Blizzard_Menu/Compositor.lua: while a menu is open its metatable is swapped so creating regions
+    -- on it is "disallowed": the lookup itself reports to the error handler and hands back a function
+    -- that reports again and returns nothing. AttachTexture is its sanctioned redirect. Writes land in
+    -- a discard table, dropped when the menu closes. W.plainMenus opens menus with it off.
+    local DISALLOWED = { SetForbidden = true, CreateTexture = true, CreateMaskTexture = true, CreateFontString = true, CreateAnimationGroup = true, CreateLine = true }
+    W.disallowed = {}
+    local function composite(m)
+      local values = { AttachTexture = function(self) return W.Obj.CreateTexture(self) end }
+      setmetatable(m, { __index = function(_, k)
+        if DISALLOWED[k] then
+          W.disallowed[#W.disallowed + 1] = k
+          return function() W.disallowed[#W.disallowed + 1] = k end
+        end
+        local v = values[k]
+        if v ~= nil then return v end
+        return W.Obj.__index(m, k)
+      end, __newindex = values })
+    end
     local manager = {}
     W.menu = manager
     function manager:GetOpenMenu() return self.open end
     function manager:OpenMenu(owner, description)
+      if self.open then setmetatable(self.open, W.Obj) end
       self.open = self.pooled or menuFrame()
       self.pooled = self.open
+      if not W.plainMenus then composite(self.open) end
       self.description = description
     end
     _G.Menu = { GetManager = function() return manager end }
     W.openMenu = function(submenu, fresh)
       if submenu then
         local m = menuFrame()
+        composite(m)
         for _, cb in ipairs(manager.description.callbacks) do cb(m) end
         return m
       end
@@ -595,15 +616,35 @@ return {
     t.ok(same(entryHl.color, C.gold), "menu: hover bar a gold wash")
     t.ok(same(mark.color, C.goldSoft), "menu: checkmark goldSoft")
     t.ok(same(empty.color, C.muted), "menu: empty box muted")
-    local fills = 0
-    for _, r in ipairs({ root:GetRegions() }) do if r.alpha == 1 and same(r.color or {}, C.bg) then fills = fills + 1 end end
-    t.eq(fills, 1, "menu: one slate fill")
+    -- Blizzard's compositor locks every open menu: the panel goes on a child of ours beneath it.
+    local function fills(f)
+      local n = 0
+      for _, r in ipairs({ f:GetRegions() }) do if r.alpha == 1 and same(r.color or {}, C.bg) then n = n + 1 end end
+      return n
+    end
+    local function canvas(m)
+      for _, c in ipairs({ m:GetChildren() }) do if fills(c) > 0 then return c end end
+    end
+    t.eq(#W.disallowed, 0, "menu: no region made on a locked menu: " .. table.concat(W.disallowed, ", "))
+    local under = canvas(root)
+    t.ok(under, "menu: the panel drawn on our own child")
+    t.eq(fills(under), 1, "menu: one slate fill")
+    t.eq(fills(root), 0, "menu: nothing drawn on Blizzard's frame")
+    t.ok(under:GetFrameLevel() < root:GetFrameLevel() or root:GetFrameLevel() == 0, "menu: panel beneath the menu")
     root.bg.alpha = 1
     W.openMenu(false)
     t.eq(menu.open, root, "menu: pooled frame reused")
     t.eq(root.bg.alpha, 0, "menu: re-stripped on every open")
+    t.eq(canvas(root), under, "menu: panel kept across opens")
     local sub = W.openMenu(true)
     t.eq(sub.bg.alpha, 0, "submenu skinned when acquired")
+    t.eq(#W.disallowed, 0, "submenu: no region made on a locked menu")
+    -- A menu with its compositor off still gets the panel, on itself.
+    W.plainMenus = true
+    local plain = W.openMenu(false, true)
+    t.eq(plain.bg.alpha, 0, "unlocked menu: stripped")
+    t.eq(fills(plain), 1, "unlocked menu: panel on the frame")
+    W.plainMenus = false
     W.gamepad = true
     local pad = W.openMenu(false, true)
     t.eq(pad.bg.alpha, 1, "menus left alone with the gamepad UI on")

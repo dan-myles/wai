@@ -24,6 +24,8 @@ Obj.__index = function(t, k)
   return nil
 end
 W.Obj = Obj
+-- Client frames have no AttachTexture: only Blizzard's menu compositor adds it (E.locked).
+Obj.AttachTexture = false
 
 local function new(kind, parent, name, template)
   local o = setmetatable({ kind = kind, shown = true, scripts = {}, attrs = {}, w = 0, h = 0, text = "", parent = parent, name = name, template = template, points = {}, regions = {}, children = {}, alpha = 1, scale = 1, value = 0, min = 0, max = 1 }, Obj)

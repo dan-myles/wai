@@ -8,6 +8,7 @@
 -- Usage (from apps/addon):
 --   luajit test/render.lua . [--size 1920x1080] [--scale 0.71] [--out .render/hud] [--check] [--no-png]
 --     [--settings <page>] [--search <text>]   (wai's settings window open on a page, e.g. chat, ui, ui:units)
+--     [--tooltip unit|npc|item]                (a tooltip in the middle of the screen, laid out like the client)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -24,6 +25,7 @@ do
     elseif a == "--hover" then opt.hover = true
     elseif a == "--settings" then opt.settings = arg[i + 1]; i = i + 1
     elseif a == "--search" then opt.search = arg[i + 1]; i = i + 1
+    elseif a == "--tooltip" then opt.tooltip = arg[i + 1]; i = i + 1
     end
     i = i + 1
   end
@@ -146,6 +148,52 @@ if opt.settings then
   W.tick(0.1, 5) -- past the fade-in
 end
 local G = dofile(dir .. "/test/geometry.lua")(W)
+
+-- A tooltip, laid out the way the client does it: lines 10 in from the edges, the header line in
+-- GameTooltipHeaderText, the rest in GameTooltipText, right-hand text pushed to the right edge, and
+-- the tooltip as big as its lines plus any padding.
+if opt.tooltip then
+  local tt = GameTooltip
+  W.units.mouseover = { name = "Elowen Venup", level = 34, class = "DRUID", className = "Druid", race = "Night Elf", player = true, guild = "Wardens", guildRank = "Officer", guid = "Player-1-0003", reaction = 5 }
+  W.units.mouseovertarget = W.units.mouseover
+  if opt.tooltip == "npc" then tt:SetUnit("target")
+  elseif opt.tooltip == "item" then tt:SetItemByID(4545)
+  else tt:SetUnit("mouseover") end
+  GameTooltipStatusBar:SetMinMaxValues(0, 1)
+  GameTooltipStatusBar:SetValue(0.72)
+  tt:ClearAllPoints()
+  tt:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  local name = tt:GetName()
+  local y, w = 10, 0
+  for i = 1, tt:NumLines() do
+    local font = i == 1 and GameTooltipHeaderText or GameTooltipText
+    local l, r = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
+    local text = W.reveal(l.text)
+    if l:IsShown() and type(text) == "string" and text ~= "" then
+      local icon = tonumber(text:match("^|T[^:]*:(%d+)")) or 0
+      local h = math.max(font.size or 12, icon)
+      for _, fs in ipairs({ l, r }) do fs.fontSize, fs.fontPath, fs.shadow = font.size or 12, font.path, { 1, -1 } end
+      l:ClearAllPoints()
+      l:SetPoint("TOPLEFT", tt, "TOPLEFT", 10, -y)
+      l:SetHeight(h)
+      l.justifyH = "LEFT"
+      local lw = G.textWidth(l) + icon
+      local right = W.reveal(r.text)
+      if type(right) == "string" and right ~= "" then
+        r:ClearAllPoints()
+        r:SetPoint("TOPRIGHT", tt, "TOPRIGHT", -10, -y)
+        r:SetHeight(h)
+        r.justifyH = "RIGHT"
+        r:Show()
+        lw = lw + 24 + G.textWidth(r)
+      end
+      w = math.max(w, lw)
+      y = y + h + 2
+    end
+  end
+  tt:SetSize(w + 20, y - 2 + 10 + (tt.pad and tt.pad[2] or 0))
+  tt:Show()
+end
 
 -- What the client's secure drivers would show: unit-watched frames only while their unit exists,
 -- visibility drivers by the scene's state (solo, out of combat, with a pet).
@@ -405,6 +453,13 @@ local function drawText(o, r, alpha)
     local keep = math.max(1, math.floor(#plain * (w - size * 0.8) / natural))
     t = plain:sub(1, keep) .. "..."
   end
+  -- An inline icon (|T...|t) at the start: a stand-in tile, the text after it.
+  local iconKey, iconSize = t:match("^|T([^:|]*):(%d+)")
+  if iconKey and j == "LEFT" then
+    iconSize = tonumber(iconSize)
+    iconTile(iconKey, x, flipY((r[2] + r[4]) / 2) - iconSize / 2, iconSize, iconSize, a)
+    x = x + iconSize
+  end
   if j == "CENTER" then anchor, x = "middle", x + w / 2 elseif j == "RIGHT" then anchor, x = "end", r[3] end
   local y = flipY((r[2] + r[4]) / 2) + size * 0.36
   local spans = {}
@@ -430,9 +485,9 @@ local function drawText(o, r, alpha)
   local body = table.concat(spans)
   local common = ('x="%.2f" y="%.2f" font-family="%s" font-size="%.2f" text-anchor="%s"'):format(x, y, family, size, anchor)
   if flags:find("OUTLINE") then
-    add(('<text %s fill="#000" stroke="#000" stroke-width="%.2f" stroke-linejoin="round" opacity="%.3f">%s</text>'):format(common, size * 0.16, a, esc((t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))))
+    add(('<text %s fill="#000" stroke="#000" stroke-width="%.2f" stroke-linejoin="round" opacity="%.3f">%s</text>'):format(common, size * 0.16, a, esc((t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")))))
   elseif o.shadow then
-    add(('<text %s fill="#000" opacity="%.3f" transform="translate(%.2f,%.2f)">%s</text>'):format(common, a * 0.85, o.shadow[1] or 1, -(o.shadow[2] or -1), esc((t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))))
+    add(('<text %s fill="#000" opacity="%.3f" transform="translate(%.2f,%.2f)">%s</text>'):format(common, a * 0.85, o.shadow[1] or 1, -(o.shadow[2] or -1), esc((t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")))))
   end
   add(('<text %s opacity="%.3f">%s</text>'):format(common, a, body))
 end

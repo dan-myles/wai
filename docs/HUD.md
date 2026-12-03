@@ -218,14 +218,14 @@ or regenerated textures need a full client restart.
 ## Layout renderer (test/render.lua)
 
 Eyes for when the game isn't open. `luajit test/render.lua . [--size 1920x1080] [--scale 0.71]
-[--hover]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
+[--hover] [--tooltip unit|npc|item]` boots the UI against the stub (`test/boot.lua`, shared with the test runner) with a
 realistic scene (a level 34 hunter with a pet and a target, buffs, a debuff, every bar bound and
 filled), resolves every frame's anchor chain into screen rects (`test/geometry.lua`: points,
 `SetAllPoints`, sizes, effective scale, status bar fills, strata and levels) and draws it over a dark
 world: wai's TGAs with their tint and texcoords, solid and gradient textures, text in Friz (Optima
 stands in) and Geist. It writes `.render/hud.svg` and, on macOS (QuickLook + ffmpeg),
 `.render/hud.png` plus `.render/hud-cluster.png`, a close-up of the bottom centre. Spell icons and
-portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `RENDER_DEBUG=<frame name
+portraits are coloured stand-in tiles. `--hover` shows hover-revealed bars; `--tooltip unit|npc|item` lays a tooltip out mid-screen; `RENDER_DEBUG=<frame name
 or texture substring>` lists what's drawn there.
 
 `--check` (run by `task ci` at 1920x1080 / 0.71 and 2560x1440 / 0.64) fails when a part of the

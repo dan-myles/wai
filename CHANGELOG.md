@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.4-nightly.46 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Tooltips redesigned: a neutral dark panel with a hairline border instead of a class-coloured frame.
+  The class colour is only on the name; NPCs' names take their reaction colour.
+- Unit tooltips read name, <guild>, then "Level 38 Night Elf Druid" with just the level in its
+  difficulty colour. Blizzard's extra "Druid" line, "(Player)" and the faction and PvP lines are gone.
+- "Targeting" only shows when the unit targets someone else; "Targeting you" is red from enemies.
+- The health bar is a slim line inside the bottom edge instead of a thick strip hanging under it.
+- Item tooltips show the item's icon beside its name and the item level on the right of that line,
+  with the quality colour on the border. New option: Item icon.
+- Tooltips now open at the cursor by default (the fixed spot is still an option under Tooltips).
+
 ## 0.9.4-nightly.45 (2026-12-03)
 
 **Restart the game client fully**: the damage meter is new files, which the game only picks up at

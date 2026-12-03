@@ -43,6 +43,7 @@ return {
       function tt:IsForbidden() return false end
       function tt:GetUnit() local u = self.unit; if u then return UnitName(u), u end end
       function tt:GetItem() local d = self.item; if d then return d.name, d.link, d.id end end
+      function tt:SetPadding(r, b, l, t) self.pad = { r, b, l, t } end
       -- What SetUnit does in the client: Blizzard's lines, then the post-calls with data.type secret.
       function tt:SetUnit(unit, extra)
         self:ClearLines()
@@ -50,13 +51,18 @@ return {
         local d = W.units[unit]
         self:AddLine(d.name, 1, 1, 1)
         if d.guild then self:AddLine(W.reveal(d.guild), 1, 1, 1) end
-        self:AddLine("Level " .. W.reveal(d.level) .. " " .. (d.race or d.creatureType or ""), 1, 1, 1) -- the client can read its own secrets
+        -- Forever's player line: class-coloured, "(Player)" on the end, then the class again on its own.
+        local what = d.player and (d.race .. " |cffc69b6d" .. d.className .. "|r (Player)") or (d.creatureType or "")
+        self:AddLine("Level " .. W.reveal(d.level) .. " " .. what, 1, 1, 1) -- the client can read its own secrets
+        if d.player then self:AddLine(d.className, 1, 1, 1) end
         for _, l in ipairs(extra or {}) do self:AddLine(l, 1, 1, 1) end
         self:Show()
+        if self == GameTooltip then GameTooltipStatusBar:Show() end
         post(self, Enum.TooltipDataType.Unit, { type = W.secret(2) })
       end
       function tt:SetItemByID(id)
         self:ClearLines()
+        if self == GameTooltip then GameTooltipStatusBar:Hide() end
         self.unit, self.item = nil, { name = "Owlbeard Bracers", link = "item:" .. id, id = id }
         self:AddLine("Owlbeard Bracers", 1, 1, 1)
         self:Show()
@@ -104,6 +110,7 @@ return {
     chain(C_Item, "GetItemQualityByID", function(item) if ours(item) then return 3 end end)
     chain(C_Item, "IsEquippableItem", function(item) if ours(item) then return true end end)
     chain(C_Item, "GetDetailedItemLevelInfo", function(item) if ours(item) then return 34 end end)
+    chain(C_Item, "GetItemIconByID", function(item) if ours(item) then return 132606 end end)
     rawset(ITEM_QUALITY_COLORS, 3, { r = 0, g = 0.44, b = 0.87 })
 
     W.units.mouseover = { name = "Brannoc", level = 35, class = "WARRIOR", className = "Warrior", race = "Human", player = true, guild = "Wardens", guildRank = "Officer", guid = "Player-1-0002", reaction = 5 }
@@ -140,35 +147,51 @@ return {
     t.eq(GameTooltipHeaderText.path, STANDARD_TEXT_FONT, "title in Friz")
     t.eq(GameTooltipText.size, 12, "text size")
 
-    -- Health bar
+    -- Health bar: flush inside the bottom edge, the tooltip padded by its height while it shows
     local bar = GameTooltipStatusBar
     t.ok(bar.waiStyled, "health bar restyled")
-    t.eq(bar:GetHeight(), 4, "thin bar")
-    t.eq(select(2, bar:GetPoint(1)), GameTooltip, "under the tooltip")
+    t.eq(bar:GetHeight(), 3, "slim bar")
+    local point, rel, relPoint = bar:GetPoint(1)
+    t.eq(rel, GameTooltip, "on the tooltip")
+    t.eq(point .. relPoint, "BOTTOMLEFTBOTTOMLEFT", "inside the bottom edge, not hanging under it")
     bar:SetValue(UnitHealth("mouseover")) -- secrets go straight in
 
-    -- Units: class colour, level line, guild, targeting you
+    -- Units: class colour on the name only, level line, guild, no duplicate class line
+    W.units.mouseovertarget = W.units.mouseover
     GameTooltip:SetUnit("mouseover")
     local r, g, b = _G.GameTooltipTextLeft1:GetTextColor()
     t.ok(near(r, 0.78) and near(g, 0.61) and near(b, 0.43), "warrior-coloured name")
-    local i, lvl = find("^Level 35")
-    t.ok(i, "level line kept")
-    t.ok(lvl:GetText():find("Human") and lvl:GetText():find("Warrior"), "race and class: " .. lvl:GetText())
-    t.ok(lvl:GetText():find("|cffc69b6dWarrior|r", 1, true), "class name class-coloured")
+    local i, lvl = find("^|c%x+Level 35|r")
+    t.ok(i, "level line rewritten: " .. tostring(text(3)))
+    t.eq(lvl:GetText(), "|cffffd100Level 35|r Human Warrior", "level in its colour, then race and class")
     r, g = lvl:GetTextColor()
-    t.ok(near(r, 1) and near(g, 1), "level 35 vs 34: yellow")
+    t.ok(near(r, E.C.text[1]) and near(g, E.C.text[2]), "the rest in body text")
+    t.ok(not find("%(Player%)"), "no (Player)")
+    t.ok(not find("^Warrior$"), "class-only line hidden")
     t.ok(find("^<Wardens>$"), "guild in brackets")
-    t.ok(find("^Targeting you$"), "targeting you")
-    local _, you = find("^Targeting you$")
-    t.ok(you:GetTextColor() > 0.9, "targeting you in red")
+    t.ok(not find("^Targeting"), "targeting themselves: no line")
+    t.eq(GameTooltip.pad and GameTooltip.pad[2], 6, "padded for the bar")
     local c = GameTooltip.waiBorder.edges[1].color
-    t.ok(near(c[1], 0.78) and near(c[2], 0.61), "border in class colour")
+    t.ok(near(c[1], E.C.line[1]) and near(c[2], E.C.line[2]), "neutral border on units")
     c = bar.barColor
-    t.ok(near(c[1], 0.78), "health bar in class colour")
+    t.ok(near(c[1], E.colors.health[1]) and near(c[2], E.colors.health[2]), "health bar green")
+
+    -- Targeting you: red from someone who can attack you, gold from a friend
+    W.units.mouseovertarget = W.units.player
+    GameTooltip:SetUnit("mouseover")
+    local _, you = find("^Targeting you$")
+    t.ok(you, "targeting you")
+    r, g = you:GetTextColor()
+    t.ok(near(r, E.C.goldSoft[1]) and near(g, E.C.goldSoft[2]), "a friend targeting you: gold")
 
     E.set("tooltip.guildRank", true)
     GameTooltip:SetUnit("mouseover")
     t.ok(find("^<Wardens>  |cff9298a3Officer|r$"), "guild rank option")
+
+    -- Item tooltip after a unit: the padding goes with the bar
+    GameTooltip:SetItemByID(4545)
+    t.eq(GameTooltip.pad and GameTooltip.pad[2], 0, "padding back to none off units")
+    GameTooltip:SetUnit("mouseover")
 
     -- NPC: reaction colour, "Level 35 Elite Humanoid", targeting someone else
     W.units.targettarget = W.units.pet
@@ -176,16 +199,27 @@ return {
     GameTooltip:SetUnit("target", { "PvP" })
     r, g = _G.GameTooltipTextLeft1:GetTextColor()
     t.ok(r > 0.8 and g < 0.3, "hostile NPC in red")
-    t.ok(find("^Level 35 Elite Humanoid$"), "NPC level line")
-    t.ok(find("^Targeting: |cff4fbf6aShadowclaw|r$"), "targeting another unit, coloured")
+    t.ok(find("^|cffffd100Level 35|r |cffc9a24bElite|r Humanoid$"), "NPC level line")
+    t.ok(find("^Targeting |cff4fbf6aShadowclaw|r$"), "targeting another unit, coloured")
     t.ok(not find("^PvP$"), "PvP line hidden")
+    W.units.targettarget = W.units.player
+    GameTooltip:SetUnit("target")
+    _, you = find("^Targeting you$")
+    t.ok(you and you:GetTextColor() > 0.9 and select(2, you:GetTextColor()) < 0.5, "an enemy targeting you: red")
     E.set("tooltip.hidePvP", false)
     GameTooltip:SetUnit("target", { "PvP" })
     t.ok(find("^PvP$"), "PvP line kept when the option is off")
     E.set("tooltip.targeting", false)
     GameTooltip:SetUnit("target")
     t.ok(not find("^Targeting"), "targeting option off")
-    W.units.targettarget = W.units.player
+
+    -- Difficulty colours, worked out from both levels
+    local function same(a, b) return near(a[1], b[1]) and near(a[2], b[2]) and near(a[3], b[3]) end
+    t.ok(same(M.difficulty(39), { 1, 0.1, 0.1 }), "+5: red")
+    t.ok(same(M.difficulty(37), { 1, 0.5, 0.25 }), "+3: orange")
+    t.ok(same(M.difficulty(34), { 1, 0.82, 0 }), "same level: yellow")
+    t.ok(same(M.difficulty(30), { 0.25, 0.75, 0.25 }), "-4: green")
+    t.ok(same(M.difficulty(20), { 0.5, 0.5, 0.5 }), "far below: grey")
 
     -- Secrets: guild, a line, the target's name and the unit's level can be secret; nothing throws.
     local before = #W.errors
@@ -207,17 +241,24 @@ return {
     GameTooltip.GetUnit = nil
     _G.GameTooltip.GetUnit = function(self) local u = self.unit; if u then return UnitName(u), u end end
 
-    -- Items and spells
+    -- Items: quality border, icon beside the name, item level on the right
     GameTooltip:SetItemByID(4545)
     c = GameTooltip.waiBorder.edges[1].color
     t.ok(near(c[1], 0) and near(c[2], 0.44), "border in quality colour")
-    t.ok(find("^Item Level 34$"), "item level line")
+    t.eq(text(1), "|T132606:16:16:0:0:64:64:5:59:5:59|t  Owlbeard Bracers", "icon beside the name")
+    t.eq(_G.GameTooltipTextRight1:GetText(), "|cff9298a3iLvl|r 34", "item level beside the name")
+    t.ok(not find("^Item Level"), "no item level line at the bottom")
     t.ok(not find("^Item ID$"), "item ID off by default")
     E.set("tooltip.itemID", true)
     GameTooltip:SetItemByID(4545)
     local idLine = find("^Item ID$")
     t.ok(idLine, "item ID line")
     t.eq(_G["GameTooltipTextRight" .. idLine]:GetText(), "4545", "item ID value")
+    E.set("tooltip.itemIcon", false)
+    E.set("tooltip.itemLevel", false)
+    GameTooltip:SetItemByID(4545)
+    t.eq(text(1), "Owlbeard Bracers", "icon off")
+    t.eq(_G.GameTooltipTextRight1:GetText(), "", "item level off")
     GameTooltip:Hide()
     c = GameTooltip.waiBorder.edges[1].color
     t.ok(near(c[1], E.C.line[1]), "border reset on hide")
@@ -243,6 +284,9 @@ return {
     t.eq(select(4, mover:GetPoint(1)), -24, "mover x")
     t.eq(select(5, mover:GetPoint(1)), 470, "mover y")
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
+    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR_RIGHT", "at the cursor by default")
+    E.set("tooltip.anchor", "mover")
+    GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
     t.eq(GameTooltip:GetNumPoints(), 1, "one anchor")
     t.eq(select(2, GameTooltip:GetPoint(1)), M.anchor, "anchored to the mover")
     t.eq(GameTooltip:GetPoint(1), "BOTTOMRIGHT", "grows from the mover's corner")
@@ -252,14 +296,14 @@ return {
     E.set("movers.Tooltip", false)
     E.set("tooltip.anchor", "cursor")
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
-    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR", "cursor anchor")
+    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR_RIGHT", "cursor anchor")
     E.set("tooltip.cursorOOC", true)
     W.combat(true)
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
     t.eq(select(2, GameTooltip:GetPoint(1)), M.anchor, "in combat: back to the mover")
     W.combat(false)
     GameTooltip_SetDefaultAnchor(GameTooltip, UIParent)
-    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR", "out of combat: cursor again")
+    t.eq(GameTooltip.anchorType, "ANCHOR_CURSOR_RIGHT", "out of combat: cursor again")
 
     -- Hide in combat
     E.set("tooltip.hideCombat", "units")
@@ -281,13 +325,14 @@ return {
     t.eq(GameTooltipHeaderText.size, 16, "title size option")
     E.set("tooltip.text", 14)
     t.eq(GameTooltipText.size, 14, "text size option")
-    E.set("tooltip.healthHeight", 8)
-    t.eq(bar:GetHeight(), 8, "bar height option")
+    E.set("tooltip.healthHeight", 6)
+    t.eq(bar:GetHeight(), 6, "bar height option")
     E.set("tooltip.healthBar", false)
     t.eq(bar:GetAlpha(), 0, "bar off")
     reset()
     t.eq(bar:GetAlpha(), 1, "bar back after reset")
     t.eq(GameTooltipHeaderText.size, 13, "sizes back after reset")
+    t.eq(bar:GetHeight(), 3, "bar height back after reset")
     GameTooltip:Hide()
   end,
 }

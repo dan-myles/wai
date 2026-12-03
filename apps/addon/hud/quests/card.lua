@@ -83,9 +83,9 @@ local function build()
         local ok, err = ns.way.set(map, x, y, current.title)
         if not ok and err then E.print(err) end
     end)
+    -- The quest on wai's map: it glides there and pulses over the spot.
     card.map = add("outline", "Map", function()
-        local map, x, y = where()
-        if map and ns.worldmap then ns.worldmap.open(map, x * 100, y * 100) end
+        if current and ns.worldmap then ns.worldmap.quest(current) end
     end)
     card.track = add("outline", "Untrack", function()
         if not current then return end

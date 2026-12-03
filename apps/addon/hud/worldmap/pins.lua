@@ -1,7 +1,8 @@
 -- Everything drawn over the map art: you, your group, wai's waypoint and the places wai pointed out in
 -- chat, quest objectives and flight masters. Pins sit on an unscaled layer over the canvas and are
--- placed from map coordinates whenever the view moves, so they keep their size at every zoom.
--- Each layer is rebuilt from the client when the map changes; you and your group every tick.
+-- placed from canvas coordinates (stitch.lua projects each map point onto the world) whenever the view
+-- moves, so they keep their size at every zoom. Static layers are read from the client when the map
+-- opens or the quest log changes; you and your group every tick.
 
 local _, ns = ...
 local E = ns.E
@@ -148,19 +149,19 @@ function M.refreshWai()
     local w = ns.way and ns.way.get and ns.way.get()
     M.wayKey = wayKey(w)
     M.pinsSeen = ns.links and ns.links.pinsVersion
-    if not (M.mapID and on("wai")) then return M.placePins() end
+    if not (M.world() and on("wai")) then return M.placePins() end
     for _, p in ipairs(ns.links and ns.links.pins or {}) do
         local from
         if p.zone == "" then from = M.playerMap() elseif ns.way then from = ns.way.findMap(p.zone) end
         local u, t = nil, nil
-        if from then u, t = M.project(from, p.x / 100, p.y / 100, M.mapID) end
+        if from then u, t = M.toCanvas(from, p.x / 100, p.y / 100) end
         if u then
             local f = add("wai", "reply", u, t)
             f.data, f.tip, f.onClick = p, replyTip, replyClick
         end
     end
     if w then
-        local u, t = M.project(w.map, w.x, w.y, M.mapID)
+        local u, t = M.toCanvas(w.map, w.x, w.y)
         if u then
             local f = add("wai", "waypoint", u, t)
             f.data, f.tip, f.onClick = w, waypointTip, waypointClick
@@ -168,6 +169,12 @@ function M.refreshWai()
         end
     end
     M.placePins()
+end
+
+local function questClick(self, button)
+    if button ~= "LeftButton" then return false end
+    M.focusQuest(self.data)
+    return true
 end
 
 local function questTip(self)
@@ -182,19 +189,33 @@ local function questTip(self)
     T.tooltip(self, usable(title) and title or "Quest", unpack(lines))
 end
 
+-- Every quest the client marks on any zone of the world, once each: questID -> { u, t, zone }. The
+-- floating quest log reads it to take you to a quest.
+M.questSpots = {}
+
 function M.refreshQuests()
     clear("quests")
-    if not (M.mapID and on("quests") and C_QuestLog) then return end
-    local list = call(C_QuestLog.GetQuestsOnMap, M.mapID)
-    for _, q in ipairs(type(list) == "table" and list or {}) do
-        local id, x, y = q.questID, q.x, q.y
-        if usable(id) and usable(x) and usable(y) and tonumber(x) and tonumber(y) then
-            local f = add("quests", "quest", x, y)
-            local complete = call(C_QuestLog.IsComplete, id) or call(C_QuestLog.ReadyForTurnIn, id)
-            f.complete = usable(complete) and complete and true or false
-            f.glyph:SetText(f.complete and "?" or "")
-            f.dot:SetShown(not f.complete)
-            f.data, f.tip, f.onClick = id, questTip, nil
+    M.questSpots = {}
+    local w = M.world()
+    if not (w and C_QuestLog) then return end
+    for _, z in ipairs(w.zones) do
+        local list = call(C_QuestLog.GetQuestsOnMap, z.id)
+        for _, q in ipairs(type(list) == "table" and list or {}) do
+            local id, x, y = q.questID, q.x, q.y
+            if usable(id) and usable(x) and usable(y) and tonumber(x) and tonumber(y) and not M.questSpots[id] then
+                local u, t = M.toCanvas(z.id, x, y)
+                if u then
+                    M.questSpots[id] = { u = u, t = t, zone = z.id }
+                    if on("quests") then
+                        local f = add("quests", "quest", u, t)
+                        local complete = call(C_QuestLog.IsComplete, id) or call(C_QuestLog.ReadyForTurnIn, id)
+                        f.complete = usable(complete) and complete and true or false
+                        f.glyph:SetText(f.complete and "?" or "")
+                        f.dot:SetShown(not f.complete)
+                        f.data, f.tip, f.onClick = id, questTip, questClick
+                    end
+                end
+            end
         end
     end
 end
@@ -212,26 +233,38 @@ local function flightTip(self) T.tooltip(self, self.data, "Flight master") end
 
 function M.refreshFlights()
     clear("flights")
-    if not (M.mapID and on("flights") and C_TaxiMap) then return end
-    local nodes = call(C_TaxiMap.GetAllTaxiNodes, M.mapID)
-    local enemy = enemyFaction()
-    for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
-        local pos = node.position
-        local x, y
-        if type(pos) == "table" then
-            if pos.GetXY then x, y = pos:GetXY() else x, y = pos.x, pos.y end
-        end
-        if usable(x) and usable(y) and tonumber(x) and (enemy == nil or node.faction ~= enemy) then
-            local f = add("flights", "flight", x, y)
-            if usable(node.atlasName) and node.atlasName ~= "" then
-                f.icon:SetTexture(nil)
-                f.icon:SetAtlas(node.atlasName)
-                f.icon:SetVertexColor(1, 1, 1, 1)
-            else
-                f.icon:SetTexture(T.CIRCLE)
-                f.icon:SetVertexColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3], 1)
+    local w = M.world()
+    if not (w and on("flights") and C_TaxiMap) then return end
+    local enemy, seen = enemyFaction(), {}
+    local maps = {}
+    for _, c in ipairs(w.conts) do maps[#maps + 1] = c.id end
+    if #maps == 0 then maps[1] = w.root end
+    for _, mapID in ipairs(maps) do
+        local nodes = call(C_TaxiMap.GetAllTaxiNodes, mapID)
+        for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+            local pos = node.position
+            local x, y
+            if type(pos) == "table" then
+                if pos.GetXY then x, y = pos:GetXY() else x, y = pos.x, pos.y end
             end
-            f.data, f.tip, f.onClick = usable(node.name) and node.name or "Flight master", flightTip, nil
+            local id = usable(node.nodeID) and node.nodeID or nil
+            local u, t
+            if usable(x) and usable(y) and tonumber(x) and (enemy == nil or node.faction ~= enemy) and not (id and seen[id]) then
+                u, t = M.toCanvas(mapID, x, y)
+            end
+            if u then
+                if id then seen[id] = true end
+                local f = add("flights", "flight", u, t)
+                if usable(node.atlasName) and node.atlasName ~= "" then
+                    f.icon:SetTexture(nil)
+                    f.icon:SetAtlas(node.atlasName)
+                    f.icon:SetVertexColor(1, 1, 1, 1)
+                else
+                    f.icon:SetTexture(T.CIRCLE)
+                    f.icon:SetVertexColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3], 1)
+                end
+                f.data, f.tip, f.onClick = usable(node.name) and node.name or "Flight master", flightTip, nil
+            end
         end
     end
 end
@@ -242,7 +275,7 @@ local function unitTip(self) if self.data then T.tooltip(self, self.data) end en
 -- or drawn in gold without a name.
 function M.refreshParty()
     clear("party")
-    if not (M.mapID and on("party")) then return end
+    if not (M.world() and on("party")) then return end
     local prefix, n = "party", GetNumSubgroupMembers and GetNumSubgroupMembers() or 0
     if IsInRaid and IsInRaid() then prefix, n = "raid", GetNumGroupMembers() end
     if not usable(n) then return end
@@ -250,11 +283,14 @@ function M.refreshParty()
         local unit = prefix .. i
         local me = UnitIsUnit(unit, "player")
         if issecretvalue and issecretvalue(me) then me = false end
-        local pos = not me and call(C_Map.GetPlayerMapPosition, M.mapID, unit)
+        local map = not me and call(C_Map.GetBestMapForUnit, unit)
+        local pos = usable(map) and map and call(C_Map.GetPlayerMapPosition, map, unit)
         local x, y
         if type(pos) == "table" and pos.GetXY then x, y = pos:GetXY() end
-        if usable(x) and usable(y) and not (x == 0 and y == 0) then
-            local f = add("party", "party", x, y)
+        local u, t
+        if usable(x) and usable(y) and not (x == 0 and y == 0) then u, t = M.toCanvas(map, x, y) end
+        if u then
+            local f = add("party", "party", u, t)
             local _, class = UnitClass(unit)
             local color = usable(class) and E.classColor(class) or C.goldSoft
             E.paint(f.fill, color)
@@ -292,12 +328,26 @@ function M.buildPins(layer)
     f.dot = tex(f, T.CIRCLE, "OVERLAY", 7, C.gold)
     f:Hide()
     M.player = f
+
+    -- The quest you picked in the quest log: a gold ring that pulses over its spot for a few seconds.
+    local ring = CreateFrame("Frame", nil, layer)
+    ring:SetSize(64, 64)
+    ring:SetFrameLevel(layer:GetFrameLevel() + 8)
+    ring.glow = tex(ring, M.GLOW, "BACKGROUND", 120, T.alpha(C.gold, 0.35))
+    ring.ring = tex(ring, T.RING, "ARTWORK", 44, C.gold)
+    ring:EnableMouse(false)
+    ring:Hide()
+    M.focusPin = ring
 end
 
 -- Your arrow turns with you. Facing can be nil (some instances, vehicles) or secret: then a dot.
 function M.updatePlayer()
-    local x, y = M.playerAt(M.mapID)
-    M.me = x and { u = x, t = y } or nil
+    local map = M.playerMap()
+    local x, y = M.playerAt(map)
+    local u, t
+    if x then u, t = M.toCanvas(map, x, y) end
+    M.me = u and { u = u, t = t, map = map, x = x, y = y } or nil
+    M.myZone = map
     local facing = GetPlayerFacing and GetPlayerFacing()
     local turns = usable(facing) and type(facing) == "number"
     M.player.arrow:SetShown(turns)
@@ -318,16 +368,27 @@ local function place(f, u, t)
     f:Show()
 end
 
+-- Flight masters crowd a whole continent: they come in once zones are about this wide on screen
+-- (screen px per zone-art px; a zone's art is 1002 px wide).
+local FLIGHTS_FROM = 0.09
+
 function M.placePins()
     if not M.pinLayer then return end
+    local v, w = M.view, M.world()
+    local zoomed = 1
+    if v and w and w.zones[1] then zoomed = M.V.scale(v) * w.zones[1].scale end
     for _, layer in ipairs(ORDER) do
+        local shown = v and (layer ~= "flights" or zoomed >= FLIGHTS_FROM)
         for _, p in ipairs(active[layer] or {}) do
-            -- A map without art has no view: nothing to place on.
-            if M.view then place(p.f, p.u, p.t) else p.f:Hide() end
+            if shown then place(p.f, p.u, p.t) else p.f:Hide() end
         end
     end
-    if not M.view then return M.player:Hide() end
+    if not v then
+        M.focusPin:Hide()
+        return M.player:Hide()
+    end
     if M.me then place(M.player, M.me.u, M.me.t) else M.player:Hide() end
+    if M.focus then place(M.focusPin, M.focus.u, M.focus.t) else M.focusPin:Hide() end
 end
 
 -- Every static layer, for a new map or after a layer is switched.
@@ -348,9 +409,27 @@ function M.tickPins()
     M.placePins()
 end
 
--- The waypoint's halo breathes slowly so it's the first thing you find on the map.
+-- The waypoint's halo breathes slowly so it's the first thing you find on the map; a quest you picked
+-- pulses for FOCUS seconds, then fades.
+local FOCUS = 4
+
 function M.pulse(now)
     for _, p in ipairs(active.wai or {}) do
         if p.f.kind == "waypoint" then p.f.glow:SetAlpha(0.55 + 0.45 * math.sin(now * 2.4)) end
     end
+    local focus = M.focus
+    if not focus then return end
+    local age = now - focus.at
+    if age > FOCUS + 0.6 then
+        M.focus = nil
+        M.focusPin:Hide()
+        M.lightAt(0, 0, 0)
+        return
+    end
+    local fade = 1 - M.ramp(age, FOCUS, FOCUS + 0.6)
+    local beat = 0.5 + 0.5 * math.sin(age * 5)
+    M.focusPin:SetAlpha(fade)
+    M.focusPin.ring:SetSize(36 + 16 * beat, 36 + 16 * beat)
+    M.focusPin.glow:SetAlpha(0.5 + 0.5 * beat)
+    M.lightAt(focus.u, focus.t, fade * (0.6 + 0.4 * beat))
 end

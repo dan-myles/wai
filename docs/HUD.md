@@ -135,6 +135,7 @@ call is pcall'd and secret-checked.
 - Click opens wai's quest card (description, Ask wai, Waypoint, Map, Track); shift-click untracks;
   right-click folds a quest; the header folds everything; `combat` folds or hides it while fighting.
 - It never opens Blizzard's quest log or map (QuestMapFrame taints the Mainline map; see World map).
+  The card's Map button opens wai's map on the quest.
 - No quest item buttons: secure buttons would make the tracker protected in combat. Items are used
   from the bags.
 
@@ -347,22 +348,39 @@ the client. Never launch WoW or send it input. Details in AGENTS.md → Verifyin
 
 A window of wai's own, not a restyled `WorldMapFrame`. Forever's gamepad interface reads the Mainline
 map's tables and pins from secure code as it opens and closes, so anything an addon writes into it
-taints that code and blocks actions. The module never touches `WorldMapFrame`: the map key is pointed
-at the window with `SetOverrideBindingClick` (out of combat, the player's own binding untouched), and
-Blizzard's map still opens for the quest log and quest links.
+taints that code and blocks actions. The module never touches `WorldMapFrame`: the map key
+(`TOGGLEWORLDMAP`, `TOGGLEWORLDMAPSIZE`) and the quest log key (`TOGGLEQUESTLOG`) are pointed at
+`WaiWorldMapToggle` / `WaiQuestLogToggle` with `SetOverrideBindingClick` (out of combat, the player's
+own bindings untouched), and the micro menu's quest log button clicks `WaiQuestLogToggle` (the module
+initialises before the bars for that). Quest links in chat still open Blizzard's quest log.
 
-- `view.lua` is pure maths (tested directly): a view is the viewport size, the canvas size (the
-  map's first art layer), a zoom (1 = the whole map fits) and the map point at the centre. Zoom
-  eases in log space; a wheel zoom keeps its anchor (the point under the cursor) every frame; the
-  centre is clamped so the map's edge never comes inside the viewport.
-- `art.lua` draws `C_Map.GetMapArtLayerTextures` tiles (the sharpest layer, scaled to canvas
-  units, the last row and column cropped) and `C_MapExplorationInfo` overlays on a canvas that
-  `window.lua` scales and moves. It also walks the map tree (parents, the child under a point,
-  rects, projection between maps).
-- `pins.lua` places pins on an unscaled layer from map coordinates, so they keep their size.
+One stitched map of the whole world, inspired by OpenMap (studied, not copied):
+
+- `stitch.lua` builds a world per root map (Azeroth, 947; an instance off the world is its own root)
+  on one canvas, the root's art at `K` = 8 canvas units a pixel. Every zone is placed through
+  `C_Map.GetMapRectOnMap(zone, root)` (composed through its parents when that fails). Layers: the
+  root's art; under every zone's land, each zone's base art through `media/feather.tga` (its torn
+  frame fades out, its ridges and coast fill the gaps); each zone's explored-area pieces (its land,
+  soft-edged, so zones meet without frames); cities (zone maps without pieces) through
+  `media/oval.tga` once they're big enough to read. Layers fade by magnification (screen px per art
+  px), never by map. A zone's frame is built and its files loaded the first time it's in view at a
+  zoom that shows it; out of view it's hidden and lets go of its anchor, so pans don't lay it out.
+- `data.lua` is generated (`tools/worldmap_data.lua`, from the game's tables on wago.tools): every
+  zone's pieces, because the client only lists the explored ones. The client's list is still the
+  source of truth for what's explored (and adds pieces the table doesn't know). Unexplored pieces are
+  dimmed, shown or hidden (`fog`); `MAP_EXPLORATION_UPDATED` repaints.
+- `view.lua` is pure maths (tested directly): the viewport, the canvas, a zoom (1 = the whole world
+  fits) and the canvas point at the centre. Zoom eases in log space; a wheel zoom keeps the point
+  under the cursor every frame; the centre is clamped so the map's edge never comes inside.
+- `pins.lua` places pins on an unscaled layer from canvas points (`M.toCanvas(mapID, x, y)`), so they
+  keep their size. Quests are read from every zone (`M.questSpots`), flights from each continent.
   Facing, positions, names and classes can be secret: guard each.
-- The public API is `ns.worldmap` (`toggle`, `open(mapID, x, y)`, `openZone(zone, x, y)`), used by
-  chat links, `[[map:...]]` and the info strip.
+- `questlog.lua` is the floating quest log, reading `hud/quests` (`read`, `objectives`); a click
+  glides to the quest and pulses over it (`M.focusQuest`).
+- `window.lua`: the map is the window (`size` of the screen). Plain text and glyph controls, no pills
+  or chips, shown only while the cursor is on the map.
+- The public API is `ns.worldmap` (`toggle`, `quests`, `open(mapID, x, y)`, `openZone(zone, x, y)`,
+  `quest(q)`), used by chat links, `[[map:...]]`, the info strip and the quest card.
 
 ## Gear (hud/gear/)
 

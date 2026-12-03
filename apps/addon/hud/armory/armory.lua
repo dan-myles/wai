@@ -19,7 +19,7 @@ ns.armory = A
 local M = E.module("armory", {
     label = "Character armory",
     order = 75,
-    defaults = { spin = true, motion = true, stats = true, light = "class", closeInCombat = true },
+    defaults = { spin = true, motion = true, stats = true, light = "class" },
     options = {
         { title = "Armory", rows = {
             { key = "stats", type = "toggle", label = "Floating stats",
@@ -30,8 +30,6 @@ local M = E.module("armory", {
                 hint = "The camera glides between pieces, panels drift in and dust floats in the light. Off: everything cuts straight there." },
             { key = "light", type = "select", values = { { "class", "Class colour" }, { "faction", "Faction" }, { "gold", "Gold" } },
                 label = "Light", hint = "The colour of the light behind your character." },
-            { key = "closeInCombat", type = "toggle", label = "Close in combat",
-                hint = "The armory covers the screen: close it when a fight starts." },
         } },
     },
 })

@@ -305,10 +305,14 @@ so they arrived on a /reload), `shell.lua` the stage and wiring.
   view). A page only Blizzard has (currency, statistics) brings CharacterFrame back at alpha 1,
   raised to DIALOG under the header (re-placed after `UpdateUIPanelPositions`). Only alpha, strata
   and points are touched on Blizzard's frames, never their Lua state.
-- **Closing:** another UI panel opening (`ShowUIPanel` post-hook, a frame later), combat
-  (`armory.closeInCombat`), the × (which hides CharacterFrame). The dressing room, bags, the gear
-  window and the world map are lifted to DIALOG while it's open, so items can be dragged from the
-  bags onto cards; their strata are restored on close.
+- **Closing** is always Blizzard's, untainted: Esc, C, or the ×, which is a SecureActionButton
+  (`WaiArmoryClose`, a child of CharacterFrame so it hides with it, ignoring its alpha, placed
+  against the screen over the header) that clicks `CharacterFrameCloseButton`. Closing the sheet
+  from addon code runs its OnHide tainted, which compares the player frame's secret health. So
+  nothing closes it on its own: another UI panel opening (`ShowUIPanel` post-hook) is lifted to
+  DIALOG over the armory, like the bags, the gear window, the world map and the dressing room, and
+  every lifted frame gets its strata back on close. The secure child makes CharacterFrame
+  protected: its strata and position (page mode) wait for combat to end; its alpha doesn't.
 - **Cards** are wai's own buttons: hover `SetInventoryItem`, shift/ctrl through
   `HandleModifiedItemClick`, alt asks wai, drag picks up and dropping (or clicking with an item on
   the cursor) calls `PickupInventoryItem` on that slot, exactly what the paper doll does on the

@@ -51,6 +51,8 @@ return {
     _G.ShowUIPanel = _G.ShowUIPanel or function(f) W.panels[#W.panels + 1] = f; f:Show() end
     _G.HideUIPanel = _G.HideUIPanel or function(f) f:Hide() end
     _G.UpdateUIPanelPositions = _G.UpdateUIPanelPositions or function() end
+    _G.CharacterFrameCloseButton = CreateFrame("Button", "CharacterFrameCloseButton", _G.CharacterFrame)
+    CharacterFrameCloseButton.Click = function() HideUIPanel(CharacterFrame) end
   end,
 
   run = function(t)
@@ -381,19 +383,26 @@ return {
     settle()
     ShowUIPanel(SpellBookFrame)
     settle()
-    t.ok(not CharacterFrame:IsShown() and not A.frame:IsShown(), "another panel closes it")
-    ToggleCharacter("PaperDollFrame")
-    settle()
+    t.ok(A.frame:IsShown() and SpellBookFrame:GetFrameStrata() == "DIALOG", "another panel goes over it (closing the sheet from here would run tainted)")
     ShowUIPanel(DressUpFrame)
     settle()
-    t.ok(A.frame:IsShown() and DressUpFrame:GetFrameStrata() == "DIALOG", "the dressing room goes over it instead")
+    t.ok(A.frame:IsShown() and DressUpFrame:GetFrameStrata() == "DIALOG", "the dressing room too")
     W.combat(true)
     settle()
-    t.ok(not A.frame:IsShown() and not CharacterFrame:IsShown(), "a fight closes it")
+    t.ok(A.frame:IsShown(), "a fight leaves it open: only the player's own Esc or C closes the sheet")
     W.combat(false)
     ToggleCharacter("PaperDollFrame")
     settle()
-    t.ok(A.shown, "opens again after the fight")
+    t.eq(SpellBookFrame:GetFrameStrata(), "MEDIUM", "panels back to their own strata on close")
+    ToggleCharacter("PaperDollFrame")
+    settle()
+    -- The x is a secure click on Blizzard's own close button, over the header's.
+    local close = A.secureClose
+    t.ok(close and close:GetAttribute("type") == "click" and close:GetAttribute("clickbutton") == CharacterFrameCloseButton, "a secure click on Blizzard's close")
+    t.eq(close:GetParent(), CharacterFrame, "it hides with the sheet")
+    t.eq(A.header.close:GetAlpha(), 0, "the plain x stands aside")
+    local relTo = select(2, close:GetPoint(1))
+    t.eq(relTo, UIParent, "placed against the screen, not anchored to the armory")
     A.header.close.scripts.OnClick(A.header.close, "LeftButton")
     settle()
     t.ok(not A.shown and not CharacterFrame:IsShown(), "the close button closes the sheet too")

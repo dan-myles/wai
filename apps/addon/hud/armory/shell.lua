@@ -404,6 +404,8 @@ local function dragStage(hd)
             E.db.movers.Armory = { "CENTER", "CENTER", math.floor(x - cx + 0.5), math.floor(y - cy + 0.5) }
             E.save()
         end
+        A.placeClose()
+        A.placePage()
     end))
 end
 
@@ -496,33 +498,46 @@ local LIFT = { "WaiBags", "WaiBank", "WaiGear", "WaiWorldMap", "ContainerFrameCo
 for i = 1, 13 do LIFT[#LIFT + 1] = "ContainerFrame" .. i end
 
 -- Windows the player uses with the armory open go over it (DIALOG) while it's up.
-local function lift(on)
-    for _, name in ipairs(LIFT) do
-        local f = rawget(_G, name)
-        if type(f) == "table" and f.SetFrameStrata and f.GetFrameStrata then
-            if on and not lifted[f] then
-                lifted[f] = f:GetFrameStrata() or "MEDIUM"
-                f:SetFrameStrata("DIALOG")
-            elseif not on and lifted[f] then
-                f:SetFrameStrata(lifted[f])
-                lifted[f] = nil
-            end
-        end
+-- A protected frame can't be restyled from addon code in combat (it waits).
+local function locked(f)
+    return InCombatLockdown() and f.IsProtected and f:IsProtected() and true or false
+end
+
+local function liftOne(f, on)
+    if type(f) ~= "table" or not (f.SetFrameStrata and f.GetFrameStrata) then return end
+    if on and not lifted[f] then
+        if locked(f) then return end
+        lifted[f] = f:GetFrameStrata() or "MEDIUM"
+        f:SetFrameStrata("DIALOG")
+    elseif not on and lifted[f] then
+        if locked(f) then return E.afterCombat("armory:unlift", function() if not A.shown then liftOne(f, false) end end) end
+        f:SetFrameStrata(lifted[f])
+        lifted[f] = nil
     end
 end
 
+local function lift(on)
+    for _, name in ipairs(LIFT) do liftOne(rawget(_G, name), on) end
+    if not on then for f in pairs(lifted) do liftOne(f, false) end end
+end
+
 -- Blizzard's sheet: invisible under the armory, or shown as a page under its header.
-local function sheet(page)
+local sheet
+function sheet(page)
     local cf = charFrame()
     if not cf then return end
+    -- With wai's secure close button on it, the sheet is protected: strata and position wait for
+    -- combat to end; alpha doesn't.
     if page then
+        cf:SetAlpha(1)
+        if locked(cf) then return E.afterCombat("armory:sheet", function() if A.shown and A.mode == "page" then sheet(true) end end) end
         if not A.sheetStrata then A.sheetStrata = cf:GetFrameStrata() or "MEDIUM" end
         cf:SetFrameStrata("DIALOG")
-        cf:SetAlpha(1)
         A.placePage()
     else
         cf:SetAlpha(0)
         if A.sheetStrata then
+            if locked(cf) then return E.afterCombat("armory:sheet", function() if A.mode ~= "page" then sheet(false) end end) end
             cf:SetFrameStrata(A.sheetStrata)
             A.sheetStrata = nil
         end
@@ -534,9 +549,13 @@ end
 function A.placePage()
     if not (A.shown and A.mode == "page") then return end
     local cf = charFrame()
-    if not cf then return end
+    if not cf or locked(cf) then return end
+    -- Placed against the screen, not the armory: anchoring a protected frame to the armory would
+    -- make the armory protected too.
+    local x, top = A.frame:GetCenter(), A.frame:GetTop()
+    if not (x and top) then return end
     cf:ClearAllPoints()
-    cf:SetPoint("TOP", A.frame, "TOP", 0, -(A.HEADER_H + 18))
+    cf:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, top - A.HEADER_H - 18)
 end
 
 function A.hintText()
@@ -639,6 +658,7 @@ function A.show(mode)
         lift(true)
         A.paintLight()
         A.refreshHeader()
+        A.placeClose()
         S.unit = nil
     end
     A.apply(mode)
@@ -689,6 +709,43 @@ function A.sync()
     A.show("page")
 end
 
+-- The secure close: a click on Blizzard's own close button (CharacterFrameCloseButton) through a
+-- SecureActionButton, so the sheet closes untainted (closing it from addon code runs its OnHide
+-- tainted, and that compares the player frame's secret health). It's the sheet's child, so it hides
+-- with it; it ignores the sheet's alpha 0, sits over the header's x, and is placed against the
+-- screen (never anchored to the armory, which would make the armory protected).
+function A.buildClose()
+    local cf, blizz = charFrame(), rawget(_G, "CharacterFrameCloseButton")
+    if A.secureClose or not (cf and blizz and blizz.Click) then return end
+    local ok, b = pcall(CreateFrame, "Button", "WaiArmoryClose", cf, "SecureActionButtonTemplate")
+    if not ok or not b then return end
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "click")
+    b:SetAttribute("clickbutton", blizz)
+    if b.SetIgnoreParentAlpha then b:SetIgnoreParentAlpha(true) end
+    b:SetFrameStrata("DIALOG")
+    b:SetSize(28, 28)
+    b.label = T.label(b, "regular", 20, C.goldSoft)
+    b.label:SetPoint("CENTER", 0, 1)
+    b.label:SetJustifyH("CENTER")
+    b.label:SetText("×")
+    b:HookScript("OnEnter", function(self) self.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
+    b:HookScript("OnLeave", function(self) self.label:SetTextColor(C.goldSoft[1], C.goldSoft[2], C.goldSoft[3]) end)
+    A.secureClose = b
+end
+
+function A.placeClose()
+    local b, x = A.secureClose, A.header and A.header.close
+    if not (b and x) or InCombatLockdown() then return end
+    local cx, cy = x:GetCenter()
+    if not (cx and cy) then return end
+    b:ClearAllPoints()
+    b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+    -- The plain one stays as the way out only where the secure one couldn't be made.
+    x:SetAlpha(0)
+    x:EnableMouse(false)
+end
+
 function A.closeAll()
     local cf = charFrame()
     if cf and cf:IsShown() then
@@ -712,10 +769,12 @@ end
 
 -- Another panel opening (a vendor, the spell book) closes the armory, a frame later so Blizzard's
 -- panel code finishes first. The dressing room (ctrl-click) is lifted over it instead.
+-- Another panel opening while the armory is up (the spell book, a vendor, the dressing room) goes
+-- over it, back to its own strata when the armory closes. Closing the sheet for it from here would
+-- run Blizzard's close tainted.
 local function otherPanel(frame)
     if not A.shown or frame == nil or frame == charFrame() then return end
-    if frame == rawget(_G, "DressUpFrame") then return lift(true) end
-    C_Timer.After(0, guard(function() if A.shown then A.closeAll() end end))
+    liftOne(frame, true)
 end
 
 -- Refreshing ------------------------------------------------------------------------------------------------------
@@ -762,9 +821,9 @@ function M:Initialize()
     end
     if type(rawget(_G, "UpdateUIPanelPositions")) == "function" then hooksecurefunc("UpdateUIPanelPositions", guard(A.placePage)) end
     if type(rawget(_G, "ShowUIPanel")) == "function" then hooksecurefunc("ShowUIPanel", guard(otherPanel)) end
-    E.on("PLAYER_REGEN_DISABLED", function()
-        if A.shown and M.db.closeInCombat ~= false then A.closeAll() end
-    end)
+    A.buildClose()
+    E.on("PLAYER_REGEN_ENABLED", function() if A.shown then A.placeClose() end end)
+    E.on("PLAYER_ENTERING_WORLD", function() A.layout() A.placeClose() end)
     for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED" }) do
         E.on(event, function() soon("slots", function() if A.mode == "doll" then P.refresh() end end) end)
     end

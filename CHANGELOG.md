@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.80 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's × closes the window the same way the game's own close button does, so
+  closing it never leaves a Lua error behind in dungeons.
+- Opening another window (the spell book, a vendor, the dressing room) puts it on top of the armory
+  instead of closing it, and the armory no longer closes by itself when a fight starts.
+
 ## 0.9.4-nightly.79 (2026-12-03)
 
 A `/reload` is enough: no new files.

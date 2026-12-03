@@ -27,10 +27,11 @@ S.FOV = FOV
 -- model's height fills the screen, turn: radians from facing you (positive turns its left side to
 -- you), pitch: the camera looking down. spin: turn slowly once there. weapon: draw it.
 S.VIEWS = {
-    full = { at = 0.5, span = 1.36, turn = 0.38, lift = -0.035 },
+    -- Seen in game: the box includes what's on the back (a spear, a staff), so the body sits low in it.
+    full = { at = 0.5, span = 1.66, turn = 0.38, lift = -0.01 },
     pet = { at = 0.5, span = 1.9, turn = 0.75, lift = -0.06 },
     -- Beside a page (reputation, skills, honor): the whole character, a third of the way in from the left.
-    aside = { at = 0.5, span = 1.5, turn = 0.55, lift = -0.02, side = -0.3 },
+    aside = { at = 0.5, span = 1.8, turn = 0.55, lift = -0.01, side = -0.3 },
     Head = { at = 0.9, span = 0.3, turn = 0.3, spin = true },
     Neck = { at = 0.79, span = 0.3, turn = 0.15 },
     Shoulder = { at = 0.8, span = 0.44, turn = 0.8, spin = true },
@@ -53,8 +54,8 @@ S.VIEWS = {
     Ammo = { at = 0.62, span = 1.02, turn = 0.85, weapon = 18 },
 }
 
-local cur = { at = 0.5, span = 1.36, turn = 0.38, pitch = 0.03, lift = -0.035, zoom = 1, side = 0 }
-local goal = { at = 0.5, span = 1.36, turn = 0.38, pitch = 0.03, lift = -0.035, zoom = 1, side = 0 }
+local cur = { at = 0.5, span = 1.66, turn = 0.38, pitch = 0.03, lift = -0.01, zoom = 1, side = 0 }
+local goal = { at = 0.5, span = 1.66, turn = 0.38, pitch = 0.03, lift = -0.01, zoom = 1, side = 0 }
 S.cur, S.goal = cur, goal
 S.offset, S.offsetGoal = 0, 0 -- extra turn from dragging and spinning
 S.h, S.z0, S.cx, S.cy = 2, 0, 0, 0 -- the model's bounding box (a human's until it loads)

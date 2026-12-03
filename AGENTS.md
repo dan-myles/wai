@@ -108,7 +108,7 @@ has **dev mode** on (`/wai` → Developer → Dev mode, off by default) and neve
   hello, then optionally shoots. With dev mode off it waits for the player's own `/reload`. New files
   (Lua, XML, textures) need a full client restart, which only the player does; it says so.
 - `wai dev open <window> [--shot ...]` opens one window from a fixed list: Blizzard's (character,
-  reputation, skills, spellbook, talents, questlog, friends, guild, lfg, pvp, macros, keybinds,
+  reputation, skills, honor, spellbook, talents, questlog, friends, guild, lfg, pvp, macros, keybinds,
   settings, addons, gamemenu, calendar, achievements, dressup, bags, map) and wai's settings
   (`waisettings` on Chat & agent, `waiui` on Interface > General) and the gear window (`waigear`, `waigeardungeons`, `waigearquests`), with Blizzard's own
   toggles, closing other panels first; `wai dev close` closes them. NPC windows (merchant, mail,

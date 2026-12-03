@@ -449,7 +449,9 @@ end
 local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev.ts
     character = { call("ToggleCharacter", "PaperDollFrame") },
     reputation = { call("ToggleCharacter", "ReputationFrame") },
-    skills = { call("ToggleCharacter", "SkillFrame") },
+    -- Forever's sheet calls it SkillsFrame (Classic's was SkillFrame).
+    skills = { call("ToggleCharacter", rawget(_G, "SkillsFrame") and "SkillsFrame" or "SkillFrame") },
+    honor = { call("ToggleCharacter", "PVPRankFrame") },
     spellbook = { function() PlayerSpellsUtil.ToggleSpellBookFrame() end, call("ToggleSpellBook", "spell"), panel("SpellBookFrame") },
     talents = { function() PlayerSpellsUtil.ToggleClassTalentFrame() end, call("ToggleTalentFrame"), panel("TalentFrame", "Blizzard_TalentUI"), panel("PlayerTalentFrame", "Blizzard_TalentUI") },
     -- wai's map (its quest log) when the wai UI runs it, as the player's keys do; else Blizzard's.

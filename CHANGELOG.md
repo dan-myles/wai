@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.75 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory frames your whole character with room to spare, clear of the weapons row
+  (what you carry on your back no longer pushes your feet down), on the Character tab and beside
+  the Reputation, Skills and Honor pages.
+- For developers: `wai dev open skills` opens Forever's Skills page again, and `wai dev open honor`
+  opens the Honor page.
+
 ## 0.9.4-nightly.74 (2026-12-03)
 
 A `/reload` is enough: no new files.

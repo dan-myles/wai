@@ -26,6 +26,7 @@ export const WINDOWS = [
   "character",
   "reputation",
   "skills",
+  "honor",
   "spellbook",
   "talents",
   "questlog",

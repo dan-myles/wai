@@ -41,6 +41,8 @@ export const WINDOWS = [
   "waisettings",
   "waiui",
   "waigear",
+  "waigeardungeons",
+  "waigearquests",
   "editmode",
   "blizzeditmode",
   "calendar",
@@ -74,7 +76,7 @@ const USAGE = `Usage: wai dev <command>
 
   shot [shot options]              screenshot the game and print the PNG's path
   reload [--shot] [shot options]   reload the UI, wait until it's back (and screenshot it)
-  open <window> [--shot] [...]     open a window (waisettings, waiui: wai's settings; waigear: the gear window): ${WINDOWS.join(", ")}
+  open <window> [--shot] [...]     open a window (waisettings, waiui: wai's settings; waigear, waigeardungeons, waigearquests: the gear window's tabs): ${WINDOWS.join(", ")}
   close                            close open windows
   errors [--all]                   Lua errors and blocked actions this session (--all: every addon)
   run -- <command...>              run a sequence holding the dev lock: run -- sh -c "wai dev open character && wai dev reload --shot"

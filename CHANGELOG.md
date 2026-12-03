@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.64 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- For developers: `wai dev open` shows the gear window's Dungeons and Quests tabs too
+  (`waigeardungeons`, `waigearquests`).
+
 ## 0.9.4-nightly.63 (2026-12-03)
 
-**Restart the game client fully**: the gear window has new files (its catalogue and art).
+A `/reload` is enough: no new files since nightly.49.
 
 - The gear window has Forever's gear: Forever Leveling BiS's Forever item data (8,333 items, its
   zones, Forever's own dungeons with boss levels and drop chances, and where each quest starts), by

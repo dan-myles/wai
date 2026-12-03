@@ -440,6 +440,12 @@ local function panel(frame, addon)
         ShowUIPanel(_G[frame])
     end
 end
+local function gearTab(tab)
+    return function()
+        if not (ns.gear and ns.gear.open and ns.gear.module.running) then error("the gear window needs the wai UI on", 0) end
+        ns.gear.open(tab)
+    end
+end
 local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev.ts
     character = { call("ToggleCharacter", "PaperDollFrame") },
     reputation = { call("ToggleCharacter", "ReputationFrame") },
@@ -459,11 +465,10 @@ local DEV_WINDOWS = { -- keep the names in sync with WINDOWS in apps/cli/src/dev
     -- wai's own settings window (/wai), on its first page and on the wai UI's General page.
     waisettings = { function() ns.settings.open("chat") end },
     waiui = { function() ns.settings.open("ui") end },
-    -- The wai UI's gear window, on its Best in slot tab.
-    waigear = { function()
-        if not (ns.gear and ns.gear.open and ns.gear.module.running) then error("the gear window needs the wai UI on", 0) end
-        ns.gear.open("bis")
-    end },
+    -- The wai UI's gear window, on its Best in slot, Dungeons or Quests tab.
+    waigear = { gearTab("bis") },
+    waigeardungeons = { gearTab("dungeons") },
+    waigearquests = { gearTab("quests") },
     -- The Esc menu's Edit Mode button, clicked as the player would (wai's edit mode with the UI on).
     editmode = { function()
         ShowUIPanel(GameMenuFrame)

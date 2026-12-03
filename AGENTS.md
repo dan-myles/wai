@@ -110,7 +110,7 @@ has **dev mode** on (`/wai` → Developer → Dev mode, off by default) and neve
 - `wai dev open <window> [--shot ...]` opens one window from a fixed list: Blizzard's (character,
   reputation, skills, spellbook, talents, questlog, friends, guild, lfg, pvp, macros, keybinds,
   settings, addons, gamemenu, calendar, achievements, dressup, bags, map) and wai's settings
-  (`waisettings` on Chat & agent, `waiui` on Interface > General), with Blizzard's own
+  (`waisettings` on Chat & agent, `waiui` on Interface > General) and the gear window (`waigear`, `waigeardungeons`, `waigearquests`), with Blizzard's own
   toggles, closing other panels first; `wai dev close` closes them. NPC windows (merchant, mail,
   trainer, bank, auction) need the NPC, so they can't be opened this way. `addons` opens only with
   `--shot` and closes after (the link pauses while it's open). Opening panels from addon code can

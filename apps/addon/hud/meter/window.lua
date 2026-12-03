@@ -347,9 +347,27 @@ function M.render()
     end
     local step = rowHeight(db)
     local keep = {}
+    -- Rows keep their player; when the keys change kind (a fight starts and hides who's who, or
+    -- ends and shows it again), a row stays with its slot instead of crossfading with a new one.
+    local rows = {}
     for i, e in ipairs(shown) do
-        local r = byKey[e.key]
+        rows[i] = byKey[e.key]
         byKey[e.key] = nil
+    end
+    for i, e in ipairs(shown) do
+        if not rows[i] then
+            for k, r in pairs(byKey) do
+                if r.ty == (i - 1) * step and (k:sub(1, 1) == "#" or e.key:sub(1, 1) == "#") then
+                    rows[i] = r
+                    r.key = e.key
+                    byKey[k] = nil
+                    break
+                end
+            end
+        end
+    end
+    for i, e in ipairs(shown) do
+        local r = rows[i]
         if not r then
             r = take()
             r.key = e.key
@@ -698,7 +716,8 @@ function M.home()
     end
     local size = mm.frame:GetWidth() or 0
     local w = holder:GetWidth() or 0
-    return { "BOTTOMRIGHT", "BOTTOMRIGHT", math.floor(d[3] - size / 2 + w / 2 + 0.5), d[4] + (mm.frame:GetHeight() or 0) + 16 }
+    -- 40 clears the minimap's zone and clock line, which sits over its rim outside its frame.
+    return { "BOTTOMRIGHT", "BOTTOMRIGHT", math.floor(d[3] - size / 2 + w / 2 + 0.5), d[4] + (mm.frame:GetHeight() or 0) + 40 }
 end
 
 function M.build()

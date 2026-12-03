@@ -116,6 +116,7 @@ return {
     E.set("meter.motion", true)
 
     -- Secret values in combat: no maths on them, rows stay, bars go to the client
+    local top = row("Brannock")
     W.combat(true)
     local plain = W.meter.sources
     W.meter.sources = {}
@@ -124,8 +125,9 @@ return {
     end
     W.meter.secretMax = true
     refresh()
+    t.eq(#M.live, 3, "a row per hidden player, no crossfade")
+    t.eq(M.live[1], top, "the top row stays the top row when names hide")
     settle(60)
-    t.eq(#M.live, 3, "a row per hidden player")
     for _, r in ipairs(M.live) do
       t.ok(r.secretBar and W.reveal(r.bar:GetValue()) ~= nil, "secret amount handed to the bar")
       t.ok(not r.pct:IsShown(), "no share while hidden")
@@ -134,6 +136,7 @@ return {
     W.meter.sources, W.meter.secretMax = plain, nil
     W.combat(false)
     refresh()
+    t.eq(#M.live, 3, "names back: rows kept, no crossfade")
     settle(80)
 
     -- Modes and fights

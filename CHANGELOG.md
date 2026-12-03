@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.54 (2026-12-03)
+
+No restart needed: `/reload` is enough.
+
+- The damage meter sits higher over the minimap, clear of its zone and clock line (if you moved
+  the meter yourself, it stays where you put it).
+- When a fight starts or ends, the meter's bars stay put instead of briefly showing two sets of
+  numbers on top of each other.
+
 ## 0.9.4-nightly.53 (2026-12-03)
 
 `/reload` is enough.

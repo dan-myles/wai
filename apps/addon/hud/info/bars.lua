@@ -33,7 +33,9 @@ local function textShown(f)
     local on = mode == "always" or (mode == "hover" and f.hover)
     f.text:SetShown(on)
     f.tip:SetShown(on)
-    f.tip:SetWidth(math.ceil(f.text:GetStringWidth() or 0) + 18)
+    local ok, w = pcall(f.text.GetStringWidth, f.text)
+    if not ok or type(w) ~= "number" or (issecretvalue and issecretvalue(w)) then w = 160 end
+    f.tip:SetWidth(math.ceil(w) + 18)
     if f.hover then
         follow(f)
         f.tip:SetScript("OnUpdate", function() follow(f) end)
@@ -110,7 +112,9 @@ local function xp(f)
     local stretch = math.min(rested, max - cur)
     f.extra:SetShown(stretch > 0)
     if stretch > 0 then f.extra:SetWidth(f:GetWidth() * stretch / max) end
-    local text = ("Level %d · %s / %s (%d%%)"):format(UnitLevel("player"), M.group(cur), M.group(max), math.floor(cur / max * 100))
+    local level = UnitLevel("player")
+    if issecretvalue and issecretvalue(level) then level = nil end
+    local text = ("Level %s · %s / %s (%d%%)"):format(tostring(level or "?"), M.group(cur), M.group(max), math.floor(cur / max * 100))
     if rested > 0 then text = text .. (" · Rested %d%%"):format(math.floor(rested / max * 100)) end
     f.text:SetText(text)
 end

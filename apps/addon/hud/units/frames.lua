@@ -18,10 +18,10 @@ local function addAuras(b)
 end
 
 -- The cluster: orb, mana, portraits -------------------------------------------------------------------
--- After Guild Wars 2 (HUD.md, "Design"): your health is a glass orb in the middle of the action bars,
--- your mana a bar across the cluster's top, and animated 3D portraits stand at its outer ends: your
--- pet left (its frame is its mood, its health and focus under it), you right (level on a badge, your
--- experience under you).
+-- After Guild Wars 2 (HUD.md, "Design"): your health is a glass orb in the middle of the action bars
+-- (no portrait of you: the orb is you), your mana a bar across the cluster's top, and your pet stands
+-- at the cluster's left end as an animated portrait (its frame is its mood, its health and focus under
+-- it) over its own bar.
 
 local CL = E.cluster
 local ORB_RED = { 0.78, 0.13, 0.12 }
@@ -64,6 +64,12 @@ function M.model(parent, size)
     glow:SetPoint("TOPLEFT", 3, -3)
     glow:SetPoint("BOTTOMRIGHT", -3, 3)
     T.gradient(glow, "VERTICAL", { 0, 0, 0, 0 }, { 1, 1, 1, 0.06 })
+    -- The 2D portrait under the model: what shows when the client has no model to give (a unit out
+    -- of sight, some creatures in instances), instead of a black square.
+    f.art = f:CreateTexture(nil, "ARTWORK")
+    f.art:SetPoint("TOPLEFT", 3, -3)
+    f.art:SetPoint("BOTTOMRIGHT", -3, 3)
+    f.art:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.model = CreateFrame("PlayerModel", nil, f)
     f.model:SetPoint("TOPLEFT", 3, -3)
     f.model:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -77,41 +83,36 @@ function M.model(parent, size)
     f.top = top
     function f:SetUnit(unit)
         local m = self.model
-        if not plain(UnitExists(unit)) then return pcall(m.ClearModel, m) end
+        if SetPortraitTexture then pcall(SetPortraitTexture, self.art, unit) end
+        if not plain(UnitExists(unit)) then
+            m:Hide()
+            return pcall(m.ClearModel, m)
+        end
+        pcall(m.ClearModel, m)
         pcall(m.SetUnit, m, unit)
         pcall(m.SetPortraitZoom, m, 1)
         pcall(m.SetCamDistanceScale, m, 1)
+        -- No model file means nothing to draw: let the 2D portrait show.
+        local ok, file = pcall(m.GetModelFileID, m)
+        local loaded = ok and file ~= nil and not (issecretvalue and issecretvalue(file)) and file ~= 0
+        if ok and issecretvalue and issecretvalue(file) then loaded = true end
+        m:SetShown(loaded or not m.GetModelFileID)
     end
+    -- Models arrive after a moment; check again once it has.
+    f.model:SetScript("OnModelLoaded", function(self) self:Show() end)
     return f
 end
 
 -- Player: the orb ------------------------------------------------------------------------------------------
 
+-- In combat the orb's gold frame warms to red.
 local function badges(self, event)
     local conf = self:conf()
     local fighting
     if event == "PLAYER_REGEN_DISABLED" then fighting = true
     elseif event == "PLAYER_REGEN_ENABLED" then fighting = false
     else fighting = InCombatLockdown() or plain(UnitAffectingCombat("player")) == true end
-    self.combat:SetShown(conf.combat and fighting)
-    self.resting:SetShown(conf.resting and not fighting and IsResting() == true)
-end
-
--- "34% to 35 · 38% rested" under your portrait; blank at the level cap.
-local function experience(self)
-    local fs = self.xpText
-    if not fs then return end
-    local cur, max = plain(UnitXP and UnitXP("player")), plain(UnitXPMax and UnitXPMax("player"))
-    local level = plain(UnitLevel("player")) or 0
-    local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or MAX_PLAYER_LEVEL or 60
-    if not (cur and max and max > 0) or level >= cap then return fs:SetText("") end
-    local text = ("%d%% to %d"):format(math.floor(cur / max * 100), level + 1)
-    local rested = plain(GetXPExhaustion and GetXPExhaustion())
-    if rested and rested > 0 then
-        local c = E.colors.rested
-        text = text .. "  |cff" .. M.hexOf(c[1], c[2], c[3]) .. ("%d%% rested"):format(math.floor(rested / max * 100)) .. "|r"
-    end
-    fs:SetText(text)
+    E.paint(self.frame, (conf.combat and fighting) and T.hex("D8574A") or C.goldSoft)
 end
 
 local function buildPlayer()
@@ -179,64 +180,33 @@ local function buildPlayer()
     b.manaFrame = mana
     E.mover(mana, "Power", "Mana", { "BOTTOM", "BOTTOM", 0, CL.mana })
 
-    -- You at the cluster's right end: animated, framed, level on a badge; name over, XP under.
-    local wing = CreateFrame("Frame", "WaiUnitPortrait", UIParent)
-    wing:SetSize(CL.wing, CL.wing + 34)
-    b.portrait = M.model(wing, CL.wing)
-    b.portrait:SetPoint("TOP", 0, -18)
-    b.badge = badge(b.portrait, "BOTTOMLEFT", 4, 4)
-    b.levelText = b.badge.text
-    local wtop = textLayer(wing)
-    wtop:SetFrameLevel(b.portrait.top:GetFrameLevel() + 4)
-    b.nameText = E.text(wtop, "display", 12, C.gold)
-    b.nameText:SetPoint("TOP", 0, 0)
-    b.nameText:SetJustifyH("CENTER")
-    b.nameClass = true
-    b.combat = M.chip(wtop, 8)
-    b.combat:SetPoint("CENTER", b.portrait, "TOP", 0, 0)
-    b.combat:Set("Combat", C.red, T.alpha(C.redBg, 0.95))
-    b.resting = M.chip(wtop, 8)
-    b.resting:SetPoint("CENTER", b.portrait, "TOP", 0, 0)
-    b.resting:Set("Resting", C.muted, T.alpha(C.panel, 0.9))
-    b.xpText = E.text(wtop, "medium", 9, C.muted)
-    b.xpText:SetPoint("BOTTOM", 0, 0)
-    b.xpText:SetJustifyH("CENTER")
-    M.addLeader(b, wtop, 12):SetPoint("CENTER", b.portrait, "TOPRIGHT", -4, -4)
-    b.wing = wing
-    E.mover(wing, "PlayerPortrait", "Your portrait", { "BOTTOMLEFT", "BOTTOM", CL.outer + 16, CL.margin + 4 })
-
     M.update(b, M.health, M.HEALTH)
-    M.update(b, M.title, M.NAME)
     M.update(b, M.power, M.POWER)
-    M.update(b, function(self) self.portrait:SetShown(M.db.player.portrait ~= false); self.portrait:SetUnit("player") end, { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" })
-    M.update(b, badges, { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING" })
-    M.update(b, experience, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION" })
-    b:on("PLAYER_LEVEL_UP", M.title)
+    M.update(b, badges, { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" })
     addAuras(b)
     M.player = b
     E.mover(b, "Player", "Health orb", { "BOTTOM", "BOTTOM", 0, CL.centre - CL.orb / 2 })
 
     M.playerCast = M.castbar("player", UIParent, castConf("player"))
-    -- Over the cluster, between the buff and debuff rows.
-    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.auras })
+    -- Over the buff and debuff rows.
+    E.mover(M.playerCast, "PlayerCastbar", "Player cast bar", { "BOTTOM", "BOTTOM", 0, CL.cast })
 end
 
 local function applyPlayer(db)
     local b, conf = M.player, db.player
-    M.font(b.nameText, conf.nameSize)
     b.healthPercent:SetShown(conf.percent)
     b.manaFrame:SetShown(db.pet.power)
     b.powerPercent:SetShown(db.pet.powerPercent)
     b.auras.width = CL.width
     b:SetShown(conf.enabled)
-    b.wing:SetShown(conf.enabled and conf.portrait ~= false)
     M.playerCast:Layout()
 end
 
 -- Pet: the left wing ---------------------------------------------------------------------------------------
--- Your pet at the cluster's left end, mirroring you: its animated portrait framed in its mood (green
--- happy, yellow content, red unhappy; the tooltip says what it means), its name and level over it, its
--- health and focus under it. Its actions are the pet bar over the mana bar. "Dead" and "No pet" say so.
+-- Your pet at the cluster's left end, its top level with the mana bar: its animated portrait framed in
+-- its mood (green happy, yellow content, red unhappy; the tooltip says what it means), its name and
+-- level over it, its health and focus under it, and its action bar standing under that (the bars
+-- module). "Dead" and "No pet" say so.
 
 local MOOD = {
     { E.colors.reaction[1], "Unhappy", "It deals 75% damage and may run away. Feed it." },
@@ -268,7 +238,7 @@ end
 
 local function buildPet()
     local block = CreateFrame("Frame", "WaiUnitPetBlock", UIParent)
-    block:SetSize(CL.wing, CL.wing + 34)
+    block:SetSize(CL.wing, CL.wingTop)
     -- The pet's portrait and bars are its secure unit button: click to target your pet.
     local b = M.button("pet", "pet", "WaiUnitPet", block)
     b:SetAllPoints(block)
@@ -276,11 +246,13 @@ local function buildPet()
     b.portrait:SetPoint("TOP", 0, -18)
     local top = textLayer(b)
     top:SetFrameLevel(b.portrait.top:GetFrameLevel() + 4)
-    b.nameText = E.text(top, "display", 12, C.gold)
-    b.nameText:SetPoint("TOP", -8, 0)
-    b.nameText:SetJustifyH("CENTER")
+    -- Right-aligned to the portrait, so a long name runs outwards, never into the buff row.
     b.levelText = E.text(top, "display", 11, C.muted)
-    b.levelText:SetPoint("LEFT", b.nameText, "RIGHT", 4, 0)
+    b.levelText:SetPoint("TOPRIGHT", 0, 0)
+    b.levelText:SetJustifyH("RIGHT")
+    b.nameText = E.text(top, "display", 12, C.gold)
+    b.nameText:SetPoint("RIGHT", b.levelText, "LEFT", -4, 0)
+    b.nameText:SetJustifyH("RIGHT")
     b.dead = E.text(top, "display", 11, C.red)
     b.dead:SetPoint("CENTER", b.portrait, "CENTER", 0, 0)
     b.dead:SetText("Dead")
@@ -336,7 +308,7 @@ local function buildPet()
     end))
     b.none:Hide()
     M.petBlock = block
-    E.mover(block, "Pet", "Your pet", { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 16, CL.margin + 4 })
+    E.mover(block, "Pet", "Your pet", { "TOPRIGHT", "BOTTOM", -CL.outer - 12, CL.petTop })
 end
 
 local function applyPet(db)

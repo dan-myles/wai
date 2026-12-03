@@ -115,8 +115,9 @@ return {
     t.eq(E.movers.Player:GetPoint(1), "BOTTOM", "the health orb in the middle of the cluster")
     t.eq(select(4, E.movers.Player:GetPoint(1)), 0, "centred")
     t.eq(select(5, E.movers.Player:GetPoint(1)), CL.centre - CL.orb / 2, "between the bar rows")
-    t.eq(select(4, E.movers.Pet:GetPoint(1)), -CL.outer - 16, "your pet's wing left of the bars")
-    t.eq(select(4, E.movers.PlayerPortrait:GetPoint(1)), CL.outer + 16, "yours right of them")
+    t.eq(select(4, E.movers.Pet:GetPoint(1)), -CL.outer - 12, "your pet's wing left of the bars")
+    t.eq(select(5, E.movers.Pet:GetPoint(1)), CL.petTop, "its bar ends on the margin under it")
+    t.ok(not E.movers.PlayerPortrait, "no portrait of you: the orb is you")
     t.eq(select(5, E.movers.Power:GetPoint(1)), CL.mana, "mana across the cluster's top")
     t.eq(select(5, E.movers.Target:GetPoint(1)), -40, "target default y")
     t.eq(E.movers.PlayerCastbar.frame, M.playerCast, "player cast bar on its mover")
@@ -141,14 +142,10 @@ return {
     t.eq(select(2, p.powerValue:GetPoint(1)), p.power.rim, "inside the mana bar")
     t.eq(p.manaFrame:GetWidth(), 2 * CL.outer, "the mana bar spans the cluster")
     t.eq(p.powerPercent:GetText(), "72%", "mana percent")
-    -- Animated portraits: your 3D model and your pet's, framed.
-    t.eq(p.portrait.model:GetObjectType(), "PlayerModel", "your portrait is your 3D model")
-    t.eq(p.portrait.ring:GetTexture(), E.media.square, "in wai's square frame")
-    t.eq(p.levelText:GetParent(), p.badge, "level on its badge")
-    t.eq(M.pet.portrait.model:GetObjectType(), "PlayerModel", "your pet's too")
-    t.ok(p.xpText:GetText():find("to 35"), "experience under your portrait: " .. tostring(p.xpText:GetText()))
-    t.eq(p.nameText:GetText(), "Sylvaeth", "player name")
-    t.eq(p.levelText:GetText(), "34", "player level")
+    -- Your pet's animated portrait, framed; a 2D portrait under it for when no model loads.
+    t.eq(M.pet.portrait.model:GetObjectType(), "PlayerModel", "your pet's portrait is its 3D model")
+    t.eq(M.pet.portrait.ring:GetTexture(), E.media.square, "in wai's square frame")
+    t.eq(M.pet.portrait.art.portraitOf, "pet", "with its 2D portrait under the model")
     t.eq(tg.nameText:GetText(), "Thistlefur Shaman", "target name")
     t.ok(tg.classChip:IsShown() and tg.classChip.text:GetText() == "ELITE", "elite chip")
     t.ok(tg.sub:GetText():find("Level") and tg.sub:GetText():find("35") and tg.sub:GetText():find("Humanoid"), "target line: " .. tg.sub:GetText())
@@ -171,8 +168,6 @@ return {
     t.ok(M.tot.portrait and M.tot.health, "with a portrait and a health bar")
     local r, g = tg.health:GetStatusBarColor()
     t.ok(r > 0.8 and g < 0.4, "hostile target is red")
-    r, g = p.nameText:GetTextColor()
-    t.ok(math.abs(r - 0.67) < 0.01 and math.abs(g - 0.83) < 0.01, "player's name in hunter colour")
     t.eq(M.pet.nameText:GetText(), "Shadowclaw", "pet name")
     t.eq(M.pet.levelText:GetText(), "33", "pet level")
     -- The pet: mood frame, health with a focus line, command and autocasts.
@@ -279,6 +274,35 @@ return {
     t.eq(p.auras.icons[1].timer:GetText(), "10m", "buff timer in minutes")
     W.auras.player, W.auras.target = nil, nil
 
+    -- In instances the client refuses addon aura reads ("Auras cannot be accessed when secret"): the
+    -- rows go quiet instead of throwing on every UNIT_AURA.
+    local getAura = C_UnitAuras.GetAuraDataByIndex
+    C_UnitAuras.GetAuraDataByIndex = function() error("GetAuraDataByIndex(): Auras cannot be accessed when secret") end
+    local before = #W.errors
+    W.fire("UNIT_AURA", "target")
+    tg.auras.Update(tg.auras)
+    t.eq(#W.errors, before, "refused aura reads don't throw")
+    t.eq(tg.auras.count, 0, "the row stays empty while they're secret")
+    C_UnitAuras.GetAuraDataByIndex = getAura
+    _G.C_Secrets = { ShouldAurasBeSecret = function() return true end }
+    t.eq(#M.scan("target", { "HARMFUL" }, 5), 0, "secret auras: nothing read")
+    _G.C_Secrets = nil
+
+    -- A label's width can come back secret (an elite NPC in an instance): the target still updates
+    -- everything, not just its name.
+    local chipText = tg.classChip.text
+    local before = W.units.target
+    chipText.GetStringWidth = function() return W.secret(30) end
+    W.units.target = { name = "Scarlet Sentry", level = 31, classification = "elite", creatureType = "Humanoid", health = 3924, maxHealth = 3924, power = 0, maxPower = 0, powerType = 0, powerToken = "MANA", guid = "Creature-0-9", reaction = 2, canAttack = true }
+    W.fire("PLAYER_TARGET_CHANGED")
+    t.ok(tg.classChip:IsShown(), "ELITE chip despite a secret width")
+    t.ok(tg.sub:GetText():find("Humanoid"), "the line under the name is the new target's: " .. tg.sub:GetText())
+    t.ok(not tg.faction:IsShown(), "no faction chip on an NPC")
+    t.ok(tg.power.barColor ~= nil, "the power bar painted (not a blank white strip)")
+    chipText.GetStringWidth = nil
+    W.units.target = before
+    W.fire("PLAYER_TARGET_CHANGED")
+
     -- Target change ------------------------------------------------------------------------------------------
     local mob = W.units.target
     W.units.target = { name = "Brannoc", player = true, class = "WARRIOR", className = "Warrior", race = "Dwarf", level = 30, health = 900, maxHealth = 1000, power = 10, maxPower = 100, powerType = 1, powerToken = "RAGE", guid = "Player-2", reaction = 5 }
@@ -317,9 +341,9 @@ return {
     _G.UnitThreatSituation = threat
 
     W.combat(true)
-    t.ok(p.combat:IsShown(), "combat badge")
+    t.ok(p.frame.color[1] > 0.8 and p.frame.color[2] < 0.5, "in combat the orb's frame warms to red")
     W.combat(false)
-    t.ok(not p.combat:IsShown(), "badge gone after combat")
+    t.eq(p.frame.color[2], E.C.goldSoft[2], "gold again after combat")
 
     -- Party -----------------------------------------------------------------------------------------------------------
     W.group, W.groupSize = "party", 4

@@ -328,8 +328,8 @@ style.lua; every default position there derives from it, so parts line up and ca
 
 - **Grid.** Buttons 32, gaps 4; a bar is a 6x2 block (212 x 68), blocks 8 apart so each reads as
   its own bar. Bars 3/4 from 14 up, bars 1/2 at 90; the orb (140) centred between the stacks; the
-  mana bar across the top at 166; the pet and stance rows at 186; buffs, the cast bar and debuffs
-  at 222.
+  mana bar across the top at 166; buffs and debuffs from its ends at 186; the pet's wing (portrait
+  over a 2x5 bar) and stances outside the blocks.
 - **The health orb** is the centrepiece and your secure unit button: a glass sphere (`media/orb.tga`
   liquid in crimson, filling bottom-up as a vertical status bar, `media/gloss.tga` over it) in wai's
   bevelled round frame (`media/frame.tga`), your health and percent in its middle.
@@ -341,13 +341,15 @@ style.lua; every default position there derives from it, so parts line up and ca
   bar 2 (Shift) right over bar 4. Bars 5 and 6 are hover-only columns on the right edge; the micro
   menu and bag bar are hover-only top right. Key labels are Geist Medium, ASCII only (`S1`, `C=`,
   `CWU`; a label too wide shrinks to fit).
-- **Pet and stance bars** are always-visible rows of real buttons over the mana bar: your pet's
-  actions left of centre (an ability on autocast breathes with a gold glow; the active command has a
-  gold line), stances right.
-- **Portraits** are animated 3D models (`PlayerModel`, `M.model`) in wai's bevelled square frame
-  (`media/square.tga`), at the cluster's outer ends: your pet left (its frame is its mood: green,
-  yellow, red; name and level over it, health and focus under it; "Dead" / "No pet"), you right
-  (name in class colour over you, level on a badge, "30% to 35 · 12% rested" under you).
+- **Your pet** is the cluster's left wing, outside the mana bar's left end: its animated portrait
+  (`PlayerModel`, `M.model`, the 2D portrait under it when no model loads) in wai's bevelled square
+  frame (`media/square.tga`) tinted by its mood (green, yellow, red), name and level over it, health
+  and focus under it, and its action bar standing under that in two columns of five (an ability on
+  autocast breathes with a gold glow; the active command has a gold line). Stances mirror it on the
+  right. There's no portrait of you: the orb is you; in combat its frame warms to red.
+- **Buffs and debuffs** sit on the mana bar: buffs from its left end growing right, debuffs from its
+  right end growing left, ten a row, wrapping upwards. Room above them is left for the player cast
+  bar (owned by the combat timeline).
 - **The minimap** sits in the bottom-right corner with room round it: map art in a round mask whose
   edge sits in the dark channel of wai's rim (`hud/maps/media/rim.tga`: a bevelled gold ring with
   diamond marks at the compass points), a soft shadow, an inner shade; the zone and clock as a line

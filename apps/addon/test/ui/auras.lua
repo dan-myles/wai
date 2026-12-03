@@ -83,11 +83,12 @@ return {
     t.ok(M and M.running, "auras module runs")
     t.ok(M.native, "uses the native aura container")
 
-    -- Holders on movers, either side of the ring like the concept
+    -- Over the mana bar: buffs from its left end, debuffs from its right end.
     t.ok(E.movers.Buffs and E.movers.Debuffs, "Buffs and Debuffs movers")
-    t.eq(E.movers.Buffs:GetPoint(1), "BOTTOMRIGHT", "buffs left of the ring")
-    t.eq(E.movers.Debuffs:GetPoint(1), "BOTTOMLEFT", "debuffs right of the ring")
-    t.eq(_G.WaiBuffs:GetWidth(), 8 * 24 + 7 * 4, "holder fits a row")
+    t.eq(E.movers.Buffs:GetPoint(1), "BOTTOMLEFT", "buffs from the mana bar's left end")
+    t.eq(E.movers.Debuffs:GetPoint(1), "BOTTOMRIGHT", "debuffs from its right end")
+    t.eq(_G.WaiBuffs:GetWidth(), 10 * 24 + 9 * 4, "holder fits a row of ten")
+    t.ok(_G.WaiBuffs:GetWidth() <= E.cluster.outer, "buffs stop short of the middle")
 
     -- Blizzard's frames are gone
     t.eq(BuffFrame:GetParent(), E.hidden, "BuffFrame killed")
@@ -98,16 +99,17 @@ return {
     t.ok(buffs.enabled, "container enabled")
     t.eq(buffs.groups.auras.filter, "HELPFUL", "buff filter")
     t.eq(debuffs.groups.auras.filter, "HARMFUL", "debuff filter")
-    t.eq(buffs.groups.auras.opts.maxFrameCount, 16, "rows x per row")
+    t.eq(buffs.groups.auras.opts.maxFrameCount, 20, "rows x per row")
     t.eq(buffs.groups.auras.opts.sortMethod, AuraContainerSortMethod.Expiration, "sorted by time left")
-    t.eq(buffs.flow.anchor, "BOTTOMRIGHT", "grows left and up from the bottom right")
-    -- Buffs over the cluster's left half, debuffs over its right, the cast bar between them.
+    t.eq(buffs.flow.anchor, "BOTTOMLEFT", "buffs grow right and up from the bottom left")
+    t.eq(debuffs.flow.anchor, "BOTTOMRIGHT", "debuffs grow left and up from the bottom right")
     local CL = E.cluster
-    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.auras, "buffs over the cluster")
+    t.eq(select(5, E.movers.Buffs:GetPoint(1)), CL.auras, "buffs over the mana bar")
     t.eq(select(5, E.movers.Debuffs:GetPoint(1)), CL.auras, "debuffs level with them")
-    t.eq(select(4, E.movers.Buffs:GetPoint(1)), -100, "buffs left of the cast bar")
+    t.eq(select(4, E.movers.Buffs:GetPoint(1)), -CL.outer, "flush with the mana bar's left end")
+    t.eq(select(4, E.movers.Debuffs:GetPoint(1)), CL.outer, "and its right end")
     t.eq(select(5, buffs:GetPoint(2)), 14, "first row sits above its timers' room")
-    t.eq(buffs.flow.h, AnchorUtil.FlowDirection.Left, "grows left")
+    t.eq(buffs.flow.h, AnchorUtil.FlowDirection.Right, "buffs grow right")
     t.eq(#buffs.enchants, 3, "weapon enchant slots")
     t.eq(buffs.enchantLayout.placement, CustomAuraContainerItemEnchantmentPlacement.BeforeAuraGroups, "enchants first")
 
@@ -136,7 +138,7 @@ return {
     t.eq(b.cd:GetObjectType(), "Cooldown", "cooldown swirl handed to the button")
 
     local d = debuffs.groups.auras.buttons[1]
-    t.eq(d:GetWidth(), 30, "debuff size")
+    t.eq(d:GetWidth(), 24, "debuff size, matching the buffs")
     t.eq(d.cancel, nil, "debuffs can't be cancelled")
     t.eq(#d.dispel, 4, "border edges take the dispel colour")
     t.eq(d.dispel[1][2].style, Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, "border kept, only recoloured")
@@ -148,7 +150,7 @@ return {
     t.ok(E.set("auras.buffs.size", 40), "set size")
     t.ok(#W.containers == count + 1 and M.containers.buffs ~= buffs, "new container")
     t.ok(not buffs.enabled, "old container off")
-    t.eq(_G.WaiBuffs:GetWidth(), 8 * 40 + 7 * 4, "holder resized")
+    t.eq(_G.WaiBuffs:GetWidth(), 10 * 40 + 9 * 4, "holder resized")
     M.containers.buffs:UpdateAllAuras()
     t.eq(M.containers.buffs.groups.auras.buttons[1]:GetWidth(), 40, "bigger icons")
     t.ok(E.set("auras.debuffs.sort", "name"), "sort by name")

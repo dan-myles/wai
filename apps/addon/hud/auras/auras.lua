@@ -42,8 +42,8 @@ local M = E.module("auras", {
     order = 45,
     secure = true,
     defaults = {
-        buffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = 8, rows = 2, grow = "LEFT", wrap = "UP", sort = "time", reverse = false, weapons = true },
-        debuffs = { size = 30, spacing = 4, rowSpacing = 14, perRow = 6, rows = 1, grow = "RIGHT", wrap = "UP", sort = "time", reverse = false },
+        buffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = 10, rows = 2, grow = "RIGHT", wrap = "UP", sort = "time", reverse = false, weapons = true },
+        debuffs = { size = 24, spacing = 4, rowSpacing = 14, perRow = 10, rows = 2, grow = "LEFT", wrap = "UP", sort = "time", reverse = false },
         cancel = true,
         timers = true,
         swipe = false,
@@ -63,10 +63,11 @@ M.holders, M.containers = {}, {}
 -- Room under each row for its time-left text.
 local TIMER = 14
 local MOVERS = {
-    -- Buffs over the cluster's left half, debuffs over its right, the cast bar between them. The
-    -- holders include their timers' room, so nothing overlaps.
-    buffs = { "Buffs", "Buffs", { "BOTTOMRIGHT", "BOTTOM", -100, E.cluster.auras } },
-    debuffs = { "Debuffs", "Debuffs", { "BOTTOMLEFT", "BOTTOM", 100, E.cluster.auras } },
+    -- Over the mana bar: buffs from its left end growing right, debuffs from its right end growing
+    -- left; ten a row, they meet short of the middle and wrap upwards. The holders include their
+    -- timers' room, so nothing overlaps.
+    buffs = { "Buffs", "Buffs", { "BOTTOMLEFT", "BOTTOM", -E.cluster.outer, E.cluster.auras } },
+    debuffs = { "Debuffs", "Debuffs", { "BOTTOMRIGHT", "BOTTOM", E.cluster.outer, E.cluster.auras } },
 }
 
 -- Calls a method that may not exist on this client; false when it's missing or throws.

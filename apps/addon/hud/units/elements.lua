@@ -36,9 +36,14 @@ local function on(self, event, fn, unit)
 end
 M.on = on
 
+-- Every piece updates on its own: one that throws (a secret the client hands back where it didn't
+-- before) must not leave the rest showing the previous unit.
 local function refresh(self)
     if not self.always and not plain(UnitExists(self.unit)) then return end
-    for i = 1, #self.updates do self.updates[i](self) end
+    for i = 1, #self.updates do
+        local ok, err = pcall(self.updates[i], self)
+        if not ok then ns.core.report("ui units " .. tostring(self.key) .. " #" .. i .. ": " .. tostring(err)) end
+    end
 end
 
 local function enter(self)
@@ -185,7 +190,9 @@ function M.power(b)
         M.setBar(b.power, UnitPower(u), max, M.db.smooth)
         M.paint(b.power, color)
         local m = plain(max)
-        if b.powerHides then b.power:SetShown(not (m and m <= 0)) end
+        -- A unit with no power (most creatures with no mana) shows no empty strip; a vital bar hides
+        -- with its rim.
+        if b.powerHides then (b.power.rim or b.power):SetShown(not (m and m <= 0) and M.db[b.key].powerHeight ~= 0) end
     end
     if b.powerValue then
         b.powerValue:SetText(M.text(u, b.powerMode and b:powerMode() or "current-max", true))
@@ -218,6 +225,16 @@ local CLASSIFICATION = {
     elite = { "ELITE", C.goldSoft }, rareelite = { "RARE ELITE", SILVER }, rare = { "RARE", SILVER }, worldboss = { "BOSS", C.red },
 }
 
+-- A FontString's width, never secret: the client can hand back a secret width (a label anchored near
+-- a secret name, in instances), and maths on it throws. Then a fair estimate from the text.
+function M.textWidth(fs, text)
+    local ok, w = pcall(fs.GetStringWidth, fs)
+    if ok and type(w) == "number" and not secret(w) then return math.ceil(w) end
+    local size = select(2, fs:GetFont()) or 10
+    if secret(size) or type(size) ~= "number" then size = 10 end
+    return math.ceil(#tostring(text or "") * size * 0.6)
+end
+
 -- A small rounded label: the gold ELITE tag, the red Combat badge.
 function M.chip(parent, size)
     local f = CreateFrame("Frame", nil, parent)
@@ -231,7 +248,7 @@ function M.chip(parent, size)
         self.text:SetTextColor(color[1], color[2], color[3])
         self.box:SetBorder(T.alpha(color, 0.9))
         self.box:SetFill(fill or T.alpha(color, 0.12))
-        self:SetWidth(math.ceil(self.text:GetStringWidth()) + 12)
+        self:SetWidth(M.textWidth(self.text, text) + 12)
     end
     f:Hide()
     return f
@@ -601,15 +618,27 @@ local function auraEnter(self)
     GameTooltip:Show()
 end
 
+-- A unit's auras, or none while the client keeps them secret: in instances it refuses addon reads
+-- ("Auras cannot be accessed when secret"), and asking anyway throws on every UNIT_AURA. Rows stay
+-- empty until the auras are readable again; the player's own buffs (the auras module) are drawn by
+-- the client and keep showing.
+local function hidden()
+    if not (C_Secrets and C_Secrets.ShouldAurasBeSecret) then return false end
+    local ok, on = pcall(C_Secrets.ShouldAurasBeSecret)
+    return ok and on == true
+end
+M.aurasSecret = hidden
+
 local function scan(unit, filters, max)
     local out = {}
     local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-    if not get then return out end
+    if not get or hidden() then return out end
     for _, filter in ipairs(filters) do
         for i = 1, 40 do
             if #out >= max then return out end
-            local a = get(unit, i, filter)
-            if type(a) ~= "table" then break end
+            local ok, a = pcall(get, unit, i, filter)
+            if not ok then return out end
+            if type(a) ~= "table" or secret(a) then break end
             out[#out + 1] = { data = a, index = i, filter = filter }
         end
     end

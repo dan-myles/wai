@@ -63,8 +63,20 @@ local function queueReport(event, detail)
     reports[#reports + 1] = line
 end
 
+-- Printing is rate-limited per message: one that repeats (an error on every event) shows once every
+-- 30 seconds with how many times it happened since, instead of flooding chat.
+local printed = {}
 local function report(err)
-    print("|cffd97757wai error:|r " .. tostring(err))
+    local text = tostring(err)
+    local now = GetTime and GetTime() or 0
+    local seen = printed[text]
+    if seen and now - seen.at < 30 then
+        seen.count = seen.count + 1
+    else
+        local more = seen and seen.count > 0 and (" (×" .. (seen.count + 1) .. ")") or ""
+        print("|cffd97757wai error:|r " .. text .. more)
+        printed[text] = { at = now, count = 0 }
+    end
     queueReport("lua_error", err)
 end
 core.report = report

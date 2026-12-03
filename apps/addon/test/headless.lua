@@ -649,6 +649,17 @@ for _, f in ipairs(frames) do if f.kind == "Button" and f.label and f.label.text
 assert(#texts("Never your chats, quests or names") == 1, "see what's sent explains it")
 print("telemetry ok")
 
+-- An error on every event prints once per 30 seconds with a count, never a flood.
+do
+  local lines = {}
+  local realPrint = _G.print
+  _G.print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+  for _ = 1, 25 do ns.core.report("Auras cannot be accessed when secret") end
+  _G.print = realPrint
+  assert(#lines == 1, "a repeating error prints once, not " .. #lines)
+  print("error flood guard ok")
+end
+
 -- Tab titles: a reply's [[title:..]] retitles its own tab (hidden from the text, animated), never a
 -- tab the player named; the context tells Claude the title and whether it may change it.
 ns.core.newTab()

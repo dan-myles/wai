@@ -14,7 +14,14 @@ local failures = 0
 
 -- Secret values the stub can't catch: in the client, `a and UnitPower(u) or b` truth-tests a
 -- secret, and comparing one (even with nil) throws. Flag those shapes in the source.
-local RISKY = { { "Unit[HP]%a*%b()%s*[<>~=]=?", "compares a health/power value that can be secret" } }
+local RISKY = {
+  { "Unit[HP]%a*%b()%s*[<>~=]=?", "compares a health/power value that can be secret" },
+  -- Text widths can come back secret (a label near a secret name, in instances): maths on one throws
+  -- "numeric conversion on a secret number value". Use M.textWidth or check issecretvalue first.
+  { "math%.%a+%([^)]*GetStringWidth%(", "does maths on a text width that can be secret", only = { "hud/units/", "hud/bars/", "hud/auras/", "hud/maps/" } },
+  -- A unit's level, health or power formatted with %d throws when it's secret.
+  { ":format%([^)]*Unit%a+%(", "formats a unit value that can be secret" },
+}
 for _, api in ipairs({ "UnitHealth%a*", "UnitPower%a*", "UnitIs%a+", "UnitReaction", "UnitThreat%a*", "UnitInRange", "UnitCanAttack", "UnitClass%a*" }) do
   RISKY[#RISKY + 1] = { "and%s+" .. api .. "%b()%s+or", "truth-tests a unit value that can be secret" }
 end
@@ -24,8 +31,13 @@ for path in scan:lines() do
   for line in io.lines(path) do
     n = n + 1
     local code = line:gsub("%-%-.*$", "")
+    local rel = path:gsub("^.-/hud/", "hud/")
     for _, r in ipairs(RISKY) do
-      if code:find(r[1]) then
+      local applies = not r.only
+      for _, prefix in ipairs(r.only or {}) do
+        if rel:sub(1, #prefix) == prefix then applies = true end
+      end
+      if applies and code:find(r[1]) then
         say(("FAIL secret %s:%d %s: %s"):format(path:gsub("^.-/hud/", "hud/"), n, r[2], strtrim(line)))
         failures = failures + 1
       end

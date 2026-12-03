@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.4-nightly.53 (2026-12-03)
+
+`/reload` is enough.
+
+- No more "GetAuraDataByIndex(): Auras cannot be accessed when secret" flooding chat in dungeons: in
+  instances the game keeps other units' auras from addons, and wai's target, pet, focus and party
+  aura rows now go quiet there instead of asking on every aura change. Your own buffs and debuffs
+  (drawn by the game) keep showing.
+- A wai error that repeats prints once every 30 seconds with how many times it happened, never a
+  flood.
+- The target frame updates everything on a new target: a "secret" label width (elite NPCs in
+  instances) stopped the update after the name, leaving the last target's portrait, its "Level 34 ·
+  Dwarf Paladin" line and ALLIANCE chip, and a blank white power bar. That was also the "numeric
+  conversion on a secret number value" error. Each piece of a unit frame now updates on its own.
+- Portraits fall back to the 2D picture when the game has no 3D model to give (no more black square).
+- The HUD, as asked: no portrait of you (the orb is you) and no "to 35 · rested" text; in combat the
+  orb's frame warms to red. Your pet's portrait sits at the cluster's left end with its bar standing
+  under it in two columns, stances mirrored on the right. Buffs grow in from the mana bar's left end
+  and debuffs from its right end, ten a row, wrapping upwards.
+
 ## 0.9.4-nightly.52 (2026-12-03)
 
 **Restart the game client fully** if you haven't since nightly.48 (one restart covers both).

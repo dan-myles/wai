@@ -19,7 +19,7 @@ local CL = E.cluster
 -- Each 12-button bar is a whole 6x2 block either side of the health orb (E.cluster), laid out by its
 -- keys: bar 1 (keys 1 to =) left and bar 2 (Shift) right, bar 3 under bar 1 and bar 4 under bar 2,
 -- so each side is its own bar and modifier layer. Bars 5 and 6 are columns on the right edge, shown
--- on mouseover; the pet's bar and stances are small rows over the mana bar.
+-- on mouseover; the pet's bar (under its portrait) and stances are small wings outside the blocks.
 local L, R = -CL.side, CL.side
 local BARS = {
     { id = "bar1", label = "Bar 1 (main)", blizz = { "MainActionBar", "MainMenuBar" }, prefix = "ActionButton", command = "ACTIONBUTTON", mover = "Bar1", pos = { "BOTTOMRIGHT", "BOTTOM", L, CL.row1 }, action = true, native = true,
@@ -38,11 +38,11 @@ local BARS = {
         hint = "An extra bar. Off by default." },
     { id = "bar8", label = "Bar 8", blizz = { "MultiBar7" }, prefix = "MultiBar7Button", command = "MULTIACTIONBAR7BUTTON", mover = "Bar8", pos = { "BOTTOM", "BOTTOM", 0, 318 }, action = true, optional = true, off = true,
         hint = "An extra bar. Off by default." },
-    -- A row each over the mana bar, either side of the orb: the pet's actions left, stances right.
-    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOMLEFT", "BOTTOM", 12, CL.upper }, count = 10, small = true,
+    -- Wings outside the blocks: the pet's actions under its portrait (left), stances right.
+    { id = "stance", label = "Stance bar", blizz = { "StanceBar", "StanceBarFrame" }, prefix = "StanceButton", command = "SHAPESHIFTBUTTON", mover = "StanceBar", pos = { "BOTTOMLEFT", "BOTTOM", CL.outer + 12, CL.margin }, count = 10, small = true,
         hint = "Stances, forms, auras and stealth. Only shows when your class has them." },
-    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOMRIGHT", "BOTTOM", -12, CL.upper }, count = 10, cond = "pet", small = true,
-        hint = "Your pet's attack, follow, stances and abilities, over the cluster's left half while you have a pet. A gold glow marks an ability on autocast." },
+    { id = "pet", label = "Pet bar", blizz = { "PetActionBar", "PetActionBarFrame" }, alive = true, prefix = "PetActionButton", command = "BONUSACTIONBUTTON", mover = "PetBar", pos = { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 12, CL.margin }, count = 10, cond = "pet", small = true,
+        hint = "Your pet's attack, follow, stances and abilities, under its portrait at the cluster's left end while you have a pet. A gold glow marks an ability on autocast." },
 }
 
 -- Bars 6-8 only exist on some clients; Blizzard's frames exist before any addon loads, so the
@@ -72,8 +72,9 @@ local function barDefaults(def)
     local d = { enabled = not def.off, buttons = def.count or 12, perRow = def.count or 12, size = CL.button, spacing = CL.gap, alpha = 1, visibility = "always" }
     if def.action and not def.column and not def.off then d.perRow = 6 end
     if def.column then d.perRow, d.visibility = 1, "mouseover" end
-    -- One row each over the mana bar: the pet's actions left of centre, stances right.
-    if def.small then d.size, d.perRow, d.spacing = CL.small, 10, 4 end
+    -- Two columns of five standing beside the blocks: the pet's under its portrait (left), stances
+    -- mirrored on the right.
+    if def.small then d.size, d.perRow, d.spacing = CL.small, 2, 3 end
     return d
 end
 
@@ -172,7 +173,12 @@ end
 
 -- Puts one button on its spot. Idempotent: the spot is remembered, so a Blizzard re-anchor can be
 -- told apart from ours and undone (M.pin).
-local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.05 end
+local function near(a, b)
+    if type(a) ~= "number" or type(b) ~= "number" then return false end
+    -- A secret offset can't be compared; it's not ours to fight over.
+    if issecretvalue and (issecretvalue(a) or issecretvalue(b)) then return true end
+    return math.abs(a - b) < 0.05
+end
 
 -- Whether a button already sits where we want it. Every call below only happens when something
 -- differs: touching a button Blizzard watches (its parent, anchor, size) can make its bar lay itself
@@ -466,7 +472,8 @@ end
 local function anchorOf(b)
     local point, rel, relPoint, x, y = b:GetPoint(1)
     local name = type(rel) == "table" and rel.GetName and rel:GetName() or tostring(rel)
-    return ("%s %s %s %.1f %.1f (%d points)"):format(tostring(point), tostring(name), tostring(relPoint), tonumber(x) or 0, tonumber(y) or 0, b:GetNumPoints() or 0)
+    local function num(v) return (type(v) == "number" and not (issecretvalue and issecretvalue(v))) and v or 0 end
+    return ("%s %s %s %.1f %.1f (%d points)"):format(tostring(point), tostring(name), tostring(relPoint), num(x), num(y), num(b:GetNumPoints()))
 end
 
 function M.trace(b, what)
@@ -500,7 +507,7 @@ end
 local OLD = { "Bar1", "Bar2", "Bar3", "Bar4", "Bar5", "Bar6", "Bar7", "Bar8", "StanceBar", "PetBar", "MicroBar", "BagBar" }
 local function migrate()
     local global = WaiDB and WaiDB.hud and WaiDB.hud.global
-    if not global or global.barsLayout == 4 then return end
+    if not global or global.barsLayout == 5 then return end
     for _, profile in pairs(WaiDB.hud.profiles or {}) do
         for _, name in ipairs(OLD) do
             if profile.movers then profile.movers[name] = nil end
@@ -513,7 +520,7 @@ local function migrate()
         end
     end
     for _, name in ipairs(OLD) do E.db.movers[name] = nil end
-    global.barsLayout = 4
+    global.barsLayout = 5
 end
 M.migrate = migrate
 
@@ -579,7 +586,7 @@ local function init()
     for _, bar in ipairs(M.bars) do
         E.mover(bar.frame, bar.def.mover, bar.def.label, bar.def.pos)
     end
-    if M.extras then E.mover(M.extras, "VehicleExit", "Leave vehicle", { "BOTTOMRIGHT", "BOTTOM", -CL.outer - 12, CL.upper }) end
+    if M.extras then E.mover(M.extras, "VehicleExit", "Leave vehicle", { "BOTTOMLEFT", "BOTTOM", CL.outer + 12, CL.margin + CL.wingBar + 8 }) end
     if M.moveMenus then M.moveMenus() end
 end
 

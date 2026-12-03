@@ -246,8 +246,9 @@ end
 
 -- The bottom-centre cluster's grid (HUD.md, "Design"), after Guild Wars 2: one compact cluster with
 -- the health orb in the middle, two bar blocks either side of it (bars 1 over 3 left, 2 over 4
--- right), a mana bar across the top, the pet's and stance bars over that, and the pet's and your
--- portraits as wings at the outer ends. The minimap lives in the bottom-right corner. Every default
+-- right), a mana bar across the top with buffs growing in from its left end and debuffs from its
+-- right, your pet (portrait over its own bar) as the left wing and stances as the right. The
+-- minimap lives in the bottom-right corner. Every default
 -- position there derives from these numbers, so the parts line up and can't collide.
 E.cluster = {
     margin = 14,  -- screen bottom to the lower bar blocks
@@ -255,8 +256,8 @@ E.cluster = {
     gap = 4,      -- between buttons and rows
     layer = 8,    -- between one bar's block and the next, so each reads as its own bar
     orb = 140,    -- the health orb's diameter
-    small = 24,   -- pet and stance buttons
-    wing = 64,    -- the portraits' size
+    small = 22,   -- pet and stance buttons
+    wing = 48,    -- the pet's portrait
     map = 180,    -- minimap diameter, bottom right
 }
 local CL = E.cluster
@@ -269,9 +270,13 @@ CL.row1 = CL.row2 + CL.height + CL.layer      -- bars 1 and 2
 CL.top = CL.row1 + CL.height                  -- the bars' top
 CL.centre = (CL.margin + CL.top) / 2          -- the orb's centre, from the bottom
 CL.mana = CL.top + 8                          -- the mana bar across the cluster
-CL.upper = CL.mana + 12 + 8                   -- the pet's and stance bars
+CL.upper = CL.mana + 12 + 8                   -- buffs and debuffs, from the mana bar's ends
 CL.info = CL.upper                            -- (older name)
-CL.auras = CL.upper + CL.small + 12           -- buffs and debuffs
+CL.auras = CL.upper
+CL.cast = CL.upper + 2 * (24 + 14) + 8        -- room for the player's cast bar, over two aura rows
+CL.wingTop = CL.wing + 31                     -- the pet's name, portrait and its two bars
+CL.wingBar = 5 * CL.small + 4 * 3             -- a 2x5 pet or stance bar
+CL.petTop = CL.margin + CL.wingBar + 6 + CL.wingTop -- the pet wing's top: its bar ends on the margin
 
 -- Depth for a square icon: an inner shadow a few pixels deep along each edge and a faint sheen on
 -- the top half, drawn over the art (under any text). Returns the textures so a caller can hide them.

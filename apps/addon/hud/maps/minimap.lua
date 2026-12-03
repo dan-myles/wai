@@ -243,10 +243,15 @@ function M.updateChip()
     chip.dot:SetShown(clock ~= "" and name ~= "")
 
     -- Unbounded: the width set below would otherwise cap the next measurement.
-    local full = chip.zone.GetUnboundedStringWidth and chip.zone:GetUnboundedStringWidth() or chip.zone:GetStringWidth()
+    local function width(fs, method)
+        local ok, w = pcall(fs[method] or fs.GetStringWidth, fs)
+        if ok and type(w) == "number" and not (issecretvalue and issecretvalue(w)) then return w end
+        return #tostring(fs:GetText() or "") * 6
+    end
+    local full = width(chip.zone, "GetUnboundedStringWidth")
     local zoneW = math.min(full, db.size + 20)
     chip.zone:SetWidth(zoneW + 4)
-    local w = zoneW + (clock ~= "" and 10 + chip.dot:GetStringWidth() + chip.time:GetStringWidth() or 0)
+    local w = zoneW + (clock ~= "" and 10 + width(chip.dot) + width(chip.time) or 0)
     chip:SetWidth(math.floor(w + 0.5))
     chip:SetShown((name ~= "" or clock ~= "") and (db.chip ~= "hover" or M.hover == true))
 end

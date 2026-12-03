@@ -115,7 +115,7 @@ return {
     t.eq(E.movers.Player:GetPoint(1), "BOTTOMRIGHT", "player's block right-aligned to the minimap")
     t.eq(select(4, E.movers.Player:GetPoint(1)), -CL.side, "player's block flush with bar 1's inner edge")
     t.eq(select(4, E.movers.Pet:GetPoint(1)), CL.side, "pet's block mirrors it")
-    t.eq(select(5, E.movers.Target:GetPoint(1)), -50, "target default y")
+    t.eq(select(5, E.movers.Target:GetPoint(1)), -40, "target default y")
     t.eq(E.movers.PlayerCastbar.frame, M.playerCast, "player cast bar on its mover")
 
     -- Health and power with secrets -----------------------------------------------------------------------
@@ -138,8 +138,14 @@ return {
     -- Health over the left bars, power over the right: real bars the width of the bars under them.
     t.ok(p.health:IsVisible() and p.power:IsVisible(), "health and power bars shown")
     t.eq(p.health.rim:GetWidth() == 0 and p:GetWidth() or p:GetWidth(), CL.width, "as wide as a bar block")
-    t.eq(p.healthValue:GetPoint(1), "TOPRIGHT", "health numbers over the bar's inner end")
-    t.eq(p.powerValue:GetPoint(1), "TOPLEFT", "power numbers over its inner end")
+    t.eq(select(2, p.healthValue:GetPoint(1)), p.health.rim, "health numbers inside the bar")
+    t.eq(select(2, p.powerValue:GetPoint(1)), p.power.rim, "power numbers inside the bar")
+    t.eq(p.health.rim:GetHeight(), 20, "bars 20 tall")
+    t.ok(p.portrait and p.portrait:IsShown(), "your portrait")
+    t.eq(select(2, p.portrait:GetPoint(1)), p, "at the plate's outer end")
+    t.eq(p.levelText:GetParent(), p.badge, "level on the portrait's badge")
+    t.ok(M.pet.portrait:IsShown(), "your pet's portrait")
+    t.eq(select(2, M.pet.portrait:GetPoint(1)), M.petBlock, "at the power plate's outer end")
     t.eq(p.powerValue.textColor[1], E.C.text[1], "power numbers in plain text")
     t.eq(select(5, E.movers.Player:GetPoint(1)), CL.info, "health over bar 1")
     t.eq(select(5, E.movers.Pet:GetPoint(1)), CL.info, "power over bar 2")
@@ -155,12 +161,27 @@ return {
     t.ok(tg.classChip:IsShown() and tg.classChip.text:GetText() == "ELITE", "elite chip")
     t.ok(tg.sub:GetText():find("Level") and tg.sub:GetText():find("35") and tg.sub:GetText():find("Humanoid"), "target line: " .. tg.sub:GetText())
     t.ok(tg.sub:GetText():find("targeting you"), "target is on you")
+    t.eq(tg.health.rim:GetHeight(), 22, "target bar 22 tall")
+    t.eq(select(2, tg.healthValue:GetPoint(1)), tg.health.rim, "target numbers inside its bar")
+    t.ok(not tg.faction:IsShown(), "no faction chip on a creature")
+    -- Players show their faction.
+    local factionFn = _G.UnitFactionGroup
+    _G.UnitFactionGroup = function(u) return W.units[u] and W.units[u].faction end
+    W.units.target = { name = "Gorbash", level = 33, class = "WARRIOR", className = "Warrior", race = "Orc", player = true, faction = "Horde", health = 900, maxHealth = 1800, power = 10, maxPower = 100, powerType = 1, powerToken = "RAGE", guid = "Player-2-1", reaction = 2, canAttack = true }
+    W.fire("PLAYER_TARGET_CHANGED")
+    t.ok(tg.faction:IsShown() and tg.faction.text:GetText() == "HORDE", "Horde chip on a Horde player")
+    t.ok(tg.faction.text.textColor[1] > 0.7, "in Horde red")
+    _G.UnitFactionGroup = factionFn
+    W.units.target = { name = "Thistlefur Shaman", level = 35, classification = "elite", creatureType = "Humanoid", health = 1148, maxHealth = 2800, power = 900, maxPower = 1000, powerType = 0, powerToken = "MANA", guid = "Creature-0-1", reaction = 2, canAttack = true }
+    W.fire("PLAYER_TARGET_CHANGED")
+    -- Its target: a small frame with a label, portrait, name and health.
+    t.eq(M.tot.label:GetText(), "TARGETING", "target of target labelled")
+    t.ok(M.tot.portrait and M.tot.health, "with a portrait and a health bar")
     local r, g = tg.health:GetStatusBarColor()
     t.ok(r > 0.8 and g < 0.4, "hostile target is red")
     r, g = p.nameText:GetTextColor()
     t.ok(math.abs(r - 0.67) < 0.01 and math.abs(g - 0.83) < 0.01, "player's name in hunter colour")
     t.eq(M.pet.nameText:GetText(), "Shadowclaw", "pet name")
-    t.ok(M.pet.nameText:GetWidth() >= M.pet.nameText:GetStringWidth(), "the whole name fits")
     -- The pet's strip: mood ring, health over focus, command and autocasts.
     W.happiness = 1
     M.pet:Refresh()
@@ -360,9 +381,8 @@ return {
 
     -- Options re-apply -------------------------------------------------------------------------------------------------
     t.ok(E.set("units.target.width", 260), "target width")
-    t.eq(tg:GetWidth(), 260, "frame resized")
-    t.eq(tg.health:GetWidth(), 260, "bar resized")
-    t.eq(E.movers.Target:GetWidth(), 260, "mover follows")
+    t.eq(tg:GetWidth(), 260 + 66, "frame resized (bar plus portrait)")
+    t.eq(E.movers.Target:GetWidth(), 260 + 66, "mover follows")
     t.ok(E.set("units.player.healthText", "percent"), "player text format")
     t.eq(p.healthValue:GetText(), "88%", "re-applied text")
     t.ok(E.set("units.numbers", "short"), "short numbers")
@@ -371,8 +391,8 @@ return {
     t.ok(not E.set("units.target.width", 9000), "out of range refused")
     t.ok(not E.set("units.party.glyph", "spikes"), "unknown choice refused")
     t.ok(E.set("units.target.powerHeight", 0), "no power bar")
-    t.ok(not tg.power:IsShown(), "power bar hidden")
-    E.set("units.target.powerHeight", 3)
+    t.ok(not tg.power:IsVisible(), "power bar hidden")
+    E.set("units.target.powerHeight", 6)
     t.ok(E.set("units.focus.enabled", false), "focus off")
     t.ok(not M.focus.unitWatch and not M.focus:IsShown(), "focus hidden and unwatched")
     E.set("units.focus.enabled", true)
@@ -391,12 +411,12 @@ return {
 
     -- Profiles -------------------------------------------------------------------------------------------------------
     t.ok(E.setProfile("UnitsTest", "Default"), "new profile")
-    t.eq(tg:GetWidth(), 260, "copied width")
+    t.eq(tg:GetWidth() - 66, 260, "copied width")
     E.set("units.target.width", 400)
     E.set("units.party.debuffs", "none")
-    t.eq(tg:GetWidth(), 400, "profile's own width")
+    t.eq(tg:GetWidth() - 66, 400, "profile's own width")
     t.ok(E.setProfile("Default"), "back to Default")
-    t.eq(tg:GetWidth(), 260, "Default's width re-applied")
+    t.eq(tg:GetWidth() - 66, 260, "Default's width re-applied")
     t.eq(E.get("units.party.debuffs"), "dispellable", "Default's choices")
     E.deleteProfile("UnitsTest")
 

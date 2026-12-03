@@ -273,16 +273,22 @@ default position there derives from it, so parts line up and can't drift into ea
   dark band and a soft shadow, with an inner shade at the edge so the map looks set in. The
   client's own frame round the map (its backdrop and any art on Minimap) is removed. No wai button:
   the chat has its key and settings `/wai`. The zone and clock are a quiet line over the rim.
-- **Health and power are bars over the action bars,** the width of a bar block: health over the left
-  blocks, power over the right. Each is a dark rimmed track with a sheen on the fill, a bright edge
-  where it ends, its name inside at the outer end ("HEALTH", "MANA") and the percent at the inner end,
-  the numbers (maximum muted) over the inner end. Health is always green (class colours read as
-  mana for some classes); your name, in your class colour, and level sit over its outer end. No arcs
-  round the map.
-- **The pet's strip** sits over the power bar: portrait whose ring is its mood (green, yellow, red;
-  the tooltip says what it means), name, level, a health line over a focus line, then its command and
-  autocasts in words ("Defensive · Growl", one that's off in grey). "Dead" and "No pet" say so. The
-  pet bar stays hidden until you point at the strip or its spot; its keys always work.
+- **Plates.** Health over the left action bars, power over the right, each a 20-tall `E.vital` bar
+  as wide as the bars under it: a black-rimmed dark track, the fill with a gloss on top, a shade
+  under it and a bright edge where it ends, the numbers inside on the left (maximum muted) and
+  "HEALTH" / "MANA" plus the percent on the right. Health is always green (class colours read as
+  mana for some classes). Your round portrait sits at the left plate's outer end, your level on its
+  badge, your name (class colour) over the bar.
+- **The pet** mirrors you: its round portrait at the power plate's outer end, its ring its mood
+  (green, yellow, red; the tooltip says what it means), a health line and a focus line under it; its
+  name and level over your power bar, and its command and autocasts in words at the row's far end
+  ("Passive · Growl", one that's off in grey). "Dead" and "No pet" say so. The pet bar stays hidden
+  until you point at its row or its spot; its keys always work.
+- **Target** (top centre): a 54 portrait with a level badge in the difficulty colour, the name in its
+  class or reaction colour, ELITE and HORDE / ALLIANCE chips, a muted line ("Level 35 · Night Elf
+  Hunter · targeting you", the last in red), a 22-tall vital bar with the numbers inside and a slim
+  power bar. Its target is a small frame to the right: "TARGETING", a round portrait, the name and a
+  health bar.
 - **Bars.** Each 12-button bar is a whole 6x2 block on one side, laid out by the keys bound to its
   buttons (1-9, 0, -, = across then down; `bars.order`), because players' keys often point at
   other slots (bound by position under Blizzard's bottom-up Edit Mode grid); by slot it's 1-6 over 7-12: bar 1 left, bar 2

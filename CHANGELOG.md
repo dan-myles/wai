@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.40 (2026-12-02)
+
+`/reload` is enough.
+
+- Your portrait is back: round, in a gold ring, at the outer end of your plate with your level on a
+  badge. Health and power are taller (20) bars with the numbers inside, "HEALTH" or "MANA" and the
+  percent at the far end, a gloss on top and a soft shade under it.
+- Your pet has its own round portrait at the power plate's outer end (its ring is its mood, two thin
+  bars under it its health and focus), its name and level over your power bar, and its command and
+  autocasts at the row's far end.
+- The target frame: a bigger portrait with its level on a badge in the difficulty colour, the name in
+  its class or reaction colour, a HORDE or ALLIANCE chip on players, "targeting you" in red, and a
+  22-tall health bar with the numbers inside over a slim power bar.
+- Its target is a small frame of its own: "TARGETING", a round portrait, the name and a health bar.
+
 ## 0.9.4-nightly.39 (2026-12-02)
 
 `/reload` is enough.

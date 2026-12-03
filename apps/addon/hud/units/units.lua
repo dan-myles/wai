@@ -44,8 +44,8 @@ local M = E.module("units", {
             interrupted = { 0.85, 0.26, 0.25 },
         },
         player = {
-            enabled = true, width = 212, numberSize = 13, nameSize = 12,
-            healthText = "current-max", percent = true, bar = true, barHeight = 14,
+            enabled = true, width = 212, numberSize = 12, nameSize = 13, portrait = true,
+            healthText = "current-max", percent = true, bar = true, barHeight = 20,
             combat = true, resting = true,
             auras = auras(false, 20, 10, "buffs", false), -- the auras module shows your buffs (with right-click cancel)
             castbar = castbar(184, 4, false, true),
@@ -56,13 +56,13 @@ local M = E.module("units", {
             auras = { enabled = false, size = 14, max = 6, kind = "debuffs", onlyMine = false, timers = "none" },
         },
         target = {
-            enabled = true, width = 310, height = 14, powerHeight = 3,
+            enabled = true, width = 310, height = 22, powerHeight = 6,
             healthText = "current-max", percent = true, portrait = true, classIcon = false,
             combo = true, threat = true,
             auras = auras(true, 22, 8, "debuffs", true),
             castbar = castbar(210, 4, true),
         },
-        targettarget = { enabled = true, width = 96 },
+        targettarget = { enabled = true, width = 136 },
         focus = {
             enabled = true, width = 160, height = 10, powerHeight = 2, healthText = "percent",
             auras = auras(true, 18, 4, "debuffs", true),
@@ -97,6 +97,7 @@ local M = E.module("units", {
         { title = "Player", rows = {
             { key = "player.enabled", type = "toggle", label = "Player frame", hint = "Your name, level and health above the left bars.", reload = true },
             { key = "player.width", type = "range", min = 120, max = 360, step = 1, label = "Width", hint = "212 matches the action bars under it." },
+            { key = "player.portrait", type = "toggle", label = "Portrait", hint = "Your face at the plate's outer end, with your level on it." },
             { key = "player.healthText", type = "select", values = TEXT, label = "Health text", hint = "The numbers over your health bar's ring end." },
             { key = "player.percent", type = "toggle", label = "Health percent", hint = "The % inside the bar." },
             { key = "player.numberSize", type = "range", min = 10, max = 24, step = 1, label = "Number size", hint = "Health and power numbers alike." },

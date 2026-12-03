@@ -313,3 +313,65 @@ function E.hover(b, color)
     local old = b.GetHighlightTexture and b:GetHighlightTexture()
     if old and old.SetVertexColor then old:SetVertexColor(0, 0, 0, 0) end
 end
+
+-- A vital bar (health, power): a soft shadow, a black hairline rim round a dark track with a little
+-- depth, the fill with a gloss on its top half, a shade on its bottom and a bright edge where it ends,
+-- and text inside: bar.left (the numbers), bar.right (the percent) and bar.tag (what it is, muted,
+-- just before the percent). Returns the StatusBar; size and place bar.rim.
+function E.vital(parent, size)
+    size = size or 12
+    local p = px()
+    local rim = CreateFrame("Frame", nil, parent)
+    E.shadow(rim, 0.8)
+    rim.border = E.border(rim, T.alpha(C.shadow, 0.95), C.inset)
+    local track = rim:CreateTexture(nil, "BACKGROUND", nil, -5)
+    track:SetTexture(T.SOLID)
+    track:SetPoint("TOPLEFT", p, -p)
+    track:SetPoint("BOTTOMRIGHT", -p, p)
+    T.gradient(track, "VERTICAL", T.alpha(C.inset, 1), T.alpha(C.panel, 1))
+    local bar = CreateFrame("StatusBar", nil, rim)
+    bar:SetStatusBarTexture(E.media.bar)
+    bar:SetPoint("TOPLEFT", p, -p)
+    bar:SetPoint("BOTTOMRIGHT", -p, p)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+    local fill = bar:GetStatusBarTexture()
+    local gloss = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    gloss:SetTexture(T.SOLID)
+    gloss:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    gloss:SetPoint("BOTTOMRIGHT", fill, "RIGHT")
+    T.gradient(gloss, "VERTICAL", { 1, 1, 1, 0.06 }, { 1, 1, 1, 0.26 })
+    local shade = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    shade:SetTexture(T.SOLID)
+    shade:SetPoint("TOPLEFT", fill, "LEFT")
+    shade:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    T.gradient(shade, "VERTICAL", { 0, 0, 0, 0.34 }, { 0, 0, 0, 0 })
+    local edge = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+    edge:SetTexture(T.SOLID)
+    edge:SetVertexColor(1, 1, 1, 0.55)
+    edge:SetWidth(p)
+    edge:SetPoint("TOP", fill, "TOPRIGHT")
+    edge:SetPoint("BOTTOM", fill, "BOTTOMRIGHT")
+    bar.bg = track
+    function bar:SetColor(c) self:SetStatusBarColor(c[1], c[2], c[3], c[4] or 1) end
+    -- Text sits on its own frame over the bar (and over heal prediction drawn on it).
+    local top = CreateFrame("Frame", nil, rim)
+    top:SetAllPoints(rim)
+    top:SetFrameLevel((rim:GetFrameLevel() or 1) + 6)
+    local function label(face, sz, color)
+        local fs = E.text(top, face, sz, color)
+        fs:SetShadowOffset(1, -1)
+        fs:SetShadowColor(0, 0, 0, 1)
+        return fs
+    end
+    bar.left = label("display", size, C.text)
+    bar.left:SetPoint("LEFT", rim, "LEFT", 7, 0)
+    bar.right = label("display", size - 1, C.text)
+    bar.right:SetPoint("RIGHT", rim, "RIGHT", -7, 0)
+    bar.right:SetJustifyH("RIGHT")
+    bar.tag = label("medium", 9, T.alpha(C.text, 0.72))
+    bar.tag:SetPoint("RIGHT", bar.right, "LEFT", -5, 0)
+    bar.tag:SetJustifyH("RIGHT")
+    bar.rim, bar.top = rim, top
+    return bar
+end

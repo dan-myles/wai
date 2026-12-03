@@ -65,11 +65,11 @@ S.cur, S.goal = cur, goal
 S.offset, S.offsetGoal = 0, 0 -- extra turn from dragging and spinning
 S.box = {} -- subject -> { h, z0, cx, cy }, once its model has loaded
 S.subject = "player"
--- The pet stands well behind you and to your left, turned towards you and the camera: in the
--- background, never on the right where the pages and the offence stats go (models draw over the
--- window's text, so it must keep clear of them). Seen in game: a hunter's cat close behind you is as
--- big as you; turned side-on, its tail reaches the left gear column.
-local PET_SIDE, PET_BACK, PET_YAW = -0.32, 3.2, 0.3
+-- The pet stands well behind you and to your left with a gap (models draw over the window's text, so
+-- it keeps clear of you and of the left gear column), smaller with the depth, posed three-quarters
+-- towards the camera with its head turned towards you. Its yaw was read off two shots in game: a
+-- hunter's cat at 0.95 showed its face, head to the right; at 0.6 its back, head away.
+local PET_SIDE, PET_BACK, PET_YAW = -0.55, 3.0, 1.15
 local REST = { player = 0.38, pet = PET_YAW }
 
 -- Animations (AnimationDataEnum): standing, and each weapon's ready stance.
@@ -204,7 +204,10 @@ function S.load()
         if S.pet then method(S.pet, S.petShown and "Show" or "Hide") end
         setModels(S.serial)
         method(S.actor, "SetAnimation", ANIM.stand)
-        if S.petShown then method(S.pet, "SetYaw", FACE + PET_YAW) end
+        if S.petShown then
+            method(S.pet, "SetYaw", FACE + PET_YAW)
+            method(S.pet, "SetAnimation", ANIM.stand)
+        end
         local serial = S.serial
         if C_Timer and C_Timer.After then
             for _, delay in ipairs({ 0.6, 2.5 }) do

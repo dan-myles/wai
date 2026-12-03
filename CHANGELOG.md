@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.88 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's pet is posed: three-quarters towards you with its head turned to your
+  character, standing on your left with a gap, further back, clear of your gear (it showed its back).
+
 ## 0.9.4-nightly.87 (2026-12-03)
 
 A `/reload` is enough: no new files.

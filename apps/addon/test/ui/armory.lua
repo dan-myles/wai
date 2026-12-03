@@ -97,6 +97,35 @@ return {
     swap("GetDodgeChance", function() return 6.1 end)
     swap("UnitResistance", function(_, school) return 0, school * 5 end)
     swap("HasPetUI", function() return W.petUI end)
+    local FACTIONS = {
+      { name = "Alliance", isHeader = true, isCollapsed = false },
+      { name = "Darnassus", reaction = 7, currentReactionThreshold = 21000, nextReactionThreshold = 42000, currentStanding = 25200, factionID = 69, description = "The night elves' capital." },
+      { name = "Stormwind", reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4000, factionID = 72, isWatched = true },
+      { name = "Steamwheedle Cartel", isHeader = true, isCollapsed = true },
+    }
+    swap("C_Reputation", {
+      GetNumFactions = function() return #FACTIONS end,
+      GetFactionDataByIndex = function(i) return FACTIONS[i] end,
+      SetWatchedFactionByIndex = function(i) W.watched = i end,
+      CollapseFactionHeader = function(i) W.collapsed = i end,
+      ExpandFactionHeader = function(i) W.expanded = i end,
+    })
+    local SKILLS = {
+      { name = "Professions", isHeader = true, skillID = 11 },
+      { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0 },
+      { name = "Leatherworking", rank = 130, maxRank = 150, skillLineCategoryID = 11, modifier = 5 },
+      { name = "Armor Proficiencies", isHeader = true, skillID = 8 },
+      { name = "Mail", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
+      { name = "Class Skills", isHeader = true, skillID = 7 },
+      { name = "Hidden Class", rank = 1, maxRank = 1, skillLineCategoryID = 7 },
+    }
+    swap("C_SkillInfo", { GetNumSkillLines = function() return #SKILLS end, GetSkillLineInfo = function(i) return SKILLS[i] end })
+    swap("C_MajorFactions", { GetMajorFactionProgressionInfo = function(id)
+      if id == 2800 then return { renownLevel = 3, renownReputationEarned = 1200, renownLevelThreshold = 3000, maxLevel = 14, currentWeekProgressiveMaxLevel = 5 } end
+    end })
+    swap("GetCurrentArenaSeason", function() return 2 end)
+    swap("C_SeasonInfo", { GetTimeUntilCurrentPVPSeasonEnd = function() return 5 * 86400 + 3600 end })
+    swap("GetPVPLifetimeStats", function() return 1523, 2, 4 end)
     local cItem = {}
     for k, v in pairs(_G.C_Item or {}) do cItem[k] = v end
     cItem.GetItemInfoInstant = function(link)
@@ -261,24 +290,71 @@ return {
     -- Lifted windows ---------------------------------------------------------------------------------------------------
     t.eq(ContainerFrame2:GetFrameStrata(), "DIALOG", "bags go over the armory, for dragging")
 
-    -- Tabs: Blizzard's pages under the header ----------------------------------------------------------------------------
+    -- The stage floats: three quarters of the screen's height, on its own mover ---------------------------------------------
+    t.ok(math.abs(A.frame:GetHeight() - UIParent:GetHeight() * 0.76) < 1, "a floating stage, not the whole screen")
+    t.ok(A.frame:GetWidth() < UIParent:GetWidth(), "narrower than the screen")
+    t.ok(E.movers.Armory ~= nil, "on its own mover")
+
+    -- Tabs: the armory's own pages, the character aside ----------------------------------------------------------------------
     local function tab(key) for _, tb in ipairs(A.TABS) do if tb.key == key then return tb end end end
-    t.ok(tab("rep").button:IsShown() and tab("gear").button:IsShown(), "reputation and gear tabs")
+    t.ok(tab("rep").button:IsShown() and tab("skills").button:IsShown() and tab("honor").button:IsShown() and tab("gear").button:IsShown(), "reputation, skills, honor and gear tabs")
     t.ok(not tab("pet").button:IsShown(), "no pet tab without a pet")
+    local Pg = A.pages
     tab("rep").button.scripts.OnClick(tab("rep").button)
     settle()
-    t.eq(tabs[#tabs], "ReputationFrame", "the tab asks Blizzard for its page")
-    t.eq(A.mode, "page", "a Blizzard page")
+    t.eq(tabs[#tabs], "ReputationFrame", "the tab asks Blizzard for its page, as its own tabs do")
+    t.eq(A.mode, "rep", "the armory's reputation page")
+    t.eq(CharacterFrame:GetAlpha(), 0, "Blizzard's sheet stays invisible")
+    t.ok(Pg.rep.frame:IsShown(), "the page")
+    t.ok(not head:IsShown() and not St.left[1]:IsShown(), "gear and stats make way")
+    t.eq(S.goal.side, S.VIEWS.aside.side, "the character steps aside")
+    t.ok(has(W.texts("Darnassus"), "^Darnassus$") and has(W.texts("Revered"), "^Revered$"), "a faction and its standing")
+    t.ok(has(W.texts("ALLIANCE"), "^ALLIANCE$"), "a group header")
+    t.ok(has(W.texts("/"), "^4,200 / 21,000$"), "progress in the standing")
+    local row = Pg.rep.rows[1]
+    t.eq(row.faction.name, "Darnassus", "the first faction")
+    t.ok(row.ticks[7].fill:IsShown() and row.ticks[6].fill:IsShown() and not row.ticks[8].fill:IsShown(), "the tier track fills to revered")
+    row.scripts.OnClick(row)
+    t.eq(W.watched, 2, "a click watches it")
+    Pg.rep.heads[1].scripts.OnClick(Pg.rep.heads[1])
+    t.eq(W.collapsed, 1, "a group title folds it")
+
+    tab("skills").button.scripts.OnClick(tab("skills").button)
+    settle()
+    t.eq(A.mode, "skills", "the skills page")
+    t.ok(not Pg.rep.frame:IsShown() and Pg.skills_.frame:IsShown(), "one page at a time")
+    t.ok(has(W.texts("PROFESSIONS"), "^PROFESSIONS$") and has(W.texts("Skinning"), "^Skinning$"), "a card per group")
+    t.ok(has(W.texts("142"), "^142 / 150$"), "rank and cap")
+    t.ok(not has(W.texts("Hidden Class"), "Hidden Class"), "class skills stay hidden, as Forever's page does")
+    local mail = Pg.skills_.cards[2].rowsUsed[1]
+    t.ok(not mail.track:IsShown(), "a proficiency has no bar")
+
+    tab("honor").button.scripts.OnClick(tab("honor").button)
+    settle()
+    t.eq(A.mode, "honor", "the honor page")
+    t.ok(has(W.texts("Rank 3"), "^Rank 3 of 14$"), "the season rank")
+    t.ok(has(W.texts("to the next rank"), "^1,200 / 3,000 to the next rank$"), "progress to the next rank")
+    t.ok(has(W.texts("days left"), "Season 2  ·  5 days left"), "the season")
+    t.eq(Pg.honor_.cards.kills.rows[3].value:GetText(), "1,523", "lifetime kills")
+
+    -- A page only Blizzard's sheet has: shown under the header.
+    _G.TokenFrame = CreateFrame("Frame", "TokenFrame", CharacterFrame)
+    for _, n in ipairs(SUB) do _G[n]:Hide() end
+    TokenFrame:Show()
+    A.sync()
+    settle()
+    t.eq(A.mode, "page", "Blizzard's own page")
     t.eq(CharacterFrame:GetAlpha(), 1, "the sheet shows")
     t.eq(CharacterFrame:GetFrameStrata(), "DIALOG", "over the armory")
-    t.ok(not head:IsShown() and not St.left[1]:IsShown(), "gear and stats make way")
-    t.ok(A.frame:IsShown(), "the armory's header stays")
+    TokenFrame:Hide()
+    _G.TokenFrame = nil
     tab("doll").button.scripts.OnClick(tab("doll").button)
     settle()
     t.eq(A.mode, "doll", "back to the character")
     t.eq(CharacterFrame:GetAlpha(), 0, "the sheet hides again")
     t.eq(CharacterFrame:GetFrameStrata(), "MEDIUM", "at its own strata")
     t.ok(head:IsShown(), "the gear is back")
+    t.eq(S.goal.side, 0, "the character back in the middle")
 
     -- The pet ----------------------------------------------------------------------------------------------------------------
     W.petUI = true

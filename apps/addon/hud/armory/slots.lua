@@ -429,7 +429,6 @@ local function fillRow(row, r)
     row.title:SetTextColor(qc[1], qc[2], qc[3])
     row.border:SetBorder(alpha(qc, 0.8))
     local text, color = W.gainText(r)
-    if r.later and r.need then text = text .. "  ·  Lv " .. r.need end
     row.gain:SetText(text)
     row.gain:SetTextColor(color[1], color[2], color[3])
     local src = r.rec.sources and r.rec.sources[1]

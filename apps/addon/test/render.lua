@@ -12,7 +12,7 @@
 --     [--gear <tab>] [--slot <slot>]           (the gear window on a tab: bis, dungeons, quests, crafting, wishlist)
 --     [--combat]                               (mid-fight: Auto Shot running, Aimed Shot casting, clipping it)
 --     [--loot]                                 (the loot feed mid-flow, what auto loot left, two roll cards)
---     [--armory] [--slot <slot>]               (the character armory, optionally on a piece; the 3D model is a stand-in figure)
+--     [--armory] [--slot <slot>] [--tab rep|skills|honor|pet]  (the character armory, on a piece or a tab; the model is a stand-in)
 -- --check exits non-zero when the layout breaks (task ci runs it at 1920x1080 and 2560x1440).
 -- See docs/HUD.md ("Layout renderer").
 local dir = arg[1] or "."
@@ -35,6 +35,7 @@ do
     elseif a == "--combat" then opt.combat = true
     elseif a == "--loot" then opt.loot = true
     elseif a == "--armory" then opt.armory = true
+    elseif a == "--tab" then opt.tab = arg[i + 1]; i = i + 1
     end
     i = i + 1
   end
@@ -261,23 +262,87 @@ if opt.armory then
   _G.GetRangedHitModifier = function() return 2 end
   _G.GetRangedCritChance = function() return 9.31 end
   _G.UnitResistance = function(_, school) return 0, ({ [2] = 15, [3] = 30, [4] = 0, [5] = 10, [6] = 5 })[school] or 0 end
+  local F = {
+    { name = "Alliance", isHeader = true },
+    { name = "Darnassus", reaction = 7, currentReactionThreshold = 21000, nextReactionThreshold = 42000, currentStanding = 25200, isChild = true },
+    { name = "Stormwind", reaction = 6, currentReactionThreshold = 9000, nextReactionThreshold = 21000, currentStanding = 15500, isWatched = true, isChild = true },
+    { name = "Ironforge", reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 4000, isChild = true },
+    { name = "Gnomeregan Exiles", reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000, currentStanding = 7600, isChild = true },
+    { name = "Steamwheedle Cartel", isHeader = true },
+    { name = "Booty Bay", reaction = 4, currentReactionThreshold = 0, nextReactionThreshold = 3000, currentStanding = 1300, isChild = true },
+    { name = "Ratchet", reaction = 4, currentReactionThreshold = 0, nextReactionThreshold = 3000, currentStanding = 2100, isChild = true },
+    { name = "Other", isHeader = true },
+    { name = "Bloodsail Buccaneers", reaction = 2, currentReactionThreshold = -6000, nextReactionThreshold = -3000, currentStanding = -5200, atWarWith = true },
+    { name = "Timbermaw Hold", reaction = 3, currentReactionThreshold = -3000, nextReactionThreshold = 0, currentStanding = -800 },
+    { name = "Wardens of Cenarius", reaction = 4, currentReactionThreshold = 0, nextReactionThreshold = 3000, currentStanding = 400 },
+  }
+  _G.C_Reputation = { GetNumFactions = function() return #F end, GetFactionDataByIndex = function(i) return F[i] end }
+  local SK = {
+    { name = "Professions", isHeader = true, skillID = 11 },
+    { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0 },
+    { name = "Leatherworking", rank = 130, maxRank = 150, skillLineCategoryID = 11, modifier = 5 },
+    { name = "Secondary Skills", isHeader = true, skillID = 9 },
+    { name = "First Aid", rank = 225, maxRank = 225, skillLineCategoryID = 9, modifier = 0 },
+    { name = "Fishing", rank = 88, maxRank = 150, skillLineCategoryID = 9, modifier = 25 },
+    { name = "Cooking", rank = 60, maxRank = 75, skillLineCategoryID = 9, modifier = 0 },
+    { name = "Weapon Skills", isHeader = true, skillID = 6 },
+    { name = "Bows", rank = 170, maxRank = 170, skillLineCategoryID = 6, modifier = 0 },
+    { name = "Guns", rank = 155, maxRank = 170, skillLineCategoryID = 6, modifier = 0 },
+    { name = "Swords", rank = 120, maxRank = 170, skillLineCategoryID = 6, modifier = 0 },
+    { name = "Daggers", rank = 34, maxRank = 170, skillLineCategoryID = 6, modifier = 0 },
+    { name = "Unarmed", rank = 1, maxRank = 170, skillLineCategoryID = 6, modifier = 0 },
+    { name = "Armor Proficiencies", isHeader = true, skillID = 8 },
+    { name = "Cloth", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
+    { name = "Leather", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
+    { name = "Mail", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
+    { name = "Languages", isHeader = true, skillID = 10 },
+    { name = "Language: Common", rank = 300, maxRank = 300, skillLineCategoryID = 10 },
+    { name = "Language: Darnassian", rank = 300, maxRank = 300, skillLineCategoryID = 10 },
+  }
+  _G.C_SkillInfo = { GetNumSkillLines = function() return #SK end, GetSkillLineInfo = function(i) return SK[i] end }
+  _G.C_MajorFactions = { GetMajorFactionProgressionInfo = function() return { renownLevel = 3, renownReputationEarned = 1240, renownLevelThreshold = 3000, maxLevel = 14, currentWeekProgressiveMaxLevel = 5 } end }
+  _G.GetCurrentArenaSeason = function() return 2 end
+  _G.C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return 5 * 86400 end }
+  _G.GetPVPLifetimeStats = function() return 1523, 0, 4 end
+  _G.GetPVPSessionStats = function() return 12, 340 end
+  _G.HasPetUI = function() return true end
+  _G.GetPetHappiness = function() return 3 end
+  _G.GetPetLoyalty = function() return "Loyalty level 4 (Faithful)" end
+  _G.GetPetFoodTypes = function() return "Meat", "Fish" end
+  _G.GetPetTrainingPoints = function() return 180, 120 end
+  _G.GetPetExperience = function() return 2400, 6100 end
+  _G.UnitCreatureFamily = function() return "Cat" end
   PaperDollFrame:Show()
   CharacterFrame:Hide()
   CharacterFrame:Show()
   W.tick(0.1, 30)
+  if opt.tab then
+    -- What Blizzard's sheet does for a tab: its page shown, the doll hidden; the armory follows.
+    local FRAMES = { rep = "ReputationFrame", skills = "SkillsFrame", honor = "PVPRankFrame" }
+    if opt.tab == "pet" then
+      A.mode = "pet"
+      A.sync()
+    else
+      PaperDollFrame:Hide()
+      for _, name in pairs(FRAMES) do _G[name]:Hide() end
+      _G[FRAMES[opt.tab]]:Show()
+    end
+    W.tick(0.1, 30)
+  end
   if opt.slot then
     A.select(opt.slot)
     W.tick(0.1, 30)
   end
   local S = A.scene
   local sf = A.sceneFrame
-  local _, size = S.screen(0.5)
-  local bh = size * uiH
+  local stageW, stageH = A.size()
+  local _, size, side = S.screen(0.5)
+  local bh = size * stageH
   local function part(w, h, at, x, round)
     local t = sf:CreateTexture(nil, "ARTWORK")
     t:SetTexture(round and T.CIRCLE or T.SOLID)
     t:SetSize(w * bh, h * bh)
-    t:SetPoint("CENTER", sf, "CENTER", (x or 0) * bh, S.screen(at) * uiH)
+    t:SetPoint("CENTER", sf, "CENTER", side * stageW + (x or 0) * bh, S.screen(at) * stageH)
     T.gradient(t, "VERTICAL", { 0.10, 0.12, 0.16, 1 }, { 0.22, 0.25, 0.31, 1 })
   end
   part(0.13, 0.13, 0.91, 0, true)

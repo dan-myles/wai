@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.74 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory now floats: a large stage above your action bars whose dark edges fade into
+  the world instead of a black screen. Drag it by its header (or place it in edit mode).
+- It opens on your whole character, head to feet.
+- Reputation, Skills and Honor are the armory's own pages now, with your character standing to one
+  side. Reputation: each faction with a crest in its standing's colour and a track of the eight
+  standings filled to where you are; click one to watch it, click a group's title to fold it.
+  Skills: a card per group with a bar per skill. Honor: your season rank's badge, progress to the
+  next rank and the season, with your kills.
+- The pet tab shows your pet's portrait, what it eats and its free training points.
+- The piece-of-gear card shows the gear window's gains as they are now (later gear in blue).
+
 ## 0.9.4-nightly.73 (2026-12-03)
 
 `/reload` is enough.

@@ -17,6 +17,8 @@ local PI = math.pi
 
 -- The actor's yaw that faces the camera, and the camera's (it sits on +X looking back down -X).
 local FACE, CAMERA = 0, PI
+-- The scene's field of view is horizontal: seen in game (nightly.68), framing by it as a vertical one
+-- came out closer by almost exactly the stage's aspect ratio.
 local FOV = 0.6
 local SPIN = 0.32 -- radians a second
 S.FOV = FOV
@@ -25,8 +27,10 @@ S.FOV = FOV
 -- model's height fills the screen, turn: radians from facing you (positive turns its left side to
 -- you), pitch: the camera looking down. spin: turn slowly once there. weapon: draw it.
 S.VIEWS = {
-    full = { at = 0.5, span = 1.42, turn = 0.38, lift = -0.03 },
+    full = { at = 0.5, span = 1.36, turn = 0.38, lift = -0.035 },
     pet = { at = 0.5, span = 1.9, turn = 0.75, lift = -0.06 },
+    -- Beside a page (reputation, skills, honor): the whole character, a third of the way in from the left.
+    aside = { at = 0.5, span = 1.5, turn = 0.55, lift = -0.02, side = -0.3 },
     Head = { at = 0.9, span = 0.3, turn = 0.3, spin = true },
     Neck = { at = 0.79, span = 0.3, turn = 0.15 },
     Shoulder = { at = 0.8, span = 0.44, turn = 0.8, spin = true },
@@ -49,8 +53,8 @@ S.VIEWS = {
     Ammo = { at = 0.62, span = 1.02, turn = 0.85, weapon = 18 },
 }
 
-local cur = { at = 0.5, span = 1.42, turn = 0.38, pitch = 0.03, lift = -0.03, zoom = 1 }
-local goal = { at = 0.5, span = 1.42, turn = 0.38, pitch = 0.03, lift = -0.03, zoom = 1 }
+local cur = { at = 0.5, span = 1.36, turn = 0.38, pitch = 0.03, lift = -0.035, zoom = 1, side = 0 }
+local goal = { at = 0.5, span = 1.36, turn = 0.38, pitch = 0.03, lift = -0.035, zoom = 1, side = 0 }
 S.cur, S.goal = cur, goal
 S.offset, S.offsetGoal = 0, 0 -- extra turn from dragging and spinning
 S.h, S.z0, S.cx, S.cy = 2, 0, 0, 0 -- the model's bounding box (a human's until it loads)
@@ -228,7 +232,7 @@ function S.focus(slot, instant)
     local v = S.VIEWS[slot or (S.unit == "pet" and "pet" or "full")] or S.VIEWS.full
     S.slot = slot
     goal.at, goal.span, goal.turn = v.at, v.span, v.turn
-    goal.pitch, goal.lift, goal.zoom = v.pitch or 0.03, v.lift or 0, 1
+    goal.pitch, goal.lift, goal.zoom, goal.side = v.pitch or 0.03, v.lift or 0, 1, v.side or 0
     S.spin = v.spin and true or false
     S.spinAfter = 0.55
     S.dragged = false
@@ -269,22 +273,32 @@ end
 
 local function approach(a, b, k) return a + (b - a) * k end
 
--- Where a height on the model lands on screen: fraction of the screen's height from its middle (up
--- is positive), and the model's height as a fraction of the screen's. The backdrop's light and floor
--- follow the model with these.
+-- Where a height on the model lands on the stage: fraction of the stage's height from its middle (up
+-- is positive), the model's height as a fraction of the stage's, and its centre across (a fraction of
+-- the stage's width from the middle). The backdrop's light and floor follow the model with these.
 function S.screen(frac)
     local span = S.h * cur.span * cur.zoom
     local tz = S.z0 + S.h * cur.at - cur.lift * span
-    return ((S.z0 + S.h * frac) - tz) / span, S.h / span
+    return ((S.z0 + S.h * frac) - tz) / span, S.h / span, cur.side
+end
+
+local function aspect()
+    local w, h = A.plain(S.frame:GetWidth()), A.plain(S.frame:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 16 / 9 end
+    return w / h
 end
 
 local function apply()
     if S.kind == "scene" then
         local span = S.h * cur.span * cur.zoom
-        local dist = span * 0.5 / math.tan(FOV * 0.5)
+        local ratio = aspect()
+        local dist = span * ratio * 0.5 / math.tan(FOV * 0.5)
         local tz = S.z0 + S.h * cur.at - cur.lift * span
         local p = cur.pitch
-        method(S.frame, "SetCameraPosition", S.cx + math.cos(p) * dist, S.cy, tz + math.sin(p) * dist)
+        -- Sideways: the camera's right is +Y (it looks down -X with Z up), so moving it right by a
+        -- fraction of the visible width moves the model left by as much.
+        local y = S.cy - cur.side * span * ratio
+        method(S.frame, "SetCameraPosition", S.cx + math.cos(p) * dist, y, tz + math.sin(p) * dist)
         method(S.frame, "SetCameraOrientationByYawPitchRoll", CAMERA, p, 0)
         method(S.actor, "SetYaw", FACE + cur.turn + S.offset)
     elseif S.frame then

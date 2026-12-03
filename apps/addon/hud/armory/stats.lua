@@ -225,30 +225,43 @@ function St.petCard(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:SetWidth(A.PANEL_W)
     E.panel(f, "transparent", alpha(C.goldDim, 0.55))
-    f.title = E.text(f, "display", 20, C.gold)
-    f.title:SetPoint("TOPLEFT", 14, -14)
-    f.title:SetWidth(A.PANEL_W - 28)
+    f.portrait = T.portrait(f, 46, function(tex) tex:SetTexture(134400) end)
+    f.portrait:SetPoint("TOPLEFT", 14, -14)
+    f.title = E.text(f, "display", 18, C.gold)
+    f.title:SetPoint("TOPLEFT", f.portrait, "TOPRIGHT", 12, -4)
+    f.title:SetWidth(A.PANEL_W - 86)
     f.info = E.text(f, "regular", 12, C.muted)
-    f.info:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+    f.info:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
+    f.rule = T.fadedLine(f, alpha(C.goldDim, 0.6))
+    f.rule:SetPoint("TOPLEFT", 10, -72)
+    f.rule:SetPoint("TOPRIGHT", -10, -72)
     f.mood = T.dot(f, 8, GREEN)
-    f.mood:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 0, -9)
+    f.mood:SetPoint("TOPLEFT", 14, -86)
     f.moodText = E.text(f, "regular", 12, C.text)
-    f.moodText:SetPoint("LEFT", f.mood, "RIGHT", 6, 0)
+    f.moodText:SetPoint("LEFT", f.mood, "RIGHT", 7, 0)
     f.loyalty = E.text(f, "regular", 12, C.muted)
-    f.loyalty:SetPoint("TOPLEFT", f.mood, "BOTTOMLEFT", 0, -8)
+    f.loyalty:SetPoint("TOPLEFT", 14, -104)
+    f.loyalty:SetWidth(A.PANEL_W - 28)
+    f.diet = E.text(f, "regular", 12, C.muted)
+    f.diet:SetPoint("TOPLEFT", 14, -122)
+    f.diet:SetWidth(A.PANEL_W - 28)
+    f.training = E.text(f, "regular", 12, C.muted)
+    f.training:SetPoint("TOPLEFT", 14, -140)
     f.xp = E.bar(f, { color = C.goldSoft, sheen = false })
     f.xp:SetHeight(4)
-    f.xp:SetPoint("TOPLEFT", f.loyalty, "BOTTOMLEFT", 0, -10)
+    f.xp:SetPoint("TOPLEFT", 14, -164)
     f.xp:SetPoint("RIGHT", -14, 0)
     f.xpText = E.text(f, "regular", 11, C.muted)
-    f.xpText:SetPoint("TOPLEFT", f.xp, "BOTTOMLEFT", 0, -5)
-    f:SetHeight(150)
+    f.xpText:SetPoint("TOPLEFT", f.xp, "BOTTOMLEFT", 0, -6)
+    f:SetHeight(196)
     return f
 end
 
 function St.fillPet(f)
     local name = plain(call(UnitName, "pet"))
     f.title:SetText(name or "Your pet")
+    local icon = plain(call(GetPetIcon))
+    if icon then f.portrait.art:SetTexture(icon) end
     local level = n(call(UnitLevel, "pet"))
     local family = plain(call(UnitCreatureFamily, "pet"))
     local info = (level and ("Level " .. level) or "") .. (family and (" " .. family) or "")
@@ -260,6 +273,14 @@ function St.fillPet(f)
     if h then E.paint(f.mood, h[2]) end
     local loyalty = plain(call(GetPetLoyalty))
     f.loyalty:SetText(type(loyalty) == "string" and loyalty or "")
+    -- What it eats (GetPetFoodTypes returns each type).
+    local foods = { call(GetPetFoodTypes) }
+    local eats = {}
+    for _, food in ipairs(foods) do if type(plain(food)) == "string" then eats[#eats + 1] = food end end
+    f.diet:SetText(#eats > 0 and ("Eats " .. table.concat(eats, ", "):lower()) or "")
+    local total, spent = call(GetPetTrainingPoints)
+    total, spent = n(total), n(spent)
+    f.training:SetText(total and (("%d training points free"):format(math.max(0, total - (spent or 0)))) or "")
     local cur, max = call(GetPetExperience)
     cur, max = n(cur), n(max)
     if cur and max and max > 0 then
@@ -369,4 +390,674 @@ function St.float(t)
             f:SetPoint(r[1], r[2], r[3], r[4], r[5] + math.sin(t * 0.55 + i * 1.7) * 2.5)
         end
     end
+end
+
+-- Pages ------------------------------------------------------------------------------------------------
+-- The armory's own pages for the Reputation, Skills and Honor tabs. The character steps to the left
+-- third of the stage (scene.lua's "aside" view) and the page fills the rest, in the stage's own
+-- language: no boxes round rows, gold caps over faded rules, slate cards for groups.
+--
+-- Reputation: factions by group, each a crest (a ring in its standing colour round the faction's
+-- initial), the name, its standing, and a tier track (eight marks, one per standing, filled to where
+-- you are). Click a faction to watch it on the experience bar; a group's title folds it.
+-- Skills: a card per group (professions, weapons, armour, languages) with a bar per skill.
+-- Honor: Forever's season rank (C_MajorFactions, faction 2800) with the rank's badge, progress to the
+-- next rank and the season, beside cards for the season and kills.
+-- Data comes from the client calls Forever's own pages make (Camelot ReputationFrame, SkillsFrame,
+-- PVPRankFrame), each guarded. The only things a click changes are the player's own: which faction
+-- is watched, and which groups are folded.
+-- They live in this file (not their own) so they arrived with a /reload, not a client restart.
+
+do
+local guard = ns.core.guard
+local Pg = {}
+A.pages = Pg
+
+local function n(v) v = plain(v); return type(v) == "number" and v or nil end
+local function big(v)
+    v = n(v)
+    if not v then return "–" end
+    local s = tostring(math.floor(v + 0.5))
+    while true do
+        local r, k = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+        s = r
+        if k == 0 then break end
+    end
+    return s
+end
+Pg.big = big
+
+-- A scrolling area: rows go in `content`; the wheel moves it.
+local function scroller(parent)
+    local clip = CreateFrame("Frame", nil, parent)
+    if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+    clip:EnableMouseWheel(true)
+    local content = CreateFrame("Frame", nil, clip)
+    content:SetPoint("TOPLEFT")
+    content:SetPoint("TOPRIGHT")
+    content:SetHeight(1)
+    clip.content, clip.offset, clip.total = content, 0, 0
+    function clip:Scroll(to)
+        local h = plain(self:GetHeight()) or 0
+        self.offset = math.max(0, math.min(to, math.max(0, self.total - h)))
+        content:ClearAllPoints()
+        content:SetPoint("TOPLEFT", 0, self.offset)
+        content:SetPoint("TOPRIGHT", 0, self.offset)
+        if self.more then self.more:SetShown(self.offset + h < self.total - 4) end
+    end
+    function clip:SetTotal(total)
+        self.total = total
+        content:SetHeight(math.max(1, total))
+        self:Scroll(self.offset)
+    end
+    clip:SetScript("OnMouseWheel", guard(function(self, delta) self:Scroll(self.offset - delta * 60) end))
+    -- A faded foot when there's more below.
+    clip.more = T.solid(parent, "OVERLAY", C.clear)
+    clip.more:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+    clip.more:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+    clip.more:SetHeight(36)
+    T.gradient(clip.more, "VERTICAL", alpha(T.hex("05070A"), 0.9), alpha(T.hex("05070A"), 0))
+    clip.more:Hide()
+    return clip
+end
+
+-- A page's body: the page's own size (set by Pg.layout) under its title.
+function Pg.bodySize(f)
+    local w, h = plain(f:GetWidth()) or 0, plain(f:GetHeight()) or 0
+    return w > 0 and w or 900, (h > 50 and h - 50) or 560
+end
+
+-- A page: a title, a line under it, and its body.
+local function page(parent, title, line)
+    local f = CreateFrame("Frame", nil, parent)
+    f:Hide()
+    f.heading = E.text(f, "display", 20, C.gold)
+    f.heading:SetPoint("TOPLEFT", 0, 0)
+    f.heading:SetText(title)
+    f.line = E.text(f, "regular", 12, C.muted)
+    f.line:SetPoint("TOPLEFT", f.heading, "BOTTOMLEFT", 0, -6)
+    f.line:SetText(line)
+    f.body = CreateFrame("Frame", nil, f)
+    f.body:SetPoint("TOPLEFT", 0, -50)
+    f.body:SetPoint("BOTTOMRIGHT")
+    return f
+end
+
+local function caps(parent, size)
+    return E.text(parent, "display", size or 10, C.goldDim)
+end
+
+-- Reputation ------------------------------------------------------------------------------------------------
+
+local STANDING = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+local STANDING_COLOR = {
+    T.hex("CC2222"), T.hex("FF3A3A"), T.hex("EE6622"), T.hex("E3C64B"),
+    T.hex("4FBF4A"), T.hex("33C9A0"), T.hex("3FA0FF"), T.hex("B266FF"),
+}
+Pg.STANDING_COLOR = STANDING_COLOR
+
+local function standingName(r)
+    return _G["FACTION_STANDING_LABEL" .. tostring(r)] or STANDING[r] or ""
+end
+
+-- Every line of the faction list: { header = true, name, index, collapsed } or a faction.
+function Pg.factions()
+    local out = {}
+    local R = C_Reputation
+    local count = n(call(R and R.GetNumFactions)) or n(call(GetNumFactions)) or 0
+    for i = 1, count do
+        local d = R and R.GetFactionDataByIndex and call(R.GetFactionDataByIndex, i)
+        if type(d) ~= "table" and GetFactionInfo then
+            local name, desc, standing, bottom, top, earned, war, _, header, collapsed, hasRep, watched, child, id = call(GetFactionInfo, i)
+            if name then
+                d = { name = name, description = desc, reaction = standing, currentReactionThreshold = bottom,
+                    nextReactionThreshold = top, currentStanding = earned, atWarWith = war, isHeader = header,
+                    isCollapsed = collapsed, isHeaderWithRep = hasRep, isWatched = watched, isChild = child, factionID = id }
+            end
+        end
+        if type(d) == "table" and plain(d.name) then
+            local e = { index = i, name = plain(d.name), description = plain(d.description), watched = plain(d.isWatched) == true,
+                war = plain(d.atWarWith) == true, collapsed = plain(d.isCollapsed) == true, child = plain(d.isChild) == true }
+            if plain(d.isHeader) == true and plain(d.isHeaderWithRep) ~= true then
+                e.header = true
+            else
+                e.reaction = n(d.reaction) or 4
+                local lo, hi, at = n(d.currentReactionThreshold) or 0, n(d.nextReactionThreshold) or 0, n(d.currentStanding) or 0
+                e.cur, e.max = math.max(0, at - lo), math.max(0, hi - lo)
+                e.groupHeader = plain(d.isHeader) == true
+            end
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+local ROW_H, HEAD_H = 50, 34
+
+local function crest(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(36, 36)
+    f.disc = T.dot(f, 34, C.inset, "BACKGROUND")
+    f.disc:SetPoint("CENTER")
+    f.ring = f:CreateTexture(nil, "BORDER")
+    f.ring:SetTexture(T.RING)
+    f.ring:SetAllPoints()
+    f.glow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    f.glow:SetTexture(A.MEDIA .. "glow.tga")
+    f.glow:SetSize(64, 64)
+    f.glow:SetPoint("CENTER")
+    f.letter = E.text(f, "display", 16, C.text)
+    f.letter:SetPoint("CENTER", 0, 1)
+    f.letter:SetJustifyH("CENTER")
+    return f
+end
+
+local function factionRow(parent)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetHeight(ROW_H)
+    r:RegisterForClicks("LeftButtonUp")
+    r.wash = T.solid(r, "BACKGROUND", C.clear, -6)
+    r.wash:SetAllPoints()
+    T.gradient(r.wash, "HORIZONTAL", alpha(C.gold, 0.08), alpha(C.gold, 0))
+    r.wash:Hide()
+    r.mark = T.solid(r, "ARTWORK", C.goldSoft)
+    r.mark:SetWidth(2)
+    r.mark:SetPoint("TOPLEFT", 0, -8)
+    r.mark:SetPoint("BOTTOMLEFT", 0, 8)
+    r.crest = crest(r)
+    r.crest:SetPoint("LEFT", 8, 0)
+    r.label = E.text(r, "display", 13, C.text)
+    r.label:SetPoint("TOPLEFT", 54, -9)
+    r.label:SetPoint("RIGHT", -110, 0)
+    r.standing = E.text(r, "display", 12, C.text)
+    r.standing:SetPoint("TOPRIGHT", -6, -9)
+    r.standing:SetJustifyH("RIGHT")
+    r.ticks = {}
+    for i = 1, 8 do
+        r.ticks[i] = { back = T.solid(r, "ARTWORK", alpha(C.line, 1)), fill = T.solid(r, "OVERLAY", C.text) }
+    end
+    r.numbers = E.text(r, "regular", 11, C.muted)
+    r.numbers:SetPoint("BOTTOMRIGHT", -6, 9)
+    r.numbers:SetJustifyH("RIGHT")
+    r:SetScript("OnEnter", guard(function(self)
+        self.wash:Show()
+        local e = self.faction
+        if not e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(e.name, 1, 0.82, 0)
+        if e.description and e.description ~= "" then GameTooltip:AddLine(e.description, C.text[1], C.text[2], C.text[3], true) end
+        GameTooltip:AddLine(e.watched and "Click to stop watching it." or "Click to watch it on your experience bar.", C.muted[1], C.muted[2], C.muted[3])
+        GameTooltip:Show()
+    end))
+    r:SetScript("OnLeave", guard(function(self)
+        self.wash:Hide()
+        GameTooltip:Hide()
+    end))
+    r:SetScript("OnClick", guard(function(self)
+        local e = self.faction
+        if not e then return end
+        -- The player's own choice of watched faction, as Blizzard's checkbox sets it.
+        local R = C_Reputation
+        if R and R.SetWatchedFactionByIndex then
+            call(R.SetWatchedFactionByIndex, e.watched and 0 or e.index)
+        elseif SetWatchedFactionIndex then
+            call(SetWatchedFactionIndex, e.watched and 0 or e.index)
+        end
+        A.soon("rep", Pg.rep.refresh)
+    end))
+    return r
+end
+
+local function paintFaction(r, e, width)
+    r.faction = e
+    local c = STANDING_COLOR[e.reaction] or C.text
+    r.crest.ring:SetVertexColor(c[1], c[2], c[3], 0.95)
+    E.paint(r.crest.glow, alpha(c, 0.22))
+    r.crest.letter:SetText((e.name:match("%a") or "?"):upper())
+    r.crest.letter:SetTextColor(c[1] * 0.4 + 0.6, c[2] * 0.4 + 0.6, c[3] * 0.4 + 0.6)
+    r.label:SetText(e.name)
+    local nc = e.war and C.red or e.groupHeader and C.gold or C.text
+    r.label:SetTextColor(nc[1], nc[2], nc[3])
+    r.standing:SetText(e.war and ("At war · " .. standingName(e.reaction)) or standingName(e.reaction))
+    r.standing:SetTextColor(c[1], c[2], c[3])
+    r.mark:SetShown(e.watched)
+    -- The tier track: one mark per standing, full up to yours, yours filled as far as you've come.
+    local left, gap = 54, 3
+    local w = (width - left - 110 - gap * 7) / 8
+    local frac = e.max > 0 and math.min(1, e.cur / e.max) or 1
+    for i, t in ipairs(r.ticks) do
+        t.back:ClearAllPoints()
+        t.back:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", left + (i - 1) * (w + gap), 12)
+        t.back:SetSize(w, 4)
+        local f = i < e.reaction and 1 or i == e.reaction and frac or 0
+        t.fill:ClearAllPoints()
+        t.fill:SetPoint("TOPLEFT", t.back, "TOPLEFT")
+        t.fill:SetSize(math.max(0.01, w * f), 4)
+        t.fill:SetShown(f > 0)
+        local tc = i == e.reaction and c or alpha(STANDING_COLOR[i], 0.55)
+        t.fill:SetVertexColor(tc[1], tc[2], tc[3], tc[4] or 1)
+    end
+    r.numbers:SetText(e.max > 0 and (big(e.cur) .. " / " .. big(e.max)) or "")
+end
+
+local function headerRow(parent)
+    local h = CreateFrame("Button", nil, parent)
+    h:SetHeight(HEAD_H)
+    h.label = caps(h, 11)
+    h.label:SetPoint("BOTTOMLEFT", 8, 10)
+    h.fold = E.text(h, "display", 14, C.goldSoft)
+    h.fold:SetPoint("BOTTOMRIGHT", -6, 8)
+    h.fold:SetJustifyH("RIGHT")
+    h.rule = T.fadedLine(h, alpha(C.goldDim, 0.6))
+    h.rule:SetPoint("BOTTOMLEFT", 4, 4)
+    h.rule:SetPoint("BOTTOMRIGHT", -4, 4)
+    h:SetScript("OnEnter", function(self) self.label:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
+    h:SetScript("OnLeave", function(self) self.label:SetTextColor(C.goldDim[1], C.goldDim[2], C.goldDim[3]) end)
+    h:SetScript("OnClick", guard(function(self)
+        local e = self.faction
+        local R = C_Reputation
+        if not (e and R) then return end
+        call(e.collapsed and R.ExpandFactionHeader or R.CollapseFactionHeader, e.index)
+        A.soon("rep", Pg.rep.refresh)
+    end))
+    return h
+end
+
+local rep = {}
+Pg.rep = rep
+
+function rep.build(parent)
+    local f = page(parent, "Reputation", "Where you stand with the factions you've met. Click one to watch it on your experience bar.")
+    rep.frame = f
+    rep.scroll = scroller(f.body)
+    rep.scroll:SetAllPoints()
+    rep.rows, rep.heads = {}, {}
+    return f
+end
+
+-- Two columns: groups flow down the first, then the second.
+function rep.refresh()
+    local f = rep.frame
+    if not f then return end
+    local list = Pg.factions()
+    local width, height = Pg.bodySize(f)
+    local colW = (width - 36) / 2
+    local total = 0
+    for _, e in ipairs(list) do total = total + (e.header and HEAD_H or ROW_H) end
+    -- Balanced over two columns (one, if a single group is all there is).
+    local groups = 0
+    for _, e in ipairs(list) do if e.header then groups = groups + 1 end end
+    local split = (groups > 1 or total > height) and total / 2 or math.huge
+    local content = rep.scroll.content
+    local x, y, col, ri, hi, tallest = 0, 0, 1, 0, 0, 0
+    for i, e in ipairs(list) do
+        local h = e.header and HEAD_H or ROW_H
+        -- A group starts the second column when the first is half full (never a lone header at its foot).
+        if col == 1 and y + h > split and (e.header or not list[i - 1] or not list[i - 1].header) then
+            tallest, col, x, y = y, 2, colW + 36, 0
+        end
+        local r
+        if e.header then
+            hi = hi + 1
+            r = rep.heads[hi] or headerRow(content)
+            rep.heads[hi] = r
+            r.faction = e
+            r.label:SetText(e.name:upper())
+            r.fold:SetText(e.collapsed and "+" or "–")
+        else
+            ri = ri + 1
+            r = rep.rows[ri] or factionRow(content)
+            rep.rows[ri] = r
+            paintFaction(r, e, colW)
+        end
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", content, "TOPLEFT", x + (e.child and 12 or 0), -y)
+        r:SetWidth(colW - (e.child and 12 or 0))
+        r:Show()
+        y = y + h
+    end
+    for i = ri + 1, #rep.rows do rep.rows[i]:Hide() end
+    for i = hi + 1, #rep.heads do rep.heads[i]:Hide() end
+    rep.scroll:SetTotal(math.max(tallest, y))
+    f.empty = f.empty or E.text(f.body, "regular", 13, C.muted)
+    f.empty:SetPoint("TOPLEFT", 0, -8)
+    f.empty:SetText(#list == 0 and "You haven't met any factions yet." or "")
+end
+
+-- Skills -------------------------------------------------------------------------------------------------------
+
+-- Skill categories (skillLineCategoryID) the page hides, as Forever's own does: class skills.
+local HIDDEN = { [7] = true }
+-- Bars by kind: professions gold, the rest quiet.
+local PROFESSION = { [9] = true, [11] = true }
+
+function Pg.skills()
+    local S = C_SkillInfo
+    local count = n(call(S and S.GetNumSkillLines)) or n(call(GetNumSkillLines)) or 0
+    local groups, group = {}, nil
+    for i = 1, count do
+        local d = S and S.GetSkillLineInfo and call(S.GetSkillLineInfo, i)
+        if type(d) ~= "table" and GetSkillLineInfo then
+            local name, header, expanded, rank, temp, mod, max = call(GetSkillLineInfo, i)
+            if name then d = { name = name, isHeader = header, isCollapsed = not expanded, rank = rank, tempPoints = temp, modifier = mod, maxRank = max } end
+        end
+        if type(d) == "table" and plain(d.name) then
+            if plain(d.isHeader) == true then
+                group = nil
+                if not HIDDEN[n(d.skillID) or -1] then
+                    group = { name = plain(d.name), index = i, collapsed = plain(d.isCollapsed) == true, skills = {} }
+                    groups[#groups + 1] = group
+                end
+            elseif group and not HIDDEN[n(d.skillLineCategoryID) or -1] then
+                group.kind = n(d.skillLineCategoryID)
+                group.skills[#group.skills + 1] = { name = plain(d.name), rank = n(d.rank) or 0, max = n(d.maxRank) or 0,
+                    mod = n(d.modifier) or 0, description = plain(d.description) }
+            end
+        end
+    end
+    return groups
+end
+
+local skills = {}
+Pg.skills_ = skills
+
+local function skillCard(parent)
+    local f = St.panel(parent, "skills")
+    f.rowsUsed = {}
+    f.head = CreateFrame("Button", nil, f)
+    f.head:SetPoint("TOPLEFT")
+    f.head:SetPoint("TOPRIGHT")
+    f.head:SetHeight(30)
+    f.head:SetScript("OnClick", guard(function()
+        local g = f.group
+        local S = C_SkillInfo
+        if not (g and S) then return end
+        call(g.collapsed and S.ExpandSkillHeader or S.CollapseSkillHeader, g.index)
+        A.soon("skills", skills.refresh)
+    end))
+    f.fold = E.text(f, "display", 13, C.goldSoft)
+    f.fold:SetPoint("TOPRIGHT", -14, -10)
+    f.fold:SetJustifyH("RIGHT")
+    return f
+end
+
+local function skillRow(f, i)
+    local r = f.rowsUsed[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, f)
+    r:SetHeight(30)
+    r:EnableMouse(true)
+    r.label = E.text(r, "regular", 12, C.text)
+    r.label:SetPoint("TOPLEFT", 0, -2)
+    r.value = E.text(r, "display", 12, C.text)
+    r.value:SetPoint("TOPRIGHT", 0, -1)
+    r.value:SetJustifyH("RIGHT")
+    r.track = T.solid(r, "ARTWORK", alpha(C.inset, 0.95))
+    r.track:SetPoint("TOPLEFT", 0, -19)
+    r.track:SetPoint("TOPRIGHT", 0, -19)
+    r.track:SetHeight(4)
+    r.fill = T.solid(r, "OVERLAY", C.goldSoft)
+    r.fill:SetPoint("TOPLEFT", r.track, "TOPLEFT")
+    r.fill:SetHeight(4)
+    r:SetScript("OnEnter", function(self)
+        if self.skill and self.skill.description and self.skill.description ~= "" then
+            T.tooltip(self, self.skill.name, self.skill.description)
+        end
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.rowsUsed[i] = r
+    return r
+end
+
+local function fillCard(f, g, width)
+    f.group = g
+    f:SetWidth(width)
+    f.title:SetText(g.name:upper())
+    f.fold:SetText(g.collapsed and "+" or "–")
+    local y = 38
+    local bar = PROFESSION[g.kind or -1] and C.goldSoft or T.hex("8C9AAE")
+    for i, s in ipairs(g.skills) do
+        local r = skillRow(f, i)
+        r.skill = s
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 14, -y)
+        r:SetPoint("RIGHT", -14, 0)
+        r.label:SetText(s.name)
+        local graded = s.max > 1
+        r.track:SetShown(graded)
+        r.fill:SetShown(graded and s.rank > 0)
+        if graded then
+            local mod = s.mod ~= 0 and ((s.mod > 0 and " |cff1eff00+" or " |cffff5a5a") .. s.mod .. "|r") or ""
+            r.value:SetText(s.rank .. mod .. " / " .. s.max)
+            r.fill:SetWidth(math.max(0.01, (width - 28) * math.min(1, s.rank / s.max)))
+            r.fill:SetVertexColor(bar[1], bar[2], bar[3], 1)
+            r:SetHeight(30)
+            y = y + 30
+        else
+            r.value:SetText("")
+            r:SetHeight(20)
+            y = y + 20
+        end
+        r:Show()
+    end
+    for i = #g.skills + 1, #f.rowsUsed do f.rowsUsed[i]:Hide() end
+    if g.collapsed then
+        f.note = f.note or E.text(f, "regular", 11, C.subtle)
+        f.note:SetPoint("TOPLEFT", 14, -36)
+        f.note:SetText("Folded · click the title to open")
+        f.note:Show()
+        y = y + 18
+    elseif f.note then
+        f.note:Hide()
+    end
+    f:SetHeight(y + 8)
+end
+
+function skills.build(parent)
+    local f = page(parent, "Skills", "Your professions, weapons, armour and languages.")
+    skills.frame = f
+    skills.scroll = scroller(f.body)
+    skills.scroll:SetAllPoints()
+    skills.cards = {}
+    return f
+end
+
+-- Cards in two columns, each into the shorter one.
+function skills.refresh()
+    local f = skills.frame
+    if not f then return end
+    local groups = Pg.skills()
+    local width = Pg.bodySize(f)
+    local gap = 20
+    local colW = (width - gap) / 2
+    local heights = { 0, 0 }
+    local content = skills.scroll.content
+    for i, g in ipairs(groups) do
+        local card = skills.cards[i] or skillCard(content)
+        skills.cards[i] = card
+        fillCard(card, g, colW)
+        local col = heights[1] <= heights[2] and 1 or 2
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", content, "TOPLEFT", (col - 1) * (colW + gap), -heights[col])
+        card:Show()
+        heights[col] = heights[col] + card:GetHeight() + 16
+    end
+    for i = #groups + 1, #skills.cards do skills.cards[i]:Hide() end
+    skills.scroll:SetTotal(math.max(heights[1], heights[2]))
+end
+
+-- Honor ----------------------------------------------------------------------------------------------------------
+
+local PVP_FACTION = 2800
+
+function Pg.honor()
+    local info = call(C_MajorFactions and C_MajorFactions.GetMajorFactionProgressionInfo, PVP_FACTION)
+    local h = { faction = plain(call(UnitFactionGroup, "player")) }
+    if type(info) == "table" then
+        h.rank = n(info.renownLevel) or 0
+        h.points, h.next = n(info.renownReputationEarned) or 0, n(info.renownLevelThreshold) or 0
+        h.max, h.weekCap = n(info.maxLevel), n(info.currentWeekProgressiveMaxLevel)
+    else
+        local rank = n(call(UnitPVPRank, "player"))
+        h.rank = rank and rank >= 5 and rank - 4 or 0
+    end
+    h.season = n(call(GetCurrentArenaSeason))
+    h.left = n(call(C_SeasonInfo and C_SeasonInfo.GetTimeUntilCurrentPVPSeasonEnd))
+    local hk, dk, highest = call(GetPVPLifetimeStats)
+    h.hk, h.dk, h.highest = n(hk), n(dk), n(highest)
+    local todayHK, todayHonor = call(GetPVPSessionStats)
+    h.todayHK, h.todayHonor = n(todayHK), n(todayHonor)
+    return h
+end
+
+-- "Sergeant": the rank's title for the player's faction and sex, as Forever's page names it.
+function Pg.rankTitle(rank)
+    if not rank or rank <= 0 then return _G.PVP_RANK_0_NAME or "Unranked" end
+    local base = Enum and Enum.PvPRanks and Enum.PvPRanks.Rank_1
+    local faction = plain(call(UnitFactionGroup, "player")) == "Alliance" and 1 or 0
+    if base and GetText then
+        local t = plain(call(GetText, "PVP_RANK_" .. tostring(base + rank - 1) .. "_" .. faction, plain(call(UnitSex, "player"))))
+        if type(t) == "string" and t ~= "" then return t end
+    end
+    return "Rank " .. rank
+end
+
+local function days(sec)
+    if not sec or sec <= 0 then return nil end
+    local d = math.floor(sec / 86400)
+    if d >= 1 then return d == 1 and "1 day left" or (d .. " days left") end
+    local h = math.max(1, math.floor(sec / 3600))
+    return h == 1 and "1 hour left" or (h .. " hours left")
+end
+
+local honor = {}
+Pg.honor_ = honor
+
+function honor.build(parent)
+    local f = page(parent, "Honor", "Your rank this season, and what it takes to climb.")
+    honor.frame = f
+    local hero = CreateFrame("Frame", nil, f.body)
+    hero:SetPoint("TOPLEFT", 0, -10)
+    hero:SetSize(360, 360)
+    honor.hero = hero
+    hero.glow = hero:CreateTexture(nil, "BACKGROUND", nil, -8)
+    hero.glow:SetTexture(A.MEDIA .. "glow.tga")
+    hero.glow:SetSize(260, 260)
+    hero.glow:SetPoint("TOP", 0, 50)
+    hero.ring = hero:CreateTexture(nil, "BORDER")
+    hero.ring:SetTexture(T.RING)
+    hero.ring:SetSize(150, 150)
+    hero.ring:SetPoint("TOP", 0, -6)
+    E.paint(hero.ring, alpha(C.goldSoft, 0.9))
+    hero.disc = T.dot(hero, 146, C.inset, "BACKGROUND")
+    hero.disc:SetPoint("CENTER", hero.ring, "CENTER")
+    hero.badge = hero:CreateTexture(nil, "ARTWORK")
+    hero.badge:SetSize(110, 110)
+    hero.badge:SetPoint("CENTER", hero.ring, "CENTER")
+    hero.rank = E.text(hero, "display", 24, C.gold)
+    hero.rank:SetPoint("TOP", hero.ring, "BOTTOM", 0, -16)
+    hero.rank:SetJustifyH("CENTER")
+    hero.sub = E.text(hero, "regular", 12, C.muted)
+    hero.sub:SetPoint("TOP", hero.rank, "BOTTOM", 0, -6)
+    hero.sub:SetJustifyH("CENTER")
+    hero.bar = E.bar(hero, { color = C.goldSoft, sheen = false })
+    hero.bar:SetSize(260, 6)
+    hero.bar:SetPoint("TOP", hero.sub, "BOTTOM", 0, -16)
+    hero.progress = E.text(hero, "display", 12, C.text)
+    hero.progress:SetPoint("TOP", hero.bar, "BOTTOM", 0, -8)
+    hero.progress:SetJustifyH("CENTER")
+    hero.season = E.text(hero, "regular", 12, C.muted)
+    hero.season:SetPoint("TOP", hero.progress, "BOTTOM", 0, -10)
+    hero.season:SetJustifyH("CENTER")
+    honor.cards = { season = St.panel(f.body, "This season"), kills = St.panel(f.body, "Kills") }
+    honor.cards.season.title:SetText("THIS SEASON")
+    honor.cards.kills.title:SetText("KILLS")
+    honor.cards.season:SetPoint("TOPLEFT", hero, "TOPRIGHT", 30, -10)
+    honor.cards.kills:SetPoint("TOPLEFT", honor.cards.season, "BOTTOMLEFT", 0, -16)
+    for _, c in pairs(honor.cards) do c:SetWidth(300) end
+    return f
+end
+
+local function badge(tex, h)
+    local atlas = h.rank > 0 and ("UI-Character-Info-Honor-Icon-" .. h.rank)
+        or ("UI-Character-Info-Honor-Icon-" .. (h.faction == "Horde" and "Horde" or "Alliance"))
+    -- Forever's rank badges (and the faction's, unranked); the honor icon where the atlas is missing.
+    local known = C_Texture and C_Texture.GetAtlasInfo and call(C_Texture.GetAtlasInfo, atlas)
+    if known and tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas) then return end
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tex:SetTexture(h.faction == "Horde" and "Interface\\ICONS\\INV_SideTab_Honor_Horde_c60" or "Interface\\ICONS\\INV_SideTab_Honor_Alliance_c60")
+end
+
+function honor.refresh()
+    local hero = honor.hero
+    if not hero then return end
+    local h = Pg.honor()
+    badge(hero.badge, h)
+    E.paint(hero.glow, alpha(h.faction == "Horde" and T.hex("D8432F") or T.hex("4A86E8"), 0.25))
+    hero.rank:SetText(Pg.rankTitle(h.rank))
+    hero.sub:SetText(h.rank > 0 and ("Rank " .. h.rank .. (h.max and (" of " .. h.max) or "")) or "Win battlegrounds and fight the other faction to rank up")
+    local next = h.next or 0
+    hero.bar:SetShown(next > 0)
+    hero.progress:SetShown(next > 0)
+    if next > 0 then
+        hero.bar:SetMinMaxValues(0, next)
+        hero.bar:SetValue(math.min(h.points or 0, next))
+        hero.progress:SetText(big(h.points) .. " / " .. big(next) .. " to the next rank")
+    end
+    local season = {}
+    if h.season and h.season > 0 then season[#season + 1] = "Season " .. h.season end
+    if days(h.left) then season[#season + 1] = days(h.left) end
+    hero.season:SetText(table.concat(season, "  ·  "))
+
+    St.fill(honor.cards.season, {
+        { "Rank", h.rank > 0 and tostring(h.rank) or "–" },
+        { "Rank points", big(h.points) },
+        { "Highest rank this week", h.weekCap and tostring(h.weekCap) or "–" },
+        { "Highest rank this season", h.max and tostring(h.max) or "–" },
+    })
+    St.fill(honor.cards.kills, {
+        { "Honourable kills today", big(h.todayHK) },
+        { "Honour today", big(h.todayHonor) },
+        { "Honourable kills", big(h.hk) },
+        { "Dishonourable kills", big(h.dk), (h.dk or 0) > 0 and C.red or nil },
+    })
+end
+
+-- Pages -----------------------------------------------------------------------------------------------------------
+
+Pg.list = { rep = rep, skills = skills, honor = honor }
+
+function Pg.build(parent)
+    for _, p in pairs(Pg.list) do p.build(parent) end
+end
+
+-- Places every page in the stage's right two thirds.
+function Pg.layout(parent, w, h, top, bottom)
+    local left = math.floor(w * 0.37)
+    for _, p in pairs(Pg.list) do
+        local f = p.frame
+        A.place(f, "TOPLEFT", parent, "TOPLEFT", left, -(top + 8))
+        f:SetSize(w - left - A.MARGIN, h - top - bottom - 8)
+    end
+end
+
+-- Shows one page (or none), drifting it in from the right.
+function Pg.show(key)
+    for k, p in pairs(Pg.list) do
+        local f = p.frame
+        if k == key then
+            p.refresh()
+            if not f:IsShown() then A.drift(f, "page", 1, { dx = 30, duration = 0.4, delay = 0.08 }) end
+        elseif f:IsShown() then
+            A.tweens["page:" .. k] = nil
+            f:Hide()
+        end
+    end
+end
+
+function Pg.refresh(key)
+    local p = Pg.list[key]
+    if p and p.frame and p.frame:IsShown() then p.refresh() end
+end
+
 end

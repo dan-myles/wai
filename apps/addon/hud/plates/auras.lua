@@ -206,7 +206,8 @@ function P:PlaceAuras()
     if d then
         d:ClearAllPoints()
         if db.debuffs.position == "below" then
-            d:SetPoint("TOPLEFT", self.health, "BOTTOMLEFT", 0, -(GAP * 2 + db.cast.height))
+            local under = db.cast.target and db.cast.textSize + 1 or 0
+            d:SetPoint("TOPLEFT", self.health, "BOTTOMLEFT", 0, -(GAP * 2 + db.cast.height + under))
         else
             d:SetPoint("BOTTOMLEFT", self.health, "TOPLEFT", 0, db.name.size + GAP * 2)
         end

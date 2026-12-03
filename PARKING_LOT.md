@@ -7,6 +7,10 @@ Ideas we're not working on yet. Each needs a feasibility check first.
   Stockade Hogger, 1033, not Elwynn's, 448). Revisit if a Forever API appears: a `thewowdb` tool
   in `wai mcp` and a second opinion in `verify.ts` before flagging something Wowhead lacks.
 
+- **PvP nameplates, the rest** (docs/HUD.md): healer marks (no specs on Forever and enemy roles are
+  hidden; maybe from casts of known heals, without the combat log), interrupt-ready cast colouring
+  (check whether the player's own interrupt cooldown is readable in combat), icons for key totems
+  (Grounding, Tremor, Poison Cleansing, Earthbind; needs their NPC IDs), BG flag carriers.
 - **wai UI gaps compared with ElvUI** (v0.9.4-nightly.5 shipped the rest):
   - unit frames: party pets and targets, raid pets, tank and assist frames, aura whitelists and aura bars, custom text tags, per-frame fonts
   - action bars: per-bar backdrop, growth direction

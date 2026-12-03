@@ -192,6 +192,7 @@ return {
       local plate = CreateFrame("Frame", "WaiTestNamePlate" .. count, WorldFrame)
       plate.UnitFrame = CreateFrame("Frame", nil, plate, protected and "SecureFrameTemplate" or nil)
       plate.UnitFrame:SetPoint("CENTER")
+      plate:SetFrameStrata("BACKGROUND")
       plate.CanChangeHitTestPoints = function() return true end
       plate.ClearAllHitTestPoints = function(self) self.hitFrame = nil end
       plate.SetAllHitTestPoints = function(self, f) self.hitFrame = f end
@@ -238,6 +239,7 @@ return {
       t.ok(not p1.UnitFrame:IsShown(), "re-hidden when Blizzard shows it again")
       t.eq(W.simplified.nameplate1, false, "plate not simplified")
       t.eq(p1.hitFrame, f1.hit, "hit-test area is ours")
+      t.ok(not f1:IsEventRegistered("UNIT_AURA"), "plates have no aura handler")
       t.ok(f1.unitEvents and f1.unitEvents.UNIT_HEALTH and f1.unitEvents.UNIT_HEALTH[1] == "nameplate1", "unit events registered for its unit")
 
       -- Health and text, all from secret values
@@ -247,7 +249,11 @@ return {
       same(f1.health.barColor, db.colors.hostile, "hostile NPC is red")
       t.eq(f1.label.text, "Thistlefur Avenger", "name")
       t.ok(#W.texts("^Thistlefur Avenger$") == 1, "name visible")
-      t.ok(f1.badge.text:find("35") and f1.badge.text:find("%+"), "level with the elite +: " .. f1.badge.text)
+      t.ok(f1.badge.text:find("35") and not f1.badge.text:find("%+"), "level alone, no +: " .. f1.badge.text)
+      t.ok(f1.mark:IsShown(), "elite marked with art")
+      same(f1.mark.color, C.gold, "a gold marker (diamond where the client has no dragon atlas)")
+      t.ok(math.abs((f1.mark.rotation or 0) - math.pi / 4) < 1e-6, "turned into a diamond")
+      t.eq(select(2, f1.badge:GetPoint(1)), f1.mark, "level right of the marker")
       W.units.nameplate1.health = 700
       W.fire("UNIT_HEALTH", "nameplate1")
       t.eq(reveal(f1.health.value), 700, "health updates on UNIT_HEALTH")
@@ -272,7 +278,19 @@ return {
       local p6 = newPlate()
       add("nameplate6", p6)
       local f6 = M.built[p6]
-      t.ok(f6.badge.text:find("R"), "rare marked: " .. f6.badge.text)
+      t.ok(not f6.badge.text:find("R"), "no R: " .. f6.badge.text)
+      t.ok(f6.mark:IsShown(), "rare marked")
+      same(f6.mark.color, E.T.hex("C7CDD6"), "silver for rares")
+      stub(_G, "C_Texture", { GetAtlasInfo = function(name) return name:find("^nameplates%-icon") and {} or nil end })
+      W.fire("UNIT_CLASSIFICATION_CHANGED", "nameplate1")
+      t.eq(f1.mark.atlas, "nameplates-icon-elite-gold", "the client's gold dragon when it has one")
+      t.eq(f1.mark.rotation, 0, "upright")
+      t.eq(f1.mark.color[1], 1, "untinted")
+      W.units.nameplate1.level = -1
+      W.fire("UNIT_LEVEL", "nameplate1")
+      t.ok(f1.mark:IsShown() and not f1.badge:IsShown(), "a skull instead of ??")
+      W.units.nameplate1.level = 35
+      W.fire("UNIT_LEVEL", "nameplate1")
       same(f6.health.barColor, db.colors.neutral, "neutral NPC is yellow")
 
       -- Target --------------------------------------------------------------------------------------
@@ -286,6 +304,12 @@ return {
       t.eq(f1:GetAlpha(), db.alpha, "others fade")
       same(f2.health.border.edges[1].color, C.goldSoft, "gold border on the target")
       same(f2.label.textColor, C.gold, "target name in gold")
+      t.eq(reveal(f2.hp.text), "100%", "target keeps its percent")
+      t.ok(f2.hv:IsShown(), "and shows its value"); t.eq(tostring(reveal(f2.hv.text)), "900", "its health value left of it")
+      t.ok(not f1.hv:IsShown(), "others no value")
+      t.eq(reveal(f1.hp.text), "41%", "others just the percent")
+      t.eq(f2:GetFrameStrata(), "LOW", "target drawn a stratum above the plates")
+      t.eq(f1:GetFrameStrata(), "BACKGROUND", "others stay")
       t.ok(not f2.arrowL:IsShown(), "arrows off by default")
       t.ok(E.set("plates.target.arrows", true), "arrows on")
       t.ok(f2.arrowL:IsShown() and f2.arrowR:IsShown(), "target arrows")
@@ -298,7 +322,32 @@ return {
       t.eq(f2:GetScale(), db.scale, "old target back to size")
       W.units.target = nil
       W.fire("PLAYER_TARGET_CHANGED")
+      t.eq(f2:GetFrameStrata(), "BACKGROUND", "back down")
       t.ok(not f1.glow:IsShown(), "no glow without a target")
+      t.eq(reveal(f2.hp.text), "100%", "percent only once it isn't the target")
+
+      -- Focus
+      W.units.focus = W.units.nameplate1
+      W.fire("PLAYER_FOCUS_CHANGED")
+      same(f1.health.border.edges[1].color, E.T.hex("8FB8FF"), "focus in pale blue")
+      W.units.focus = nil
+      W.fire("PLAYER_FOCUS_CHANGED")
+      same(f1.health.border.edges[1].color, M.BORDER, "focus cleared")
+
+      -- Cast target
+      W.units.nameplate1target = W.units.player
+      W.units.nameplate1.cast = { name = "Fireball" }
+      W.fire("UNIT_SPELLCAST_START", "nameplate1")
+      t.ok(f1.cast.target:IsShown() and f1.cast.target.text == "YOU", "aimed at you")
+      W.units.nameplate1target = W.units.nameplate3
+      W.fire("UNIT_TARGET", "nameplate1")
+      t.eq(f1.cast.target.text, "Aelindra", "switched to a friend mid-cast")
+      local pal = RAID_CLASS_COLORS.PALADIN
+      same(f1.cast.target.textColor, { pal.r, pal.g, pal.b }, "in class colour")
+      W.units.nameplate1.cast = nil
+      W.fire("UNIT_SPELLCAST_STOP", "nameplate1")
+      t.ok(not f1.cast.target:IsShown(), "gone with the cast")
+      W.units.nameplate1target = nil
       t.eq(f1:GetAlpha(), 1, "full alpha without a target")
       t.eq(f2:GetAlpha(), 1, "full alpha without a target (2)")
       E.set("plates.target.arrows", false)
@@ -343,6 +392,18 @@ return {
       local mage = RAID_CLASS_COLORS.MAGE
       same(f4.health.barColor, { mage.r, mage.g, mage.b }, "enemy player in class colour")
       t.ok(not f4.nameOnly, "enemy players get full plates")
+      t.ok(f4.mark:IsShown() and f4.mark.texture == "Interface\\WorldStateFrame\\Icons-Classes", "class icon on an enemy player")
+
+      -- Pets and totems: smaller, no level
+      stub(W.units, "nameplate9", { name = "Searing Totem", level = 30, health = 5, maxHealth = 5, reaction = 2, canAttack = true, controlled = true, guid = "Creature-0-1-1-1-2523-1" })
+      stub(_G, "UnitPlayerControlled", function(u) return W.units[u] ~= nil and W.units[u].controlled == true end)
+      local p9 = newPlate()
+      add("nameplate9", p9)
+      local f9 = M.built[p9]
+      t.ok(f9.minion, "a minion")
+      t.ok(math.abs(f9:GetScale() - db.scale * db.minionScale) < 1e-6, "drawn smaller")
+      t.ok(not f9.badge:IsShown(), "no level on a totem")
+      remove("nameplate9")
       local baseClass = UnitClass
       stub(_G, "UnitClass", function(u)
         if u == "nameplate4" then return W.secret("Mage"), W.secret("MAGE") end
@@ -578,7 +639,8 @@ return {
       W.units.nameplate1.mark = 8
       W.fire("RAID_TARGET_UPDATE")
       t.ok(f1.raid:IsShown() and f1.raid.index == 8, "skull shown")
-      t.eq(select(2, f1.badge:GetPoint(1)), f1.raid, "level sits right of the icon")
+      t.eq(select(2, f1.mark:GetPoint(1)), f1.raid, "elite marker right of the raid icon")
+      t.eq(select(2, f1.badge:GetPoint(1)), f1.mark, "level after it")
       W.units.nameplate1.mark = nil
       W.fire("RAID_TARGET_UPDATE")
       t.ok(not f1.raid:IsShown(), "icon cleared")

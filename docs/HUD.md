@@ -138,6 +138,56 @@ call is pcall'd and secret-checked.
 - No quest item buttons: secure buttons would make the tracker protected in combat. Items are used
   from the bags.
 
+## Nameplates (hud/plates/)
+
+One wai frame per Blizzard plate (pooled with theirs), refreshed when the plate shows a new unit.
+`plates.lua` options and secret helpers, `filters.lua` colours and curves, `plate.lua` the frame,
+`cast.lua`, `auras.lua`, `manager.lua` (lifecycle, CVars).
+- **Auras never pass through our Lua.** Each plate has two native `AuraContainer`s pointed at its
+  `nameplateN` token: your debuffs (`HARMFUL|PLAYER`) above the name, and a larger row left of the
+  bars with others' `HARMFUL|CROWD_CONTROL` and `HELPFUL|BIG_DEFENSIVE` (gold). The client fills
+  icons, countdown numbers, swipe, stacks and dispel borders from data that is secret in combat;
+  reading it ourselves errors ("secret while tainted"). No `UNIT_AURA` handler at all.
+- Name line: raid icon, then art (a hostile player's class icon, the gold dragon for elites, silver
+  for rares, a skull for bosses; a tinted diamond where the client lacks the atlas; never a "+" or a
+  label), level in difficulty colour, name, and health text at the right. The target's health text
+  has its own mode (`health.targetText`, value and percent by default); value and percent are two
+  strings so neither secret is joined to the other.
+- Hierarchy: the target is larger, glows gold, has a gold name and draws one stratum above the
+  other plates (BACKGROUND/LOW only, never into the HUD); others fade; focus has a pale blue
+  border; pets, totems and guardians are drawn at `minionScale` with no level.
+- Cast bars: spell, time from duration objects, shield, important colour, and who it's aimed at
+  ("YOU" in red), kept current by `UNIT_TARGET`.
+
+### What PvP players want on plates (research)
+
+Studied: Plater's PvP profiles, Tidy/ThreatPlates, BigDebuffs, Gladius and sArena, OmniCC,
+NameplateAuras, and the Classic/TBC PvP setups built on them. What they show, in priority order:
+1. Crowd control, immunities and big defensives on the enemy, large and sorted (BigDebuffs'
+   order: immunity, CC, silence/lockout, root, defensive, offensive), apart from damage debuffs.
+2. Your own DoTs and CC with readable countdowns (OmniCC-style numbers on the icon).
+3. Enemy players by class at a glance: class-coloured bars plus a class icon; healers marked.
+4. Cast bars that say whether you can kick it (shield), whether your interrupt is ready, and who
+   the cast is aimed at; important casts (CC, heals) in a hotter colour.
+5. Pets and totems told apart from players (smaller plates; icons for the totems that matter:
+   Grounding, Tremor, Poison Cleansing, Earthbind).
+6. Target, focus and mouseover emphasis; execute range; friendly plates name-only.
+
+On Forever: 1–2 come from the client's own aura classifications (`CROWD_CONTROL`, `BIG_DEFENSIVE`),
+so there's no spell list to keep up; 3 (class icons), 4 (shield, important, cast target), 5 (minion
+scale) and 6 are in. Not possible or deferred (PARKING_LOT.md): healer marks (no specs, enemy roles
+hidden, combat log closed), interrupt-ready colouring (needs the player's own cooldown in combat),
+"interrupted by" names (combat log), per-totem icons (needs an NPC ID list).
+
+### Cost
+
+Measured headless (`luajit`, the stub; relative numbers, the client's C side not included):
+`Health` 1.5 µs (2.0 µs with value and percent), `Emphasis` 1.0 µs, `Color` 0.2 µs, a target change
+over every plate 1.0 µs per plate, a mouseover tick 0.06 µs per plate, aura changes 0 (no handler).
+Unit events are registered per plate with `RegisterUnitEvent`, so the client only calls the plate
+whose unit changed. The only OnUpdates: a cast bar without duration objects, and one mouseover
+watcher that runs only while a plate is lit.
+
 ## Damage meter (hud/meter/)
 
 wai's own meter over `C_DamageMeter` (the combat log is closed to addons; it's the data behind

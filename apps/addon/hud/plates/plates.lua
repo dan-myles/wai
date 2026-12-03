@@ -16,7 +16,7 @@ local E = ns.E
 local T, C = E.T, E.C
 local hex = T.hex
 
-local HEALTH_TEXT = { { "none", "None" }, { "percent", "Percent" }, { "current", "Current" }, { "both", "Both" } }
+local HEALTH_TEXT = { { "none", "None" }, { "percent", "Percent" }, { "current", "Value" }, { "both", "Value and percent" } }
 
 local M = E.module("plates", {
     label = "Nameplates",
@@ -24,9 +24,11 @@ local M = E.module("plates", {
     defaults = {
         width = 140, scale = 1, targetScale = 1.12, alpha = 0.6, mouseover = true,
         classColors = true, quest = true,
-        health = { height = 10, text = "percent", textSize = 9 },
+        health = { height = 10, text = "percent", targetText = "both", textSize = 9 },
+        minionScale = 0.8,
         name = { size = 10, level = true },
-        cast = { enabled = true, height = 9, textSize = 8 },
+        cast = { enabled = true, height = 9, textSize = 8, target = true },
+        pvp = { classIcons = true },
         debuffs = { enabled = true, onlyMine = true, size = 20, count = 5, position = "above", buffs = false },
         major = { enabled = true, size = 24, count = 2 },
         target = { glow = true, arrows = false },
@@ -55,12 +57,14 @@ local M = E.module("plates", {
             { key = "cast.height", type = "range", min = 4, max = 24, step = 1, label = "Cast bar height" },
             { key = "scale", type = "range", min = 0.5, max = 2, step = 0.05, label = "Scale", hint = "Size of every nameplate" },
             { key = "targetScale", type = "range", min = 1, max = 1.6, step = 0.01, label = "Target scale", hint = "How much bigger your target's plate is" },
+            { key = "minionScale", type = "range", min = 0.5, max = 1, step = 0.05, label = "Pets and totems", hint = "Size of plates for pets, totems and guardians, so the real enemies stand out" },
             { key = "alpha", type = "range", min = 0.1, max = 1, step = 0.05, label = "Other plates' opacity", hint = "Fades plates that aren't your target while you have one" },
         } },
         { title = "Text", rows = {
             { key = "name.size", type = "range", min = 7, max = 18, step = 1, label = "Name size" },
-            { key = "name.level", type = "toggle", label = "Show level", hint = "Level before the name in difficulty colour; + is elite, R is rare, ?? is a skull" },
+            { key = "name.level", type = "toggle", label = "Show level", hint = "Level before the name in difficulty colour; a gold dragon marks elites, silver rares, a skull bosses" },
             { key = "health.text", type = "select", values = HEALTH_TEXT, label = "Health text", hint = "Shown above the right end of the bar" },
+            { key = "health.targetText", type = "select", values = HEALTH_TEXT, label = "Target's health text", hint = "Your target's plate can show more, like its health value" },
             { key = "health.textSize", type = "range", min = 7, max = 16, step = 1, label = "Health text size" },
             { key = "cast.textSize", type = "range", min = 6, max = 14, step = 1, label = "Cast text size" },
         } },
@@ -71,6 +75,7 @@ local M = E.module("plates", {
         } },
         { title = "Colours", rows = {
             { key = "classColors", type = "toggle", label = "Class colours for players", hint = "Players' health bars in their class colour instead of hostile/friendly" },
+            { key = "pvp.classIcons", type = "toggle", label = "Class icons on enemy players", hint = "Their class icon before the name" },
             { key = "colors.hostile", type = "color", label = "Hostile" },
             { key = "colors.neutral", type = "color", label = "Neutral" },
             { key = "colors.friendly", type = "color", label = "Friendly" },
@@ -84,6 +89,7 @@ local M = E.module("plates", {
         } },
         { title = "Cast bar", rows = {
             { key = "cast.enabled", type = "toggle", label = "Show cast bars", hint = "Spell icon, name and time under the health bar" },
+            { key = "cast.target", type = "toggle", label = "Cast target", hint = "Who the spell is aimed at, under the bar; YOU in red when it's you" },
             { key = "colors.cast", type = "color", label = "Interruptible cast" },
             { key = "colors.shielded", type = "color", label = "Uninterruptible cast", hint = "Shown with a shield" },
         } },

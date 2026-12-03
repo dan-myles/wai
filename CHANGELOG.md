@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.59 (2026-12-03)
+
+`/reload` is enough.
+
+- **Elite and rare marked with art, not a "+"**: a gold dragon before the level for elites, silver
+  for rares, a skull in place of "??" for bosses. The level stays in its difficulty colour.
+- **Health value on your target's plate**: "1.7K  39%" at the top right, the percent kept where it
+  was. Nameplates > Text has a Target's health text option, and Health text sets it for every other
+  plate: none, percent, value, or value and percent.
+- **Your target stands out**: drawn over the plates around it, larger, glowing gold. Your focus gets
+  a pale blue border. Pets, totems and guardians are smaller and have no level.
+- **For PvP**: enemy players show their class icon. Cast bars name who the spell is aimed at, with
+  "YOU" in red when it's you. The CC & defensives row from the last nightly rounds this out.
+  docs/HUD.md has the research behind it.
+
 ## 0.9.4-nightly.58 (2026-12-03)
 
 **Restart the game client fully**: this adds files (the loot feed and the roll buttons' icons).

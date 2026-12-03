@@ -19,6 +19,7 @@ local EVENTS = {
     UNIT_SPELLCAST_STOP = "CastStop", UNIT_SPELLCAST_CHANNEL_STOP = "CastStop", UNIT_SPELLCAST_FAILED = "CastStop",
     UNIT_SPELLCAST_INTERRUPTED = "CastInterrupted",
     UNIT_SPELLCAST_INTERRUPTIBLE = "CastShield", UNIT_SPELLCAST_NOT_INTERRUPTIBLE = "CastShield",
+    UNIT_TARGET = "CastTarget",
 }
 
 -- Unit tokens are reused, so a late event for the last unit on this plate is dropped here.
@@ -103,6 +104,7 @@ function M:Add(unit)
     for event in pairs(EVENTS) do pcall(f.RegisterUnitEvent, f, event, unit) end
     self:HitTest(f)
     f.isTarget = self:Is(f, "target")
+    f.isFocus = self:Is(f, "focus")
     f.isMouse = false
     f.fresh = true
     f:Refresh()
@@ -117,7 +119,7 @@ function M:Remove(unit)
     f:UnregisterAllEvents()
     f:CastHide()
     f:ClearAuras()
-    f.unit, f.isTarget, f.isMouse, f.match = nil, nil, nil, nil
+    f.unit, f.isTarget, f.isFocus, f.isMouse, f.match = nil, nil, nil, nil, nil
     f:Hide()
 end
 
@@ -130,8 +132,11 @@ end
 
 function M:Targets()
     self.hasTarget = ask(UnitExists, "target") == true
+    -- One lookup each, not one per plate.
+    local target, focus = try(plates().GetNamePlateForUnit, "target"), try(plates().GetNamePlateForUnit, "focus")
     for _, f in pairs(self.units) do
-        f.isTarget = self:Is(f, "target")
+        f.isTarget = target ~= nil and target == f.plate
+        f.isFocus = focus ~= nil and focus == f.plate
         f:Emphasis()
     end
 end
@@ -147,8 +152,9 @@ end)
 
 function M:Mouseover()
     local lit = false
+    local over = self.db.mouseover and try(plates().GetNamePlateForUnit, "mouseover") or nil
     for _, f in pairs(self.units) do
-        local on = self.db.mouseover and self:Is(f, "mouseover") or false
+        local on = over ~= nil and over == f.plate
         if on ~= (f.isMouse or false) then
             f.isMouse = on
             f:Emphasis()
@@ -282,6 +288,7 @@ function M:Initialize()
     -- Forbidden plates belong to the game (we can't touch them); drop ours if the token had one.
     E.on("FORBIDDEN_NAME_PLATE_UNIT_ADDED", function(_, unit) M:Remove(unit) end)
     E.on("PLAYER_TARGET_CHANGED", function() M:Targets() end)
+    E.on("PLAYER_FOCUS_CHANGED", function() M:Targets() end)
     E.on("UPDATE_MOUSEOVER_UNIT", function() M:Mouseover() end)
     E.on("RAID_TARGET_UPDATE", function() M:Each("Raid") end)
     E.on("QUEST_LOG_UPDATE", function() M:QuestSoon() end)

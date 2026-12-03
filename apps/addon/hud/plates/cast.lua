@@ -8,7 +8,7 @@ local E = ns.E
 local T, C = E.T, E.C
 local M = E.modules.plates
 local P = M.Plate
-local secret, plain, try = M.secret, M.plain, M.try
+local secret, plain, ask, try = M.secret, M.plain, M.ask, M.try
 local GAP = M.GAP
 
 local RED = T.hex("D8433F")
@@ -64,6 +64,10 @@ function M.CreateCast(f)
     cb.spell = E.text(top, "display", 8, C.text)
     cb.time = E.text(top, "display", 8, C.text)
     cb.time:SetJustifyH("RIGHT")
+    -- Who the spell is aimed at, under the bar's right end.
+    cb.target = E.text(top, "display", 8, C.text)
+    cb.target:SetJustifyH("RIGHT")
+    cb.target:Hide()
     f.cast = cb
 end
 
@@ -88,6 +92,9 @@ function P:LayoutCast()
     cb.spell:ClearAllPoints()
     cb.spell:SetPoint("LEFT", cb, "LEFT", h / 2 + 4, 0)
     cb.spell:SetPoint("RIGHT", cb.time, "LEFT", -4, 0)
+    M.font(cb.target, db.cast.textSize)
+    cb.target:ClearAllPoints()
+    cb.target:SetPoint("TOPRIGHT", cb, "BOTTOMRIGHT", 0, -1)
 end
 
 -- Shows whatever the unit is casting now (a plate that appears mid-cast), or hides the bar.
@@ -120,7 +127,31 @@ function P:CastStart()
     self:CastColor(spellID, name)
     self:CastShield(nil, notInterruptible)
     cb:Show()
+    self:CastTarget()
     self:Edges()
+end
+
+-- The caster's target while it casts: "YOU" in red when it's you, else the name in class colour.
+-- UNIT_TARGET keeps it current (a caster switching to you mid-cast). Names may be secret: SetText.
+function P:CastTarget()
+    local cb, fs = self.cast, self.cast.target
+    if cb.state ~= "casting" or not M.db.cast.target then return fs:Hide() end
+    if self.targetOf ~= self.unit then
+        self.targetOf = self.unit
+        self.targetToken = self.unit .. "target"
+    end
+    local who = self.targetToken
+    local name = try(UnitName, who)
+    if not M.has(name) then return fs:Hide() end
+    if ask(UnitIsUnit, who, "player") == true then
+        fs:SetText(_G.YOU and _G.YOU:upper() or "YOU")
+        fs:SetTextColor(RED[1], RED[2], RED[3], 1)
+    else
+        M.text(fs, name)
+        local c = ask(UnitIsPlayer, who) and M.classColor(who) or C.muted
+        fs:SetTextColor(c[1], c[2], c[3], 1)
+    end
+    fs:Show()
 end
 
 -- Prefers the client's duration objects (they work with secret times); readable times tick here.
@@ -265,6 +296,7 @@ function P:CastInterrupted()
     cb.spark:Hide()
     cb.spell:SetText(_G.INTERRUPTED or "Interrupted")
     cb.time:SetText("")
+    cb.target:Hide()
     cb.flash:SetAlpha(0)
     cb.fade:Stop()
     cb.fade:Play()
@@ -282,6 +314,7 @@ function P:CastHide()
     cb.token = cb.token + 1
     cb:SetScript("OnUpdate", nil)
     if cb.binding then pcall(cb.binding.SetEnabled, cb.binding, false) end
+    cb.target:Hide()
     if cb:IsShown() then
         cb:Hide()
         self:Edges()

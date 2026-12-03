@@ -1,4 +1,4 @@
--- The map window: almost all map. A borderless dark sheet nearly the size of the screen holds the
+-- The map window: almost all map. A dark sheet (moved by its top edge, sized by its corner) holds the
 -- stitched world (stitch.lua); over it float the place you're pointing at (top left), the floating
 -- quest log (questlog.lua, left), quiet coordinates (bottom left), and controls that show only while the
 -- cursor is on the map: the continent switch, zone search, layers and close (top right), zoom and
@@ -24,6 +24,7 @@ local place, chrome, zoomBox, search, results, layersButton, layersPanel, switch
 local readout, coords
 local drag, lastClick = nil, { at = 0, x = 0, y = 0 }
 local alpha, chromeAlpha, tick, noticeUntil = 0, 0, 0, 0
+local buildHandle, buildGrip -- moving and sizing, defined with the settings below
 
 -- Plain controls: no pills or chips anywhere in wai's UI, just text or an icon over the map with a shadow,
 -- muted, gold under the cursor.
@@ -137,7 +138,7 @@ end
 
 local LAYERS = {
     { "wai", "wai's pins" }, { "quests", "Quests" }, { "flights", "Flight paths" },
-    { "party", "Party and raid" }, { "labels", "Zone names" }, { "coords", "Coordinates" },
+    { "party", "Party and raid" }, { "labels", "Zone names" }, { "street", "Street detail" }, { "coords", "Coordinates" },
 }
 
 local function buildLayers()
@@ -229,7 +230,7 @@ end
 local function buildZoom()
     zoomBox = CreateFrame("Frame", nil, chrome)
     zoomBox:SetSize(30, 104)
-    zoomBox:SetPoint("BOTTOMRIGHT", -16, 16)
+    zoomBox:SetPoint("BOTTOMRIGHT", -16, 26)
     local me = glyph(zoomBox, nil, 15, "Back to you", function() M.centerOnMe() end)
     me.icon = me:CreateTexture(nil, "OVERLAY")
     me.icon:SetTexture(T.NAV)
@@ -346,6 +347,8 @@ local function buildViewport()
     empty:SetText("There's no map for this place.")
     empty:Hide()
     buildChrome()
+    buildHandle()
+    buildGrip()
     M.buildQuestLog(viewport)
 end
 
@@ -389,25 +392,119 @@ end
 
 -- Settings ----------------------------------------------------------------------------------------------
 
-function M.applySettings()
-    local db = M.db
-    local w = math.floor(UIParent:GetWidth() * db.size + 0.5)
-    local h = math.floor(UIParent:GetHeight() * db.size + 0.5)
+-- The window's size: the player's (the grip, or the options), never past the screen.
+local function size(w, h)
+    w = math.floor(math.min(w or M.db.width, UIParent:GetWidth() * 0.98) + 0.5)
+    h = math.floor(math.min(h or M.db.height, UIParent:GetHeight() * 0.96) + 0.5)
     frame:SetSize(w, h)
     local mover = E.movers.WorldMap
     if mover then mover:SetSize(w, h) end
-    coords:SetShown(db.layers.coords)
-    M.applyQuestLog()
     local v = M.view
-    if v then
-        v.w, v.h = w - 2, h - 2
-        v.zoom, v.cu, v.cv = V.clamp(v, v.zoom, v.cu, v.cv)
-        M.goal.zoom, M.goal.cu, M.goal.cv = V.clamp(v, M.goal.zoom, M.goal.cu, M.goal.cv)
-        M.goal.anchor = nil
+    if not v then return end
+    v.w, v.h = w - 2, h - 2
+    v.zoom, v.cu, v.cv = V.clamp(v, v.zoom, v.cu, v.cv)
+    M.goal.zoom, M.goal.cu, M.goal.cv = V.clamp(v, M.goal.zoom, M.goal.cu, M.goal.cv)
+    M.goal.anchor = nil
+    M.applyView()
+end
+M.resize = size
+
+function M.applySettings()
+    size()
+    coords:SetShown(M.db.layers.coords)
+    M.applyQuestLog()
+    if M.view then
         M.refreshFog()
         M.refreshPins()
         M.applyView()
     end
+end
+
+-- Moving and sizing ----------------------------------------------------------------------------------------------
+
+-- The top edge moves the window through its mover, so edit mode and a /reload keep the place.
+function buildHandle()
+    local band = CreateFrame("Frame", nil, viewport)
+    band:SetPoint("TOPLEFT")
+    band:SetPoint("TOPRIGHT")
+    band:SetHeight(14)
+    band:SetFrameLevel(viewport:GetFrameLevel() + 44)
+    band:EnableMouse(true)
+    band:RegisterForDrag("LeftButton")
+    band.line = T.fadedLine(band, T.alpha(C.goldSoft, 0.6))
+    band.line:SetPoint("TOPLEFT", 40, -1)
+    band.line:SetPoint("TOPRIGHT", -40, -1)
+    band.line:SetAlpha(0)
+    band:SetScript("OnEnter", function(self) self.line:SetAlpha(1) end)
+    band:SetScript("OnLeave", function(self) self.line:SetAlpha(0) end)
+    band:SetScript("OnDragStart", guard(function()
+        local m = E.movers.WorldMap
+        if not m or InCombatLockdown() then return end
+        m:SetMovable(true)
+        m:StartMoving()
+        band.moving = m
+    end))
+    band:SetScript("OnDragStop", guard(function()
+        local m = band.moving
+        band.moving = nil
+        if not m then return end
+        m:StopMovingOrSizing()
+        local x, y = m:GetCenter()
+        local cx, cy = UIParent:GetCenter()
+        if E.db and E.db.movers and x and cx then
+            E.db.movers.WorldMap = { "CENTER", "CENTER", math.floor(x - cx + 0.5), math.floor(y - cy + 0.5) }
+            E.save()
+        end
+    end))
+    M.handle = band
+end
+
+-- The bottom-right grip sizes it (from its centre, as it hangs on its mover there).
+function buildGrip()
+    local grip = CreateFrame("Button", nil, chrome)
+    grip:SetSize(18, 18)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel(chrome:GetFrameLevel() + 5)
+    grip.dots = {}
+    for i, p in ipairs({ { 12, 4 }, { 8, 4 }, { 12, 8 }, { 4, 4 }, { 8, 8 }, { 12, 12 } }) do
+        local d = T.dot(grip, 2.5, C.goldDim, "OVERLAY")
+        d:SetPoint("BOTTOMLEFT", p[1], p[2])
+        grip.dots[i] = d
+    end
+    local function tint(c) for _, d in ipairs(grip.dots) do d:SetVertexColor(c[1], c[2], c[3]) end end
+    grip:SetScript("OnEnter", function(self)
+        tint(C.gold)
+        T.tooltip(self, "Size", "Drag to make the map bigger or smaller. Drag its top edge to move it.")
+    end)
+    grip:SetScript("OnLeave", function() tint(C.goldDim) GameTooltip:Hide() end)
+    local drag
+    local function cursor()
+        local x, y = GetCursorPosition()
+        local s = UIParent:GetEffectiveScale() or 1
+        return x / s, y / s
+    end
+    grip:SetScript("OnMouseDown", guard(function()
+        local x, y = cursor()
+        drag = { x = x, y = y, w = frame:GetWidth(), h = frame:GetHeight() }
+    end))
+    grip:SetScript("OnMouseUp", guard(function()
+        if not drag then return end
+        local w, h = drag.now and drag.now[1], drag.now and drag.now[2]
+        drag = nil
+        if not w then return end
+        E.set("worldmap.width", math.floor(w / 10 + 0.5) * 10)
+        E.set("worldmap.height", math.floor(h / 10 + 0.5) * 10)
+    end))
+    grip:SetScript("OnUpdate", guard(function()
+        if not drag then return end
+        local x, y = cursor()
+        -- Centred: each side moves by the drag, so the corner stays under the cursor.
+        local w = math.max(480, drag.w + 2 * (x - drag.x))
+        local h = math.max(320, drag.h + 2 * (drag.y - y))
+        drag.now = { w, h }
+        size(w, h)
+    end))
+    M.grip = grip
 end
 
 -- The view -------------------------------------------------------------------------------------------------

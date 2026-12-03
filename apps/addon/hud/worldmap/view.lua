@@ -2,7 +2,7 @@
 -- a map point lands on screen, and how zoom and pan move that.
 --
 -- A view: w, h (the viewport in UI units), cw, ch (the canvas: the map art's size), zoom (1 = the whole
--- map fits), cu, cv (the map point at the viewport's centre, 0..1), min, max (zoom limits). Screen
+-- map covers the viewport), cu, cv (the map point at the viewport's centre, 0..1), min, max (zoom limits). Screen
 -- points are from the viewport's top left with y down, like map coordinates.
 
 local _, ns = ...
@@ -16,9 +16,10 @@ function V.new(w, h, cw, ch, max)
     return { w = w, h = h, cw = cw, ch = ch, zoom = 1, cu = 0.5, cv = 0.5, min = 1, max = max or 6 }
 end
 
--- UI units per canvas unit at `zoom`; at zoom 1 the whole map fits the viewport.
+-- UI units per canvas unit at `zoom`; at zoom 1 the map covers the viewport (no bars at the sides:
+-- the map's edges past the viewport's shape are cut instead).
 function V.scale(v, zoom)
-    return math.min(v.w / v.cw, v.h / v.ch) * (zoom or v.zoom)
+    return math.max(v.w / v.cw, v.h / v.ch) * (zoom or v.zoom)
 end
 
 function V.toScreen(v, u, t)

@@ -42,7 +42,7 @@ local WORLD_FADE = 0.82
 -- Zones are painted in their own palettes; a touch of desaturation softens the jumps between them.
 local CALM = 0.15
 -- Unexplored pieces: dimmed like the game's fog, a little desaturated.
-local FOG = { 0.52, 0.5, 0.48 }
+local FOG = { 0.7, 0.67, 0.62 }
 
 local function ramp(x, a, b)
     if x <= a then return 0 end
@@ -92,6 +92,7 @@ end
 
 local world          -- the stitched world on the canvas
 local worlds = {}    -- root -> its world, built the first time it's shown
+local worldBox       -- a continent's corners in world yards (street level, below)
 local canvas, glow   -- canvas frames (scaled with the zoom)
 local sea            -- the canvas's backdrop on a stitched world
 local SEA = { 0.44, 0.46, 0.43 } -- the zone maps' sea, as near as one colour gets
@@ -229,7 +230,7 @@ local function paintPiece(z, piece)
             tex:Hide()
         else
             tint(tex, FOG[1], FOG[2], FOG[3])
-            if tex.SetDesaturation then tex:SetDesaturation(0.35) end
+            if tex.SetDesaturation then tex:SetDesaturation(0.45) end
             tex:Show()
         end
     end
@@ -420,7 +421,10 @@ function M.stitch(root)
     local zones = {}
     for _, c in ipairs(conts) do
         local m = add(c.info, "continent", c.l, c.r, c.t, c.b)
-        if m then w.conts[#w.conts + 1] = m end
+        if m then
+            w.conts[#w.conts + 1] = m
+            m.world = worldBox(m.id)
+        end
         for _, z in ipairs(children(c.info.mapID, ZONE)) do zones[#zones + 1] = z end
     end
     for _, z in ipairs(children(root, ZONE)) do zones[#zones + 1] = z end
@@ -528,20 +532,137 @@ function M.canvasRect(mapID)
     if l then return l, r, t, b end
 end
 
+-- Street level -----------------------------------------------------------------------------------------
+-- Past the zone art's own pixels, the game's minimap tiles (data.lua: the continents' WDTs list
+-- them) are laid over the map in their place, mixed in so the painted map still leads. They're loaded
+-- by file ID from the client, only the ones in view, from a small pool.
+
+local YARDS = 533.33333 -- a minimap tile's side
+local MIX = 0.5         -- how strongly the tiles show at their closest
+local POOL = 160        -- tiles drawn at most (a view never needs more once they're in)
+local mini              -- the layer: { frame, free = {}, shown = { key = texture } }
+
+local function miniLayer()
+    if mini then return mini end
+    local f = CreateFrame("Frame", nil, canvas)
+    f:SetAllPoints()
+    f:SetFrameLevel(canvas:GetFrameLevel() + 190)
+    mini = { frame = f, free = {}, shown = {}, count = 0 }
+    return mini
+end
+
+-- Where a tile of continent c sits on the canvas: left, top, width, height.
+local function tileBox(c, x, y)
+    local b = c.world
+    local function cu(Y) return c.cx + (b.Y0 - Y) / (b.Y0 - b.Y1) * c.cw end
+    local function cv(X) return c.cy + (b.X0 - X) / (b.X0 - b.X1) * c.ch end
+    local l, r = cu((32 - x) * YARDS), cu((31 - x) * YARDS)
+    local t, bt = cv((32 - y) * YARDS), cv((31 - y) * YARDS)
+    return l, t, r - l, bt - t
+end
+
+local function hideMini()
+    if not mini then return end
+    for key, tex in pairs(mini.shown) do
+        tex:Hide()
+        tex:ClearAllPoints()
+        mini.free[#mini.free + 1] = tex
+        mini.shown[key] = nil
+    end
+    mini.frame:Hide()
+end
+
+-- The tiles under the view box (canvas units), at `alpha`.
+local function showMini(x0, x1, y0, y1, s, alpha)
+    if not (M.MINIMAP and alpha > 0.005) then return hideMini() end
+    local layer = miniLayer()
+    local want, n = {}, 0
+    for _, c in ipairs(world.conts) do
+        local b, tiles = c.world, c.world and M.MINIMAP[c.world.map]
+        if tiles then
+            -- The view in world yards, then in tile indices.
+            local Ya = b.Y0 - (x0 - c.cx) / c.cw * (b.Y0 - b.Y1)
+            local Yb = b.Y0 - (x1 - c.cx) / c.cw * (b.Y0 - b.Y1)
+            local Xa = b.X0 - (y0 - c.cy) / c.ch * (b.X0 - b.X1)
+            local Xb = b.X0 - (y1 - c.cy) / c.ch * (b.X0 - b.X1)
+            local tx0, tx1 = math.max(0, math.floor(32 - Ya / YARDS)), math.min(63, math.floor(32 - Yb / YARDS))
+            local ty0, ty1 = math.max(0, math.floor(32 - Xa / YARDS)), math.min(63, math.floor(32 - Xb / YARDS))
+            if (tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= POOL then
+                for tx = tx0, tx1 do
+                    for ty = ty0, ty1 do
+                        local file = tiles[tx * 64 + ty]
+                        if file and n < POOL then
+                            n = n + 1
+                            want[b.map .. ":" .. tx * 64 + ty] = { c, tx, ty, file }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for key, tex in pairs(layer.shown) do
+        if not want[key] then
+            tex:Hide()
+            tex:ClearAllPoints()
+            layer.free[#layer.free + 1] = tex
+            layer.shown[key] = nil
+        end
+    end
+    for key, t in pairs(want) do
+        if not layer.shown[key] then
+            local tex = table.remove(layer.free) or layer.frame:CreateTexture(nil, "ARTWORK")
+            local l, top, w, h = tileBox(t[1], t[2], t[3])
+            tex:SetTexture(t[4], nil, nil, "TRILINEAR")
+            tex:SetPoint("TOPLEFT", layer.frame, "TOPLEFT", l, -top)
+            tex:SetSize(w, h)
+            tex:Show()
+            layer.shown[key] = tex
+        end
+    end
+    layer.frame:SetAlpha(alpha)
+    layer.frame:Show()
+end
+
+-- A continent's corners in world yards (x north, y west), from the client: the minimap tiles hang on it.
+worldBox = function(id)
+    if not (CreateVector2D and C_Map.GetWorldPosFromMapPos) then return nil end
+    local map, a = call(C_Map.GetWorldPosFromMapPos, id, CreateVector2D(0, 0))
+    local _, b = call(C_Map.GetWorldPosFromMapPos, id, CreateVector2D(1, 1))
+    if not (usable(map) and type(a) == "table" and type(b) == "table" and a.GetXY and b.GetXY) then return nil end
+    local X0, Y0 = a:GetXY()
+    local X1, Y1 = b:GetXY()
+    if not (usable(X0) and usable(Y0) and usable(X1) and usable(Y1)) or X0 == X1 or Y0 == Y1 then return nil end
+    return { map = map, X0 = X0, Y0 = Y0, X1 = X1, Y1 = Y1 }
+end
+
 -- The view -------------------------------------------------------------------------------------------
+
+local function hideLabel(fs)
+    fs:Hide()
+    if fs.levels then fs.levels:Hide() end
+end
+
+-- Names already placed this view, as screen boxes; a name that would overlap one is left out (the
+-- bigger zones and yours go first).
+local taken = {}
+local function free(x, y, w, h)
+    for _, b in ipairs(taken) do
+        if x < b[1] + b[3] and b[1] < x + w and y < b[2] + b[4] and b[2] < y + h then return false end
+    end
+    taken[#taken + 1] = { x, y, w, h }
+    return true
+end
 
 local function zoneLabel(z, s, v, alpha)
     local fs = z.label
     if not fs then return end
     local width = z.cw * s
     local a = alpha * ramp(width, LABEL_IN[1], LABEL_IN[2]) * (1 - ramp(width, LABEL_OUT[1], LABEL_OUT[2]))
-    if a <= 0.01 then
-        fs:Hide()
-        if fs.levels then fs.levels:Hide() end
-        return
-    end
+    if a <= 0.01 then return hideLabel(fs) end
     if not z.mx then z.mx, z.my = middle(z) end
     local x, y = M.V.toScreen(v, z.mx / world.cw, z.my / world.ch)
+    local w, h = (fs:GetStringWidth() or 60) + 8, fs.levels and 30 or 18
+    if not free(x - w / 2, y - 9, w, h) then return hideLabel(fs) end
     fs:ClearAllPoints()
     fs:SetPoint("CENTER", labelLayer, "TOPLEFT", x, -y)
     local c = z.id == M.myZone and C.gold or (z.kind == "city" and C.goldSoft or C.text)
@@ -572,12 +693,24 @@ function M.stitchView(v)
         local fade = z.kind == "city" and FADE.city or FADE.zone
         local a = ramp(s * z.scale, fade[1], fade[2])
         place(z, inView(z) and a or 0)
-        if labels and inView(z) then
-            zoneLabel(z, s, v, 1)
-        elseif z.label then
-            z.label:Hide()
-            if z.label.levels then z.label.levels:Hide() end
+    end
+    -- Names: yours first, then the biggest zones, each only where it fits.
+    taken = {}
+    local mine = M.myZone and world.byID[M.myZone]
+    if mine and mine.label and labels and inView(mine) then zoneLabel(mine, s, v, 1) end
+    for _, z in ipairs(world.zones) do
+        if z.label and z ~= mine then
+            if labels and inView(z) then zoneLabel(z, s, v, 1) else hideLabel(z.label) end
         end
+    end
+    if mine and mine.label and not (labels and inView(mine)) then hideLabel(mine.label) end
+    -- Street level: the minimap tiles come in as the zone art's own pixels run out.
+    local c1 = world.conts[1]
+    local tile = c1 and c1.world and (YARDS / math.abs(c1.world.Y0 - c1.world.Y1) * c1.cw) or nil
+    if tile and M.db.layers.street then
+        showMini(x0, x1, y0, y1, s, MIX * ramp(s * tile / 256, 0.6, 1.2))
+    else
+        hideMini()
     end
     -- The zone glow belongs to the zoomed-out map; it fades as zones fill the view.
     M.glowAlpha = 1 - ramp(s * (world.zones[1] and world.zones[1].scale or 1), 0.3, 0.6)

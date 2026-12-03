@@ -100,6 +100,11 @@ return {
       local r = RECTS[child.mapID .. ":" .. id]
       return 5555, nil, 0.9, 0.8, r[2] - r[1], r[4] - r[3], r[1], r[3]
     end
+    -- Kalimdor's corners in world yards (x north, y west), as the game's tables have them.
+    C_Map.GetWorldPosFromMapPos = function(id, pos)
+      if id ~= 1414 then return nil end
+      return 1, vec(12799.9 - pos.x * 0 - pos.y * (12799.9 + 11733.3), 17066.6 - pos.x * (17066.6 + 19733.2))
+    end
     C_Map.GetMapLevels = function(id) if id == 1440 then return 18, 30 end if id == 1439 then return 10, 20 end end
     C_Map.GetPlayerMapPosition = function(id, unit)
       local p = unit == "player" and PLAYER or W.wm.party[unit]
@@ -252,8 +257,9 @@ return {
     t.eq(#w.zones, 3, "every zone stitched in")
     t.eq(w.byID[1457].kind, "city", "a zone map without pieces is a city")
     t.eq(w.byID[1440].kind, "zone", "Ashenvale's pieces from the table")
-    t.eq(M.frame:GetWidth(), 1229, "nearly the whole screen")
-    t.eq(M.view.w, 1227, "the map is the window")
+    t.eq(M.frame:GetWidth(), 1040, "its own size")
+    t.eq(M.view.w, 1038, "the map is the window")
+    t.ok(V.scale(M.view, 1) * w.cw >= M.view.w and V.scale(M.view, 1) * w.ch >= M.view.h, "the world covers it: no bars at the sides")
     local zu, zt = M.toCanvas(1440, 0.36, 0.49)
     t.ok(near(zu, 0.227) and near(zt, 0.3735), "a zone point onto the world")
     settle()
@@ -277,7 +283,7 @@ return {
       end
     end
     t.ok(tex[8073181] and tex[8073182], "the table's pieces")
-    t.eq(tex[8073181].color[1], 0.52, "unexplored: dimmed")
+    t.eq(tex[8073181].color[1], 0.7, "unexplored: dimmed")
     t.eq(select(4, tex[8073181]:GetPoint(1)), 272, "at its offset on the zone's art")
     t.ok(tex[7001] and tex[7002], "an explored piece the table doesn't know, drawn too")
     t.eq(tex[7001].color[1], 1, "explored: as it is")
@@ -299,7 +305,7 @@ return {
     E.set("worldmap.fog", "show")
     t.ok(tex[8073182].shown and tex[8073182].color[1] == 1, "or shown as they are")
     E.set("worldmap.fog", "dim")
-    t.eq(tex[8073182].color[1], 0.52, "dimmed again")
+    t.eq(tex[8073182].color[1], 0.7, "dimmed again")
     local dark = w.byID[1439]
     M.glide(zu, 0.42, fz * 1.5)
     settle()
@@ -331,6 +337,19 @@ return {
     t.ok(masked, "through its feather")
     t.ok(M.view.max > cz * 1.5, "the zoom goes deep enough for a city's plan")
     t.ok(w.base.frame:GetAlpha() < 0.3, "the world's coarse art fades over the sea up close")
+    -- Street level: the game's minimap tiles in view, from the continents' WDT table.
+    local street = {}
+    for _, f in ipairs(W.frames) do
+      if f.kind == "Texture" and f.shown and type(f.texture) == "number" and f.parent and f.parent.parent == M.canvas
+        and f.parent:GetFrameLevel() == M.canvas:GetFrameLevel() + 190 then street[#street + 1] = f end
+    end
+    t.ok(#street > 0 and #street <= 160, "minimap tiles up close: " .. #street)
+    local known = false
+    for _, f in ipairs(street) do for _, id in pairs(M.MINIMAP[1]) do if id == f.texture then known = true end end end
+    t.ok(known, "the game's own minimap files")
+    E.set("worldmap.layers.street", false)
+    t.ok(not street[1].shown, "street detail off")
+    E.set("worldmap.layers.street", true)
 
     -- The wheel zooms about the cursor, eased; the point under it stays put.
     M.fit()
@@ -357,6 +376,11 @@ return {
     settle()
     t.eq(M.view.zoom, 1, "and out at the whole world")
     t.eq(w.base.frame:GetAlpha(), 1, "the world's art whole")
+    local any = false
+    for _, f in ipairs(W.frames) do
+      if f.kind == "Texture" and f.shown and f.parent and f.parent.parent == M.canvas and f.parent:GetFrameLevel() == M.canvas:GetFrameLevel() + 190 then any = true end
+    end
+    t.ok(not any, "no street tiles from afar")
     t.ok(M.zoomOut.disabled, "- greys out")
 
     -- Drag pans; a drag isn't a click.
@@ -508,8 +532,23 @@ return {
     W.tick(0.1, 2)
     t.ok(M.questPanel:IsShown(), "quest log on the map")
     t.eq(inPanel("^ASHENVALE$"), 1, "grouped by zone")
-    t.eq(inPanel("^Bathran's Hair$"), 1, "your quests")
-    t.ok(inPanel("^Ready to turn in$") >= 1, "finished ones say so")
+    t.eq(inPanel("^Bathran's Hair$"), 2, "your quests (its title and its objective)")
+    local done, bar
+    for _, r in ipairs(M.questRows) do
+      if r.q and r.q.id == 1002 then done = r end
+      if r.q and r.q.id == 1001 then bar = r.lines[1] end
+    end
+    t.ok(done and done.turnin.shown, "a finished quest marked to turn in")
+    local have = bar and tonumber((bar.count.text or ""):match("^(%d+)/5$"))
+    t.ok(have and have > 0 and bar.fill.shown, "objectives with their count and progress: " .. tostring(bar and bar.count.text))
+    t.ok(near(bar.fill.w, bar.track.w * have / 5, 1e-6), "progress to scale")
+    local sec = M.questSections[1]
+    sec.scripts.OnClick(sec)
+    W.tick(0.1, 2)
+    t.eq(inPanel("^Bathran's Hair$"), 0, "a zone folds")
+    t.eq(sec.count.text, "+2", "its count says what's hidden")
+    sec.scripts.OnClick(sec)
+    W.tick(0.1, 2)
     local row
     for _, r in ipairs(M.questRows) do if r.q and r.q.id == 1001 then row = r end end
     M.fit()
@@ -521,7 +560,7 @@ return {
     t.ok(M.focusPin:IsShown(), "a pulse over it")
     t.ok(M.highlight:IsShown(), "its zone lit")
     W.tick(0.1, 3)
-    t.ok(inPanel("^Bathran's Hair$") == 1 and row.bar.shown, "picked in the list")
+    t.ok(inPanel("^Bathran's Hair$") == 2 and row.bar.shown, "picked in the list")
     W.tick(0.5, 12)
     t.ok(not M.focusPin:IsShown() and not M.highlight:IsShown(), "the pulse fades")
     for _, r in ipairs(M.questRows) do if r.q and r.q.id == 2002 then row = r end end
@@ -529,7 +568,7 @@ return {
     t.ok(M.notice and #W.texts("no marker") == 1, "a quest with no marker says so")
     M.questHead.scripts.OnClick(M.questHead)
     W.tick(0.1, 2)
-    t.eq(M.questPanel:GetHeight(), 36, "folds to its header")
+    t.eq(M.questPanel:GetHeight(), 40, "folds to its header")
     t.eq(inPanel("^Bathran's Hair$"), 0, "quests hidden")
     WaiQuestLogToggle.scripts.OnClick(WaiQuestLogToggle)
     W.tick(0.1, 2)
@@ -592,10 +631,24 @@ return {
     W.wm.moving = nil
 
     -- Settings.
-    E.set("worldmap.size", 0.6)
-    t.eq(M.frame:GetWidth(), 819, "smaller")
-    t.eq(M.view.w, 817, "the view follows")
-    t.ok(not E.set("worldmap.size", 5), "size limits")
+    E.set("worldmap.width", 800)
+    t.eq(M.frame:GetWidth(), 800, "narrower")
+    t.eq(M.view.w, 798, "the view follows")
+    E.set("worldmap.height", 2000)
+    t.eq(M.frame:GetHeight(), math.floor(768 * 0.96 + 0.5), "never taller than the screen")
+    t.ok(not E.set("worldmap.width", 50000), "size limits")
+    -- The grip sizes it from its centre; the size is kept on release.
+    W.cursor = { 500, 300 }
+    M.grip.scripts.OnMouseDown(M.grip)
+    W.cursor = { 550, 260 }
+    M.grip.scripts.OnUpdate(M.grip, 0.016)
+    t.eq(M.frame:GetWidth(), 900, "the grip widens it")
+    M.grip.scripts.OnMouseUp(M.grip)
+    t.eq(E.get("worldmap.width"), 900, "and keeps the size")
+    -- The top edge moves it, through its mover.
+    M.handle.scripts.OnDragStart(M.handle)
+    M.handle.scripts.OnDragStop(M.handle)
+    t.ok(E.db.movers.WorldMap, "its place is kept")
     E.set("worldmap.layers.wai", false)
     t.eq(#M.layerPins("wai"), 0, "wai's pins off")
     E.set("worldmap.layers.wai", true)

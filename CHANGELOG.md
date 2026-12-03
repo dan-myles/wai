@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4-nightly.82 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The world map opens at a comfortable size instead of filling the screen. Drag its bottom-right
+  corner to size it and its top edge to move it; it remembers both.
+- No more black bars at the sides: the map always fills its window.
+- Street-level detail: zoom right in and the game's own minimap of the ground (buildings, roads,
+  terrain) blends into the map, like the minimap does. Layers → Street detail turns it off.
+- The quest log on the map is restyled like the gear window: zones as headings you can fold, each
+  quest's level in its difficulty colour, a gold "?" when it's ready to turn in, and every objective
+  with its count and a thin progress line.
+- Zone names no longer pile on top of each other: where two would overlap, the bigger zone's (or
+  yours) shows. Unexplored land is dimmed less, so the map reads less muddy.
+
 ## 0.9.4-nightly.81 (2026-12-03)
 
 A `/reload` is enough: no new files.

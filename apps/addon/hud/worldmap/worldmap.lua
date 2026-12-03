@@ -26,7 +26,8 @@ local M = E.module("worldmap", {
     -- Before the bars (35): the micro menu's quest log button looks for WaiQuestLogToggle as it's built.
     order = 32,
     defaults = {
-        size = 0.9,
+        width = 1040,
+        height = 680,
         alpha = 1,
         fade = true,
         fadeAlpha = 0.35,
@@ -35,12 +36,13 @@ local M = E.module("worldmap", {
         fog = "dim",
         questLog = true,
         questsFolded = false,
-        layers = { wai = true, quests = true, flights = true, party = true, labels = true, coords = true },
+        layers = { wai = true, quests = true, flights = true, party = true, labels = true, street = true, coords = true },
     },
     options = {
         { title = "Window", rows = {
             { key = "mapKey", type = "toggle", label = "Open with the map and quest log keys", hint = "Your world map key (M) and quest log key (L) open this map. Off: they open the game's map." },
-            { key = "size", type = "range", min = 0.5, max = 1, step = 0.02, label = "Size", hint = "How much of your screen the map covers." },
+            { key = "width", type = "range", min = 480, max = 3000, step = 10, label = "Width", hint = "How wide the map is. Or drag its bottom-right corner." },
+            { key = "height", type = "range", min = 320, max = 2000, step = 10, label = "Height", hint = "How tall the map is. Its top edge moves it." },
             { key = "alpha", type = "range", min = 0.3, max = 1, step = 0.05, label = "Opacity", hint = "How see-through the map is." },
             { key = "fade", type = "toggle", label = "Fade while moving", hint = "The map turns see-through while you run, so you can see where you're going." },
             { key = "fadeAlpha", type = "range", min = 0.1, max = 0.9, step = 0.05, label = "Faded opacity", hint = "How see-through it gets while you move." },
@@ -51,6 +53,7 @@ local M = E.module("worldmap", {
                 label = "Unexplored areas", hint = "Places you haven't been yet: drawn as they are, dimmed, or left blank." },
             { key = "questLog", type = "toggle", label = "Quest log", hint = "Your quests in a panel on the map. Click one to go to it." },
             { key = "layers.labels", type = "toggle", label = "Zone names", hint = "Zone names and level ranges, as you zoom." },
+            { key = "layers.street", type = "toggle", label = "Street detail", hint = "Zoomed right in, the game's minimap of the ground is mixed into the map." },
             { key = "layers.wai", type = "toggle", label = "wai's pins", hint = "Your waypoint and the places wai pointed out in chat." },
             { key = "layers.quests", type = "toggle", label = "Quests", hint = "Objectives and turn-ins from your quest log." },
             { key = "layers.flights", type = "toggle", label = "Flight paths", hint = "Flight masters for your faction." },

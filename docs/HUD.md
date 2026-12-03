@@ -425,20 +425,25 @@ One stitched map of the whole world, inspired by OpenMap (studied, not copied):
   `media/oval.tga` once they're big enough to read. Layers fade by magnification (screen px per art
   px), never by map. A zone's frame is built and its files loaded the first time it's in view at a
   zoom that shows it; out of view it's hidden and lets go of its anchor, so pans don't lay it out.
-- `data.lua` is generated (`tools/worldmap_data.lua`, from the game's tables on wago.tools): every
-  zone's pieces, because the client only lists the explored ones. The client's list is still the
+- `data.lua` is generated (`tools/worldmap_data.lua`, from the game's tables and the continents' WDTs on
+  wago.tools): every zone's pieces, because the client only lists the explored ones, and every terrain
+  tile's minimap texture (`M.MINIMAP`). The client's list is still the
   source of truth for what's explored (and adds pieces the table doesn't know). Unexplored pieces are
   dimmed, shown or hidden (`fog`); `MAP_EXPLORATION_UPDATED` repaints.
-- `view.lua` is pure maths (tested directly): the viewport, the canvas, a zoom (1 = the whole world
-  fits) and the canvas point at the centre. Zoom eases in log space; a wheel zoom keeps the point
+- Street level: past the zone art's own pixels, the minimap tiles in view are laid over the map at
+  half strength, placed through each continent's corners in world yards
+  (`C_Map.GetWorldPosFromMapPos`), loaded by file ID from a pool of 160.
+- `view.lua` is pure maths (tested directly): the viewport, the canvas, a zoom (1 = the world covers
+  the window: no bars at the sides) and the canvas point at the centre. Zoom eases in log space; a wheel zoom keeps the point
   under the cursor every frame; the centre is clamped so the map's edge never comes inside.
 - `pins.lua` places pins on an unscaled layer from canvas points (`M.toCanvas(mapID, x, y)`), so they
   keep their size. Quests are read from every zone (`M.questSpots`), flights from each continent.
   Facing, positions, names and classes can be secret: guard each.
 - `questlog.lua` is the floating quest log, reading `hud/quests` (`read`, `objectives`); a click
   glides to the quest and pulses over it (`M.focusQuest`).
-- `window.lua`: the map is the window (`size` of the screen). Plain text and glyph controls, no pills
-  or chips, shown only while the cursor is on the map.
+- `window.lua`: the map is the window (`width` x `height`, never past the screen). Its top edge moves
+  it through its mover (like the armory), its bottom-right grip sizes it. Plain text and glyph
+  controls, no pills or chips, shown only while the cursor is on the map.
 - The public API is `ns.worldmap` (`toggle`, `quests`, `open(mapID, x, y)`, `openZone(zone, x, y)`,
   `quest(q)`), used by chat links, `[[map:...]]`, the info strip and the quest card.
 

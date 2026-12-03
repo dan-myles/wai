@@ -166,14 +166,17 @@ function M.build()
     f:SetScript("OnUpdate", M.tick)
 end
 
--- Which lines show, top to bottom: hunters' Auto Shot first, then the hands.
+-- Which lines show, top to bottom: hunters' Auto Shot first, then the hands. A line shows for a
+-- weapon worn, a swing on record, or (hunters) always for Auto Shot: their speeds can read as
+-- secret or not yet loaded, and a hunter without a bow is rare enough to show an empty line.
 function M.lines()
     local db, out = M.db, {}
     local _, oh, rg = K.speeds()
     local hunter = K.class() == "HUNTER"
     local list = hunter and { "ranged", "mainhand", "offhand" } or { "mainhand", "offhand", "ranged" }
     for _, kind in ipairs(list) do
-        local has = kind == "mainhand" or (kind == "offhand" and oh) or (kind == "ranged" and rg)
+        local has = kind == "mainhand" or K.swings[kind] ~= nil or (kind == "offhand" and oh)
+            or (kind == "ranged" and (rg or hunter))
         if db[kind] and has then out[#out + 1] = kind end
     end
     return out
@@ -353,7 +356,7 @@ local function spanTarget(shown, extra)
     local s = math.max(1, extra or 0)
     for _, kind in ipairs(shown) do
         local sw = K.swings[kind]
-        local v = sw and sw.speed or f.speeds[kind]
+        local v = sw and sw.speed or f.speeds[kind] or K.known[kind]
         if v then s = math.max(s, v) end
     end
     local c = state.cast
@@ -489,8 +492,15 @@ function M.wake()
     idle = 1
 end
 
--- A swing went off: wake up so its line runs.
-function M.onSwing() M.wake() end
+-- A swing went off: wake up so its line runs (and add its line if it wasn't there).
+function M.onSwing(kind)
+    if f and f.shown and M.db[kind] then
+        local there = false
+        for _, k in ipairs(f.shown) do if k == kind then there = true end end
+        if not there then M.relayout() end
+    end
+    M.wake()
+end
 
 -- Lifecycle ---------------------------------------------------------------------------------------
 

@@ -78,12 +78,22 @@ local K = { swings = {}, auto = { melee = false, ranged = false }, range = {} }
 M.clock = K
 
 -- Weapon speeds in seconds: main hand, off hand, ranged (nil when there's no such weapon).
+-- In instances and combat the client can keep them secret: then the last plain value stands in
+-- (a secret speed still means the weapon is there; nil or 0 means it isn't).
+K.known = {}
 function K.speeds()
-    local mh, oh, rg = try(UnitAttackSpeed, "player")
-    mh, oh, rg = num(mh), num(oh), num(rg)
-    if not rg and UnitRangedDamage then rg = num(try(UnitRangedDamage, "player")) end
-    local function pos(v) return v and v > 0 and v or nil end
-    return pos(mh), pos(oh), pos(rg)
+    local raw = { try(UnitAttackSpeed, "player") }
+    if raw[3] == nil and UnitRangedDamage then raw[3] = try(UnitRangedDamage, "player") end
+    local out = {}
+    for i, kind in ipairs(M.KINDS) do
+        local v = raw[i]
+        if secret(v) then
+            out[i] = K.known[kind]
+        elseif type(v) == "number" and v > 0 then
+            out[i], K.known[kind] = v, v
+        end
+    end
+    return out[1], out[2], out[3]
 end
 
 function K.speed(kind)
@@ -98,6 +108,7 @@ function K.swing(kind, duration, now)
     if not (kind and duration and duration > 0) then return end
     local s = K.swings[kind]
     if s and s.last and now - s.last < SAME then return end
+    K.known[kind] = K.known[kind] or duration
     K.swings[kind] = { last = now, speed = duration, land = now + duration }
     if M.onSwing then M.onSwing(kind) end
 end
@@ -205,7 +216,8 @@ function M.events()
             K.range[kind] = (not secret(r) and r == false) and "out" or nil
         end
     end)
-    for _, ev in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }) do
+    -- Gear isn't always loaded when the UI starts: entering the world reads it again.
+    for _, ev in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
         E.on(ev, function() if M.relayout then M.relayout() end end)
     end
     local casts = {

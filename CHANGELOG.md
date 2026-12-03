@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.61 (2026-12-03)
+
+No restart needed: `/reload` is enough.
+
+- Combat timeline: hunters always get their Auto Shot line. Weapon speeds the game hides in dungeons
+  (or hasn't loaded yet at login) no longer drop it; the last known speed stands in, and any ranged
+  shot brings its line back.
+
 ## 0.9.4-nightly.60 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -176,6 +176,29 @@ return {
     W.fire("PLAYER_SWING_RANGE_UPDATE", 2, true, true)
     t.eq(K.range.ranged, nil, "back in range")
 
+    -- In a dungeon the speeds can turn secret: the last plain ones stand in, the lines stay
+    W.speeds = { W.secret(2.6), nil, W.secret(2.9) }
+    W.fire("PLAYER_ENTERING_WORLD")
+    t.eq(M.lines()[1], "ranged", "Auto Shot line kept with secret speeds")
+    local _, _, rg = K.speeds()
+    t.eq(rg, 2.9, "last plain ranged speed")
+    W.fire("PLAYER_SWING", W.secret(2.9), 2)
+    near(K.swings.ranged.land - W.now, 2.9, "a secret duration falls back to it")
+    W.speeds = { 2.6, nil, 2.9 }
+    -- Not a hunter, no wand read yet: a ranged swing brings its line
+    local class = W.units.player.class
+    W.units.player.class = "MAGE"
+    W.speeds = { 2.6, nil, nil }
+    K.swings.ranged = nil
+    W.fire("PLAYER_ENTERING_WORLD")
+    t.ok(not f.lanes.ranged.bar:IsShown(), "no wand line without a wand")
+    W.fire("PLAYER_SWING", 1.5, 2)
+    t.ok(f.lanes.ranged.bar:IsShown(), "a wand shot adds it")
+    t.eq(f.lanes.ranged.label:GetText(), "WAND", "labelled")
+    W.units.player.class = class
+    W.speeds = { 2.6, nil, 2.9 }
+    W.fire("PLAYER_ENTERING_WORLD")
+
     -- And it goes quiet after
     W.tick(0.25, 40)
     t.eq(f:GetAlpha(), 0, "fades out when idle")

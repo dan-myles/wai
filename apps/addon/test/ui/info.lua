@@ -1,4 +1,4 @@
--- Info: each datatext renders from stubbed client data, gold session maths, the strip and left panel,
+-- Info: each datatext renders from stubbed client data, gold session maths, the strip,
 -- the XP bar, and options re-applying. Client calls are overridden inside run (and put back), so
 -- other suites' stubs don't change these numbers.
 return {
@@ -94,7 +94,6 @@ return {
     t.eq(#W.texts("^20%%$"), 1, "durability on screen")
     t.eq(#W.texts("^60 fps · 48ms$"), 1, "system on screen")
     t.eq(#W.texts("^11 free$"), 1, "bags on screen")
-    t.ok(not WaiInfoInfoLeft:IsShown(), "left panel off by default")
     local items = WaiInfoInfoStrip.items
     t.eq(items[1].inner:GetPoint(1), "LEFT", "first slot hugs the left")
     t.eq(items[4].inner:GetPoint(1), "RIGHT", "last slot hugs the right")
@@ -139,7 +138,7 @@ return {
 
     -- XP bar: on by default, filled from the stubs
     t.ok(WaiInfoXPBar:IsShown(), "xp bar on by default (nothing else shows XP)")
-    t.ok(E.movers.XPBar and E.movers.RepBar and E.movers.InfoStrip and E.movers.InfoLeft, "movers exist")
+    t.ok(E.movers.XPBar and E.movers.RepBar and E.movers.InfoStrip, "movers exist")
     t.eq(E.movers.XPBar:GetPoint(1), "BOTTOM", "xp bar at the bottom")
     E.set("info.xp.enabled", true)
     local bar = WaiInfoXPBar
@@ -175,9 +174,8 @@ return {
     t.ok(items[1].glyphs.clock:IsShown() and not items[1].glyphs.coin:IsShown(), "glyph swapped")
     E.set("info.strip.slot5", "zone")
     t.ok(items[5]:IsShown(), "fifth slot filled")
-    E.set("info.left.enabled", true)
-    t.ok(WaiInfoInfoLeft:IsShown(), "left panel on")
-    t.eq(#W.texts("^36.0, 49.0$"), 1, "left panel shows coordinates")
+    E.set("info.strip.slot4", "coords")
+    t.eq(#W.texts("^36.0, 49.0$"), 1, "a slot shows coordinates")
     E.set("info.strip.width", 400)
     t.eq(WaiInfoInfoStrip:GetWidth(), 400, "strip resized")
     E.set("info.size", 13)

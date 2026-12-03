@@ -33,12 +33,6 @@ local stripRows = {
     { key = "strip.backdrop", type = "toggle", label = "Background", hint = "A slate panel behind the strip." },
 }
 for _, r in ipairs(slotRows("strip", SLOTS)) do stripRows[#stripRows + 1] = r end
-local leftRows = {
-    { key = "left.enabled", type = "toggle", label = "Show the left panel", hint = "A second strip, under the chat by default." },
-    { key = "left.width", type = "range", min = 120, max = 800, step = 1, label = "Width" },
-    { key = "left.backdrop", type = "toggle", label = "Background" },
-}
-for _, r in ipairs(slotRows("left", 4)) do leftRows[#leftRows + 1] = r end
 
 local M = E.module("info", {
     label = "Info panels",
@@ -46,7 +40,6 @@ local M = E.module("info", {
     defaults = {
         font = "geist", size = 11, glyphs = true,
         strip = { enabled = false, width = 280, backdrop = false, slot1 = "gold", slot2 = "durability", slot3 = "system", slot4 = "bags", slot5 = "none" },
-        left = { enabled = false, width = 340, backdrop = true, slot1 = "clock", slot2 = "coords", slot3 = "xp", slot4 = "none" },
         clock = { realm = false, hours24 = true },
         bars = { text = "hover" },
         xp = { enabled = true, width = 584, height = 4 }, -- under the action bars
@@ -55,7 +48,6 @@ local M = E.module("info", {
     },
     options = {
         { title = "Info strip", rows = stripRows },
-        { title = "Left panel", rows = leftRows },
         { title = "Text", rows = {
             { key = "font", type = "select", values = { { "geist", "Geist" }, { "friz", "Friz" } }, label = "Font" },
             { key = "size", type = "range", min = 8, max = 16, step = 1, label = "Text size" },
@@ -326,7 +318,6 @@ function M:Initialize()
     driver:SetScript("OnEvent", guard(onEvent))
     driver:SetScript("OnUpdate", guard(onUpdate))
     panel("InfoStrip", "Info strip", "strip", { "BOTTOMRIGHT", "BOTTOMRIGHT", -24, 10 })
-    panel("InfoLeft", "Left info panel", "left", { "BOTTOMLEFT", "BOTTOMLEFT", 12, 6 })
     M.buildBars()
     self:Update()
 end

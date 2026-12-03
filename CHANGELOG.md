@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.44 (2026-12-03)
+
+No restart needed: `/reload` is enough.
+
+- Chat redesigned: flush in the bottom-left corner with no box. The text floats on the world; hover
+  or type and a soft dark shade fades up behind it with small tabs and a copy icon.
+- The typing line sits under the messages in its own row and never covers a line. It shows a quiet
+  field with a gold underline only while you type.
+- The left info panel is gone (it was off by default). The info strip at the bottom right stays.
+
 ## 0.9.4-nightly.43 (2026-12-03)
 
 **Restart the game client fully** (one restart covers nightly.42 and this): it adds the health orb's

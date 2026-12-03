@@ -308,6 +308,19 @@ style.lua; every default position there derives from it, so parts line up and ca
 - **Colour.** Gold only for names, frames, rims and "on" states. Crimson for your health, the power
   colour for mana, health green for your pet. Everything else is slate and muted text.
 
+## Design: the chat
+
+The game chat owns the bottom-left corner, flush on the cluster's 14 margin. Its holder (the "Chat"
+mover) is its whole footprint: a 20 tab row, the messages, and a 22 typing row kept free under them
+(or between the tabs and the messages), so the box never covers a line and nothing else may sit
+there. No box: the text floats on the world with a shadow. Hovering or typing brings up, over 0.2s,
+a soft black radial glow centred off the screen corner (`worldmap/media/glow.tga`), the tabs (Friz 11,
+muted, the active one gold with a 1px `goldSoft` underline; unread pulses gold) and a drawn copy
+glyph (two offset hairline sheets) at the row's right end. The typing line has a recessed field with
+a `goldSoft` foot only while focused, Blizzard's channel header ("Party:") in the channel colour.
+Messages fade after `fadeTime`; the whole chat fades out when idle and returns on a message, hover
+or Enter. There is no left info panel.
+
 ## Concept (default layout)
 
 The concept was the starting point, not a spec: new parts are designed to be the best they can be in

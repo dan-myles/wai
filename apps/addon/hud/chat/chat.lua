@@ -1,23 +1,31 @@
 -- Chat: Blizzard's chat frames restyled in place, never replaced, so chat addons, link handlers and
 -- wai's own hooks (ask.lua reads CHAT_MSG_* events and hooks SetItemRef / HandleModifiedItemClick)
--- keep working. The frames lose their art and sit on the "Chat" mover in the bottom-left corner:
--- boxless until hovered, docked tabs in one even row of wai tabs, the edit box a wai field only while
--- you type, and the whole chat fading out when nothing happens. Message rewriting, history and the
--- copy box are in text.lua.
+-- keep working. The frames lose their art and sit on the "Chat" mover flush in the bottom-left corner.
+-- The holder is the whole footprint, top to bottom: the tab row, the messages, the typing row (kept
+-- free so the box never covers a line). Text floats on the world with a shadow; hovering or typing
+-- brings up a soft dark corner glow, the tabs and the copy glyph. The whole chat fades out when
+-- nothing happens. Message rewriting, history and the copy box are in text.lua.
 
 local _, ns = ...
 local E = ns.E
 local T, C = E.T, E.C
 local guard = ns.core.guard
 
-local TABS = 22 -- room for the tab strip at the top of the holder
-local TAB_PAD, TAB_GAP = 8, 8 -- each tab is its text plus TAB_PAD a side; TAB_GAP between tabs
+local TABS = 20 -- the tab row at the top of the holder
+local ROW, GAP = 22, 4 -- the typing row, and the gap between it and the messages
+local TAB_PAD, TAB_GAP = 6, 10 -- each tab is its text plus TAB_PAD a side; TAB_GAP between tabs
+-- The hover backdrop: wai's radial glow (the world map's), tinted black and centred just off the
+-- holder's bottom-left corner (the screen corner by default, so three quarters of it are off screen),
+-- reaching GLOW times the chat's size so the text sits in the dense part and the edge dissolves well
+-- past it. No box, no seams, and no hard edge wherever the chat is moved.
+local GLOW_TEX = "Interface\\AddOns\\wai\\hud\\worldmap\\media\\glow.tga"
+local GLOW, GLOW_ALPHA = 3, 0.62
 
 local M = E.module("chat", {
     label = "Chat",
     order = 55,
     defaults = {
-        width = 340, height = 130,
+        width = 360, height = 156,
         boxless = true, hideButtons = true, editBox = "below", dockAll = true,
         font = "geist", size = 13, outline = false,
         classNames = true, shortChannels = true, urls = true, timestamps = "off",
@@ -27,10 +35,10 @@ local M = E.module("chat", {
     options = {
         { title = "Look", rows = {
             { key = "width", type = "range", min = 200, max = 800, step = 1, label = "Width", hint = "How wide the chat is." },
-            { key = "height", type = "range", min = 80, max = 500, step = 1, label = "Height", hint = "How tall the chat is, tabs included." },
-            { key = "boxless", type = "toggle", label = "Boxless", hint = "No background until you hover the chat." },
+            { key = "height", type = "range", min = 100, max = 500, step = 1, label = "Height", hint = "How tall the chat is, tabs and typing line included." },
+            { key = "boxless", type = "toggle", label = "Boxless", hint = "Text floats on the world; a soft shade comes up only while you hover or type." },
             { key = "hideButtons", type = "toggle", label = "Hide chat buttons", hint = "Hides the menu, channel, social and scroll buttons." },
-            { key = "editBox", type = "select", values = { { "below", "Below" }, { "above", "Above" } }, label = "Typing box", hint = "Where the box you type in sits." },
+            { key = "editBox", type = "select", values = { { "below", "Below" }, { "above", "Above" } }, label = "Typing line", hint = "Under the messages, or between the tabs and the messages." },
             { key = "dockAll", type = "toggle", label = "One tab row", hint = "At login, chat windows floating on their own join the tab row." },
         } },
         { title = "Text", rows = {
@@ -133,8 +141,8 @@ local function active(chat)
     return chat:IsShown()
 end
 
--- Active: gold Friz with the goldSoft underline. Unread: gold, pulsing (the driver sets alpha).
--- Otherwise muted, lifting to text colour on hover.
+-- Active: gold Friz with a goldSoft underline. Unread: gold, pulsing (the driver sets alpha).
+-- Otherwise muted, lifting to text colour on hover. The row itself shows only on hover or typing.
 function M.paintTab(tab)
     local on = active(tab.waiChat)
     if on then tab.waiUnread = nil end
@@ -157,15 +165,15 @@ local function styleTab(chat)
     tab.waiChat = chat
     tab.waiText = part(tab, "Text", "Text")
     if tab.waiText then
-        tab.waiText:SetFontObject(T.font("display", 12))
+        tab.waiText:SetFontObject(T.font("display", 11))
         tab.waiText:SetShadowOffset(1, -1)
         tab.waiText:SetShadowColor(0, 0, 0, 0.9)
     end
     tab.waiLine = T.solid(tab, "OVERLAY", C.goldSoft)
-    tab.waiLine:SetHeight(2)
+    tab.waiLine:SetHeight(1)
     local anchor = tab.waiText or tab
-    tab.waiLine:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
-    tab.waiLine:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -3)
+    tab.waiLine:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    tab.waiLine:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
     tab:HookScript("OnEnter", guard(function(self) M.paintTab(self) end))
     tab:HookScript("OnLeave", guard(function(self) M.paintTab(self) end))
     tabs[#tabs + 1] = tab
@@ -186,13 +194,14 @@ end
 
 -- Blizzard's dock sizes tabs for its own font and splits them into fixed tabs and a scrolling strip
 -- after them (the gap, and a second row once it overflows). After each of its updates the docked
--- tabs go in one row across the top of the holder, each as wide as its text. They're parented to our
+-- tabs go in one row across the top of the holder, each as wide as its text, the first one's text
+-- flush with the messages under it. They're parented to our
 -- strip so the strip's clipping can't hide them and the idle fade carries them; Blizzard parents them
 -- back on its next update and we follow it again.
 function M.layoutTabs()
     if not holder then return end
     local inRow = {}
-    local x = 0
+    local x = -TAB_PAD
     for _, chat in ipairs(docked()) do
         local tab = _G[(chat:GetName() or "") .. "Tab"]
         if tab and tab.waiLine and tab:IsShown() then
@@ -235,40 +244,55 @@ end
 
 -- Edit box -----------------------------------------------------------------------------------------
 
+-- Blizzard's box keeps its own header ("Party:", in the channel's colour) and text insets: it sets
+-- them on every channel change. We only take its art away and add a field that shows while focused:
+-- a recessed strip with a goldSoft hairline along its foot.
 local function styleBox(chat)
     local box = part(chat, "editBox", "EditBox")
-    if not box or box.waiBorder then return end
+    if not box or box.waiField then return end
     E.strip(box)
     box.waiChat = chat
-    box.waiBorder = E.border(box, C.line, T.alpha(C.inset, 0.92))
+    local field = T.solid(box, "BACKGROUND", T.alpha(C.inset, 0.72), -7)
+    field:SetAllPoints()
+    local line = T.solid(box, "BACKGROUND", T.alpha(C.goldSoft, 0.8), -6)
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    box.waiField = { field = field, line = line }
+    function box.waiField:SetShown(on)
+        self.field:SetShown(on)
+        self.line:SetShown(on)
+    end
     -- Classic chat style keeps the box shown while nobody types: only the focused box has a field.
-    box.waiBorder:SetShown(false)
+    box.waiField:SetShown(false)
     box.waiHeader = part(box, "header", "Header")
-    if box.SetTextInsets then box:SetTextInsets(8, 8, 0, 0) end
     box:HookScript("OnEditFocusGained", guard(function(self)
-        self.waiBorder:SetShown(true)
-        self.waiBorder:SetBorder(C.goldSoft)
+        self.waiField:SetShown(true)
         M.wake()
     end))
     box:HookScript("OnEditFocusLost", guard(function(self)
-        self.waiBorder:SetBorder(C.line)
-        self.waiBorder:SetShown(false)
+        self.waiField:SetShown(false)
         M.wake()
     end))
     boxes[#boxes + 1] = box
 end
 
+-- Docked windows share the holder's typing row; a window left floating keeps its box under itself.
 local function placeBox(box, db)
     local chat = box.waiChat
+    local docked = chat == ChatFrame1 or chat.isDocked
     box:ClearAllPoints()
-    if db.editBox == "above" then
-        box:SetPoint("BOTTOMLEFT", chat, "TOPLEFT", 0, TABS + 4)
-        box:SetPoint("BOTTOMRIGHT", chat, "TOPRIGHT", 0, TABS + 4)
+    if not docked then
+        box:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -GAP)
+        box:SetPoint("TOPRIGHT", chat, "BOTTOMRIGHT", 0, -GAP)
+    elseif db.editBox == "above" then
+        box:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -TABS)
+        box:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -TABS)
     else
-        box:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -4)
-        box:SetPoint("TOPRIGHT", chat, "BOTTOMRIGHT", 0, -4)
+        box:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+        box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
     end
-    box:SetHeight(22)
+    box:SetHeight(ROW)
     setFont(box, db)
     setFont(box.waiHeader, db)
 end
@@ -309,8 +333,9 @@ local function style(chat)
     M.hookLinks(chat)
 end
 
--- ChatFrame1 sits inside the holder under the tab strip; docked frames are anchored to it by
--- Blizzard, so they follow. Saving the position keeps Blizzard's restore code from moving it back.
+-- ChatFrame1 sits inside the holder between the tab row and the typing row (or under both when the
+-- typing line is above); docked frames are anchored to it by Blizzard, so they follow. Saving the
+-- position keeps Blizzard's restore code from moving it back.
 local function place()
     local chat = ChatFrame1
     if not (chat and holder) then return end
@@ -319,8 +344,9 @@ local function place()
     if chat.SetMovable then chat:SetMovable(true) end
     if chat.SetUserPlaced then chat:SetUserPlaced(true) end
     chat:ClearAllPoints()
-    chat:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
-    chat:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -TABS)
+    local above = M.db.editBox == "above"
+    chat:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, above and 0 or ROW + GAP)
+    chat:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -TABS - (above and ROW + GAP or 0))
     if FCF_SavePositionAndDimensions then pcall(FCF_SavePositionAndDimensions, chat) end
     placing = false
 end
@@ -337,7 +363,7 @@ local function moved()
     end)
 end
 
--- Hover panel, unread pulse -------------------------------------------------------------------------
+-- Hover shade, unread pulse -------------------------------------------------------------------------
 
 local shown, clock, beat = 0, 0, 0
 local function focused()
@@ -392,8 +418,9 @@ local function tick(_, elapsed)
         local step = elapsed / 0.2
         shown = want > shown and math.min(want, shown + step) or math.max(want, shown - step)
         holder.bg:SetAlpha(shown)
+        holder.tabs:SetAlpha(shown)
         holder.copy:SetAlpha(shown)
-        holder.copy:EnableMouse(shown > 0.5) -- invisible, it mustn't catch clicks meant for the tabs
+        holder.copy:EnableMouse(shown > 0.5) -- invisible, it mustn't catch clicks meant for the chat
     end
     if beat < 0.05 then return end
     beat = 0
@@ -402,6 +429,31 @@ local function tick(_, elapsed)
     for _, tab in ipairs(tabs) do
         if tab.waiUnread and tab.waiText then tab.waiText:SetAlpha(pulse) end
     end
+end
+
+-- Copy: two offset hairline sheets, muted, goldSoft on hover; at the right end of the tab row.
+function M.copyButton(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(16, 16)
+    b:SetFrameStrata("MEDIUM")
+    local function sheet(x, y)
+        local f = CreateFrame("Frame", nil, b)
+        f:SetSize(7, 8)
+        f:SetPoint("CENTER", x, y)
+        return E.border(f, C.muted, T.alpha(C.bg, 0.9), "ARTWORK")
+    end
+    b.sheets = { sheet(-2, 2), sheet(2, -2) }
+    local function paint(c) for _, s in ipairs(b.sheets) do s:SetBorder(c) end end
+    b:SetScript("OnClick", guard(function() M.copyChat() end))
+    b:SetScript("OnEnter", guard(function(self)
+        paint(C.goldSoft)
+        T.tooltip(self, "Copy chat", "Opens the recent lines of this tab in a box you can copy from.")
+    end))
+    b:SetScript("OnLeave", guard(function()
+        paint(C.muted)
+        GameTooltip:Hide()
+    end))
+    return b
 end
 
 -- Module -----------------------------------------------------------------------------------------------
@@ -417,26 +469,29 @@ function M:Initialize()
     holder:SetSize(self.db.width, self.db.height)
     holder.bg = CreateFrame("Frame", nil, holder)
     holder.bg:SetAllPoints()
-    holder.bg.border = E.border(holder.bg, T.alpha(C.line, 0.8), T.alpha(C.bg, 0.55))
+    holder.bg.glow = holder.bg:CreateTexture(nil, "BACKGROUND")
+    holder.bg.glow:SetTexture(GLOW_TEX)
+    holder.bg.glow:SetVertexColor(0, 0, 0, GLOW_ALPHA)
+    holder.bg.glow:SetPoint("CENTER", holder, "BOTTOMLEFT", -E.cluster.margin, -E.cluster.margin)
     holder.bg:SetAlpha(0)
-    holder.copy = T.button(holder, "ghost", "Copy", { height = 18, size = 10, padding = 12, onClick = function() M.copyChat() end })
-    holder.copy:SetPoint("TOPRIGHT", -2, -2)
-    holder.copy:SetFrameStrata("MEDIUM")
+    holder.copy = M.copyButton(holder)
+    holder.copy:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -2)
     holder.copy:SetAlpha(0)
-    holder.copy:HookScript("OnEnter", function(b) T.tooltip(b, "Copy chat", "Opens the recent lines of this tab in a box you can copy from.") end)
-    holder.copy:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    holder.copy:EnableMouse(false)
     holder.tabs = CreateFrame("Frame", nil, holder)
     holder.tabs:SetAllPoints()
     holder.tabs:SetFrameLevel(holder:GetFrameLevel() + 5)
+    holder.tabs:SetAlpha(0)
     holder:SetScript("OnUpdate", guard(tick))
     M.holder = holder
-    -- Pinned to the corner; the typing box (26 tall with its gap) fits under it.
-    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", 12, 34 })
+    -- Flush in the corner on the action bars' baseline; the typing row is inside the holder.
+    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", E.cluster.margin, E.cluster.margin })
 
     hooksecurefunc(ChatFrame1, "SetPoint", function() moved() end)
-    -- Tabs stay visible when the mouse is away, like the concept (Blizzard reads these on each fade).
+    -- Our tab row shows and hides the tabs as one; Blizzard's own per-tab fade (it reads these on each
+    -- fade) would only fight it.
     CHAT_FRAME_TAB_SELECTED_NOMOUSE_ALPHA = 1
-    CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA = 0.6
+    CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA = 1
     for _, name in ipairs({ "FCF_Tab_OnClick", "FCFDock_SelectWindow", "FCFTab_UpdateColors", "FCF_DockUpdate", "FCF_Close" }) do
         hook(name, M.paintTabs)
     end
@@ -486,6 +541,7 @@ function M:Update()
     if not holder then return end
     local db = self.db
     holder:SetSize(db.width, db.height)
+    holder.bg.glow:SetSize((db.width + E.cluster.margin) * GLOW * 2, (db.height + E.cluster.margin) * GLOW * 2)
     for _, chat in ipairs(M.frames()) do
         style(chat)
         setFont(chat, db)

@@ -73,10 +73,13 @@ return {
     t.ok(mover, "Chat mover exists")
     local p, _, rp, x, y = mover:GetPoint(1)
     t.eq(p, "BOTTOMLEFT", "mover point")
-    t.eq(x, 12, "pinned to the left edge")
-    t.eq(y, 34, "pinned to the bottom, the typing box under it")
-    t.eq(WaiChatHolder:GetWidth(), 340, "holder width")
-    t.eq(select(2, ChatFrame1:GetPoint(1)), WaiChatHolder, "ChatFrame1 sits in the holder")
+    t.eq(x, E.cluster.margin, "pinned to the left edge")
+    t.eq(y, E.cluster.margin, "pinned to the bottom, on the bars' baseline")
+    t.eq(WaiChatHolder:GetWidth(), 360, "holder width")
+    local _, rel, _, _, cy = ChatFrame1:GetPoint(1)
+    t.eq(rel, WaiChatHolder, "ChatFrame1 sits in the holder")
+    t.eq(cy, 26, "messages stop above the typing row")
+    t.eq(select(5, ChatFrame1:GetPoint(2)), -20, "messages start under the tab row")
     t.ok((W.chatSaved or 0) > 0, "position saved through FCF")
     ChatFrame1:ClearAllPoints() -- Blizzard moving it
     ChatFrame1:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -101,20 +104,21 @@ return {
     for i, tab in ipairs(row) do
       local p, rel, rp, tx, ty = tab:GetPoint(1)
       t.ok(p == "BOTTOMLEFT" and rel == WaiChatHolder and rp == "TOPLEFT", "tab " .. i .. " on the holder's top edge")
-      t.eq(ty, -22, "tab " .. i .. " in the one row")
-      t.eq(tab:GetWidth(), #tab.waiText.text * 6 + 16, "tab " .. i .. " sized to its text")
+      t.eq(ty, -20, "tab " .. i .. " in the one row")
+      if i == 1 then t.eq(tx, -6, "first tab's text flush with the messages") end
+      t.eq(tab:GetWidth(), math.ceil(#tab.waiText.text * 5.5) + 12, "tab " .. i .. " sized to its text")
       t.eq(tab:GetParent(), WaiChatHolder.tabs, "tab " .. i .. " on our strip")
       if left then t.eq(tx, left, "tab " .. i .. " evenly spaced") end
-      left = tx + tab:GetWidth() + 8
+      left = tx + tab:GetWidth() + 10
     end
     -- Blizzard's dock lays them out again (its own widths and parents): we follow it.
     ChatFrame2Tab:SetParent(UIParent)
     ChatFrame2Tab:SetWidth(120)
     FCF_DockUpdate()
-    t.eq(ChatFrame2Tab:GetWidth(), #"Combat Log" * 6 + 16, "re-laid out after the dock")
+    t.eq(ChatFrame2Tab:GetWidth(), math.ceil(#"Combat Log" * 5.5) + 12, "re-laid out after the dock")
     t.eq(ChatFrame2Tab:GetParent(), WaiChatHolder.tabs, "back on our strip")
     -- No dark band: the typing box has no field until you type.
-    t.ok(not ChatFrame1EditBox.waiBorder.fill:IsShown(), "no typing field while nobody types")
+    t.ok(not ChatFrame1EditBox.waiField.field:IsShown(), "no typing field while nobody types")
 
     -- Idle fade: everything fades after idleTime with nothing happening; a message, hovering or
     -- typing brings it back. Driven through the holder's OnUpdate, so the stub's clock (and other
@@ -143,7 +147,7 @@ return {
     t.eq(ChatFrame1:GetAlpha(), 0, "faded again")
     ChatFrame1EditBox.scripts.OnEditFocusGained(ChatFrame1EditBox)
     ChatFrame1EditBox.HasFocus = function() return true end
-    t.ok(ChatFrame1EditBox.waiBorder.fill:IsShown(), "typing field while typing")
+    t.ok(ChatFrame1EditBox.waiField.field:IsShown(), "typing field while typing")
     step(0.1, 3)
     t.eq(ChatFrame1EditBox:GetAlpha(), 1, "Enter to type brings it back")
     idle()
@@ -174,15 +178,31 @@ return {
     t.ok(not ChatFrame1Tab.waiUnread, "selecting clears unread")
     t.eq(ChatFrame1TabText:GetAlpha(), 1, "pulse stops")
 
-    -- Edit box
+    -- Edit box: the holder's bottom row, under the messages; a field with a goldSoft foot while focused
     local box = ChatFrame1EditBox
-    t.ok(box.waiBorder, "edit box has a wai border")
+    t.ok(box.waiField, "edit box has a wai field")
     t.eq(ChatFrame1EditBoxLeft:GetAlpha(), 0, "edit box art hidden")
-    t.eq(box:GetPoint(1), "TOPLEFT", "edit box below the chat")
+    local bp, brel, _, _, by = box:GetPoint(1)
+    t.ok(bp == "BOTTOMLEFT" and brel == WaiChatHolder and by == 0, "edit box in the holder's bottom row")
+    t.eq(box:GetHeight() + 4, select(5, ChatFrame1:GetPoint(1)), "edit box never under the messages")
+    t.eq(ChatFrame3EditBox:GetPoint(1), "BOTTOMLEFT", "docked windows share the row")
     box.scripts.OnEditFocusGained(box)
-    t.eq(box.waiBorder.edges[1].color[1], E.C.goldSoft[1], "focus border goldSoft")
+    t.ok(box.waiField.line:IsShown(), "focus line shown")
+    t.eq(box.waiField.line.color[1], E.C.goldSoft[1], "focus line goldSoft")
     box.scripts.OnEditFocusLost(box)
-    t.eq(box.waiBorder.edges[1].color[1], E.C.line[1], "border back to line")
+    t.ok(not box.waiField.line:IsShown(), "focus line gone")
+
+    -- Hover shade: the glow, tabs and copy glyph come up on hover and go again
+    step(0.1, 3)
+    t.eq(WaiChatHolder.tabs:GetAlpha(), 0, "tabs hidden while not hovered")
+    t.eq(WaiChatHolder.bg:GetAlpha(), 0, "no backdrop while not hovered")
+    WaiChatHolder.IsMouseOver = function() return true end
+    step(0.1, 3)
+    t.eq(WaiChatHolder.tabs:GetAlpha(), 1, "tabs on hover")
+    t.eq(WaiChatHolder.bg:GetAlpha(), 1, "backdrop on hover")
+    WaiChatHolder.IsMouseOver = nil
+    step(0.1, 3)
+    t.eq(WaiChatHolder.tabs:GetAlpha(), 0, "tabs hide again")
 
     -- Short channel names on plain text
     ChatFrame1:AddMessage("|Hchannel:channel:1|h[1. General - Ashenvale]|h [Bob]: lfg")
@@ -298,7 +318,9 @@ return {
     t.ok(E.set("chat.width", 420), "width set")
     t.eq(WaiChatHolder:GetWidth(), 420, "holder resized")
     E.set("chat.editBox", "above")
-    t.eq(box:GetPoint(1), "BOTTOMLEFT", "edit box above")
+    t.eq(box:GetPoint(1), "TOPLEFT", "edit box above")
+    t.eq(select(5, ChatFrame1:GetPoint(1)), 0, "messages to the bottom")
+    t.eq(select(5, ChatFrame1:GetPoint(2)), -46, "messages under the tabs and typing row")
     E.set("chat.hideButtons", false)
     t.ok(ChatFrameMenuButton:GetParent() ~= E.hidden, "menu button back")
     E.set("chat.fadeTime", 60)
@@ -318,6 +340,6 @@ return {
     t.eq(WaiChatHolder.bg:GetAlpha(), 1, "panel shown when not boxless")
     -- Back to the defaults key by key (E.resetProfile would re-run every other part too).
     for k, v in pairs(E.defaults.chat) do t.ok(E.set("chat." .. k, v), "reset " .. k) end
-    t.eq(WaiChatHolder:GetWidth(), 340, "reset re-applies")
+    t.eq(WaiChatHolder:GetWidth(), 360, "reset re-applies")
   end,
 }

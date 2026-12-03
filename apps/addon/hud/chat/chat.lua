@@ -1,6 +1,6 @@
 -- Chat: Blizzard's chat frames restyled in place, never replaced, so chat addons, link handlers and
 -- wai's own hooks (ask.lua reads CHAT_MSG_* events and hooks SetItemRef / HandleModifiedItemClick)
--- keep working. The frames lose their art and sit on the "Chat" mover flush in the bottom-left corner.
+-- keep working (chat bubbles are bubbles.lua). The frames lose their art and sit on the "Chat" mover flush in the bottom-left corner.
 -- The holder is the whole footprint, top to bottom: the tab row, the messages, the typing row (kept
 -- free so the box never covers a line). Text floats on the world with a shadow; hovering or typing
 -- brings up a soft dark corner glow, the tabs and the copy glyph. The whole chat fades out when
@@ -32,6 +32,7 @@ local M = E.module("chat", {
         font = "geist", size = 13, outline = false,
         classNames = true, shortChannels = true, urls = true, timestamps = "off",
         fade = true, fadeTime = 30, idle = true, idleTime = 20, sticky = true, whisperSound = "off",
+        bubbles = { style = true, names = true, size = 12, instance = "show" },
         history = { enabled = true, lines = 50, party = true, guild = true, whisper = true, say = false, channels = false },
     },
     options = {
@@ -59,6 +60,12 @@ local M = E.module("chat", {
             { key = "idleTime", type = "range", min = 5, max = 120, step = 5, label = "Fade when idle after (seconds)" },
             { key = "sticky", type = "toggle", label = "Sticky channels", hint = "The typing box remembers the last channel you used, including whispers." },
             { key = "whisperSound", type = "select", values = { { "off", "Off" }, { "tell", "Tell" }, { "bell", "Bell" }, { "ping", "Ping" } }, label = "Whisper sound", hint = "An extra sound when someone whispers you." },
+        } },
+        { title = "Chat bubbles", rows = {
+            { key = "bubbles.style", type = "toggle", label = "wai bubbles", hint = "Compact dark bubbles with the speaker's name. In dungeons the game doesn't let addons restyle bubbles: only the font changes there." },
+            { key = "bubbles.names", type = "toggle", label = "Speaker's name", hint = "The name over the text, in their class colour." },
+            { key = "bubbles.size", type = "range", min = 9, max = 18, step = 1, label = "Bubble text size" },
+            { key = "bubbles.instance", type = "select", values = { { "show", "Show" }, { "hide", "Hide" } }, label = "Bubbles in dungeons", hint = "Hide turns the game's bubbles off inside instances (they can't be restyled there) and back on when you leave. The chat still has every line." },
         } },
         { title = "History", rows = {
             { key = "history.enabled", type = "toggle", label = "Keep chat history", hint = "Shows your last messages again, dimmed, after a reload or login. Stays on this computer." },
@@ -544,6 +551,8 @@ function M:Initialize()
     events:SetScript("OnEvent", function() E.update(M) end)
 
     M.listen()
+    -- bubbles.lua is missing until a full client restart after the update that added it.
+    if M.listenBubbles then M.listenBubbles() end
     self:Update()
     -- After Blizzard's own login setup of the chat windows, so the lines aren't lost and the windows
     -- it restored are there to dock.
@@ -584,4 +593,5 @@ function M:Update()
         applyFade()
     end
     M.applyText(db)
+    if M.applyBubbles then M.applyBubbles(db) end
 end

@@ -52,6 +52,12 @@ return {
     _G.FCF_DockFrame = _G.FCF_DockFrame or function(f) f.isDocked = true; FCF_DockUpdate() end
     _G.FCF_StartAlertFlash = _G.FCF_StartAlertFlash or function() end
     _G.ChatEdit_UpdateHeader = _G.ChatEdit_UpdateHeader or function() end
+    -- Chat bubbles: the client's list (W.bubbles), the shared font, instances and class lookups.
+    W.bubbles = {}
+    _G.C_ChatBubbles = { GetAllChatBubbles = function() return W.bubbles end }
+    if not _G.ChatBubbleFont then CreateFont("ChatBubbleFont") end
+    _G.IsInInstance = _G.IsInInstance or function() return W.inInstance == true end
+    _G.GetPlayerInfoByGUID = _G.GetPlayerInfoByGUID or function(guid) if guid == "Player-1" then return "Mage", "MAGE" end end
     _G.FCF_StopAlertFlash = _G.FCF_StopAlertFlash or function() end
     _G.ChatTypeInfo = _G.ChatTypeInfo or {
       SAY = { r = 1, g = 1, b = 1, sticky = 1 }, GUILD = { r = 0.25, g = 1, b = 0.25, sticky = 1 },
@@ -347,6 +353,54 @@ return {
     E.set("chat.boxless", false)
     W.tick(0.1, 3)
     t.eq(WaiChatHolder.bg:GetAlpha(), 1, "panel shown when not boxless")
+    -- Chat bubbles: art hidden, a panel round the text, the speaker's name in their class colour
+    local function bubble(forbidden)
+      local b = CreateFrame("Frame", nil, UIParent)
+      local holder = CreateFrame("Frame", nil, b)
+      holder.String = holder:CreateFontString()
+      holder.Tail = holder:CreateTexture()
+      holder.art = holder:CreateTexture()
+      if forbidden then b.IsForbidden = function() return true end end
+      W.bubbles[#W.bubbles + 1] = b
+      return b, holder
+    end
+    local b1, h1 = bubble()
+    local b2 = bubble(true)
+    W.fire("CHAT_MSG_SAY", "hello there", "Bob-Forever", "", "", "", "", 0, 0, "", 0, 1, "Player-1")
+    h1.String:SetText("hello there")
+    M.scanBubbles()
+    t.ok(b1.waiPanel and b1.waiPanel:IsShown(), "bubble skinned")
+    t.eq(h1.art:GetAlpha(), 0, "bubble art hidden")
+    t.eq(h1.Tail:GetAlpha(), 0, "Blizzard's tail hidden")
+    t.ok(not b2.waiPanel, "forbidden bubble left alone")
+    t.eq(b1.waiPanel.name:GetText(), "Bob", "speaker's name over the text")
+    t.eq(b1.waiPanel.name.textColor[1], RAID_CLASS_COLORS.MAGE.r, "in their class colour")
+    local _, rel, _, px = b1.waiPanel:GetPoint(1)
+    t.ok(rel == h1.String and px == -8, "panel hugs the text")
+    t.eq(h1.String.textColor[1], E.C.text[1], "text off-white")
+    h1.String:SetText(W.secret("hush"))
+    M.scanBubbles()
+    t.ok(not b1.waiPanel.name:IsShown(), "secret text: no name, no error")
+    t.eq(select(2, ChatBubbleFont:GetFont()), 12, "bubble font size")
+    t.ok(ChatBubbleFont:GetFont():find("Geist", 1, true), "bubble font Geist")
+    E.set("chat.bubbles.style", false)
+    t.eq(h1.art:GetAlpha(), 1, "style off: Blizzard's art back")
+    t.ok(not b1.waiPanel:IsShown(), "style off: panel hidden")
+    t.ok(not ChatBubbleFont:GetFont():find("Geist", 1, true), "style off: font restored")
+    E.set("chat.bubbles.style", true)
+    -- In dungeons: hidden through the CVars, put back on the way out
+    W.cvars = W.cvars or {}
+    W.cvars.chatBubbles, W.cvars.chatBubblesParty = "1", "1"
+    W.inInstance = true
+    E.set("chat.bubbles.instance", "hide")
+    t.eq(W.cvars.chatBubbles, "0", "bubbles off in an instance")
+    t.eq(W.cvars.chatBubblesParty, "0", "party bubbles off in an instance")
+    W.inInstance = false
+    W.fire("ZONE_CHANGED_NEW_AREA")
+    t.eq(W.cvars.chatBubbles, "1", "bubbles back outside")
+    t.eq(WaiDB.hud.global.bubbleCVars.chatBubbles, nil, "nothing left to restore")
+    W.bubbles = {}
+
     -- Back to the defaults key by key (E.resetProfile would re-run every other part too).
     for k, v in pairs(E.defaults.chat) do t.ok(E.set("chat." .. k, v), "reset " .. k) end
     t.eq(WaiChatHolder:GetWidth(), 360, "reset re-applies")

@@ -153,6 +153,12 @@ local ppct = UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
 
 - Chat filters: `ChatFrameUtil.AddMessageEventFilter`; `C_ChatInfo.SendChatMessage`; message text can be secret.
   Frames `ChatFrameNTab`, `ChatFrameMenuButton`, `ChatFrameChannelButton`, `QuickJoinToastButton`.
+- Chat bubbles (retail engine, unverified on Forever beyond this): `C_ChatBubbles.GetAllChatBubbles(includeForbidden)`
+  lists the world's bubble frames; each one's first child holds `.String` (the text, maybe secret), `.Tail` and
+  the backdrop art. **Inside instances every bubble is forbidden**: no addon can restyle, move, read or hide it,
+  and friendly nameplates there are forbidden too, so nothing can be anchored over a party member's head. What
+  still works there: the shared `ChatBubbleFont` font object (its font reaches forbidden bubbles too) and the
+  `chatBubbles` / `chatBubblesParty` CVars (on or off, not per bubble). There is no unit-to-screen API.
 - Minimap is retail-layout: `MinimapCompassTexture`, `Minimap:SetMaskTexture(...)`, define `GetMinimapShape()`;
   `MinimapCluster.Tracking`, `.IndicatorFrame.MailFrame`, `.ZoneTextButton`, `.BorderTop`, `Minimap.ZoomIn/ZoomOut`, `AddonCompartmentFrame`.
 - `BackdropTemplate` exists. Settings: `Settings.RegisterCanvasLayoutCategory` (fallback `InterfaceOptions_AddCategory`).

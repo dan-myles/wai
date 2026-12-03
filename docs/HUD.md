@@ -343,6 +343,14 @@ is pulled from its 15 indent to the messages' edge after each `ChatEdit_UpdateHe
 Messages fade after `fadeTime`; the whole chat fades out when idle and returns on a message, hover
 or Enter. There is no left info panel.
 
+Chat bubbles (`chat/bubbles.lua`) are Blizzard's own, reskinned where the client allows it: outside
+instances the art goes and a compact rounded panel (`bg` at 86%, a `line` hairline, radius 6) hugs the
+text 8/5 in, the speaker's name in Friz 10 over it in their class colour (else the chat type's),
+matched by message text from the CHAT_MSG events (never secret text; kept in memory 30s), off-white
+Geist text, the minimap's small triangle as the tail, and a 0.15s fade in. Inside instances bubbles are
+forbidden frames (FOREVER-API.md): they keep Blizzard's box and only take the font; "Bubbles in
+dungeons: Hide" turns the CVars off there and puts the player's values back on the way out.
+
 ## Concept (default layout)
 
 The concept was the starting point, not a spec: new parts are designed to be the best they can be in

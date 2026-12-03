@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4-nightly.48 (2026-12-03)
+
+**Restart the game client fully**: this adds a file (chat bubbles).
+
+- Chat bubbles redesigned: a compact dark rounded bubble that hugs the text, the speaker's name small
+  over it in their class colour, a small tail, and a quick fade in.
+- Inside dungeons the game doesn't let addons restyle bubbles, so there they keep Blizzard's box with
+  wai's font. New option in Chat > Chat bubbles: "Bubbles in dungeons: Hide" turns them off inside
+  instances and back on when you leave. The chat still shows every line.
+
 ## 0.9.4-nightly.47 (2026-12-03)
 
 A `/reload` is enough: no new files.

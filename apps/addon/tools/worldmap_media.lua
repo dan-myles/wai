@@ -87,7 +87,7 @@ local F = 256
 write(dir .. "/feather.tga", F, F, function(x, y)
     local u, v = (x + 0.5) / F, (y + 0.5) / F
     local edge = math.min(u, 1 - u, v, 1 - v)
-    return smooth(0.03, 0.13, edge)
+    return smooth(0.03, 0.2, edge)
 end)
 
 print("wrote " .. dir .. "/marker.tga, glow.tga, vignette.tga, oval.tga, feather.tga")

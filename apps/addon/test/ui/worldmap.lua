@@ -270,7 +270,12 @@ return {
     t.ok(ash.frame:IsShown() and ash.loaded, "your zone drawn and loaded")
     t.ok(near(ash.scale, 0.6), "its art scaled to its rect")
     local tex = {}
-    for _, r in ipairs(ash.frame.regions) do if r.kind == "Texture" then tex[r.texture] = r end end
+    local strip
+    for _, r in ipairs(ash.frame.regions) do
+      if r.kind == "Texture" then
+        if r.fade then strip = strip or (r.texture == 8073182 and r) else tex[r.texture] = r end
+      end
+    end
     t.ok(tex[8073181] and tex[8073182], "the table's pieces")
     t.eq(tex[8073181].color[1], 0.52, "unexplored: dimmed")
     t.eq(select(4, tex[8073181]:GetPoint(1)), 272, "at its offset on the zone's art")
@@ -279,6 +284,9 @@ return {
     t.eq(tex[7002].w, 44, "its last tile is the remainder")
     t.ok(near(tex[7002].texCoord[2], 44 / 64) and near(tex[7002].texCoord[4], 200 / 256), "cropped to a power of two")
     t.ok(not tex[7003], "mouseover pieces skipped")
+    t.ok(strip and strip.w == 40 and strip.fade[1] == "HORIZONTAL" and strip.fade[3] == 0, "a piece cut by the zone's border fades out at it")
+    t.eq(tex[8073182].w, 106, "the rest of that tile drawn as it is")
+    t.eq(select(4, strip:GetPoint(1)), 962, "the fade along the border")
     local under = 0
     for _, r in ipairs(ash.under.regions) do if r.kind == "Texture" and r.masks and r.texture then under = under + 1 end end
     t.eq(under, 12, "the zone's base art under its land, feathered")
@@ -322,6 +330,7 @@ return {
     for _, r in ipairs(city.frame.regions) do if r.kind == "Texture" and r.masks then masked = true end end
     t.ok(masked, "through its feather")
     t.ok(M.view.max > cz * 1.5, "the zoom goes deep enough for a city's plan")
+    t.ok(w.base.frame:GetAlpha() < 0.3, "the world's coarse art fades over the sea up close")
 
     -- The wheel zooms about the cursor, eased; the point under it stays put.
     M.fit()
@@ -347,6 +356,7 @@ return {
     for _ = 1, 40 do M.wheel(-1) end
     settle()
     t.eq(M.view.zoom, 1, "and out at the whole world")
+    t.eq(w.base.frame:GetAlpha(), 1, "the world's art whole")
     t.ok(M.zoomOut.disabled, "- greys out")
 
     -- Drag pans; a drag isn't a click.

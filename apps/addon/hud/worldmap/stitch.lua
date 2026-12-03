@@ -2,7 +2,8 @@
 -- switching between maps: you zoom from both continents down into a zone's streets on the same canvas.
 --
 -- How it's drawn (all from the game's own art, read through C_Map at run time):
---   - the root map's art (Azeroth) underneath, always;
+--   - the root map's art (Azeroth) underneath, fading over a sea colour up close (its lettering would
+--     show blurred through the sea between zones);
 --   - under every zone's land, each zone's base art through a soft rectangle (media/feather.tga): its
 --     torn-paper frame fades out, its ridges, rivers and coast fill the gaps between zones;
 --   - each zone's explored-area pieces (data.lua lists them all; the client lists the ones you've
@@ -37,6 +38,9 @@ local FADE = {
 }
 -- Zone names show while the zone is this wide on screen (px).
 local LABEL_IN, LABEL_OUT = { 80, 130 }, { 900, 1400 }
+local WORLD_FADE = 0.82
+-- Zones are painted in their own palettes; a touch of desaturation softens the jumps between them.
+local CALM = 0.15
 -- Unexplored pieces: dimmed like the game's fog, a little desaturated.
 local FOG = { 0.52, 0.5, 0.48 }
 
@@ -89,6 +93,8 @@ end
 local world          -- the stitched world on the canvas
 local worlds = {}    -- root -> its world, built the first time it's shown
 local canvas, glow   -- canvas frames (scaled with the zoom)
+local sea            -- the canvas's backdrop on a stitched world
+local SEA = { 0.44, 0.46, 0.43 } -- the zone maps' sea, as near as one colour gets
 local labelLayer     -- unscaled, over the canvas
 
 -- A map's place on the root, composed through its parents when the client can't answer directly.
@@ -189,17 +195,40 @@ local function feather(frame, file)
     return mask
 end
 
+-- A piece cut off by its zone map's own border is opaque right up to that edge (the map's frame hid
+-- it), so on the stitched map those edges are feathered: the tile is drawn in parts, the EDGE art
+-- pixels along such an edge as their own texture fading in by vertex alpha (no mask files needed).
+local EDGE = 40
+
+-- Cuts [0, n] at a feathered start (a) and end (b): the spans, each with the alpha it fades from and to.
+local function spans(n, fadeIn, fadeOut)
+    local out = {}
+    local a = fadeIn and math.min(EDGE, n) or 0
+    local b = fadeOut and math.min(EDGE, n - a) or 0
+    if a > 0 then out[#out + 1] = { 0, a, 0, 1 } end
+    if n - a - b > 0 then out[#out + 1] = { a, n - b, 1, 1 } end
+    if b > 0 then out[#out + 1] = { n - b, n, 1, 0 } end
+    return out
+end
+
+-- Paints a texture's tint with its fade: a gradient when it's an edge strip, else a flat colour.
+local function tint(tex, r, g, b)
+    local f = tex.fade
+    if not f then return tex:SetVertexColor(r, g, b, 1) end
+    E.T.gradient(tex, f[1], { r, g, b, f[2] }, { r, g, b, f[3] })
+end
+
 local function paintPiece(z, piece)
     local fog = M.db.fog
     for _, tex in ipairs(piece.tex) do
         if piece.explored or fog == "show" then
-            tex:SetVertexColor(1, 1, 1, 1)
-            if tex.SetDesaturation then tex:SetDesaturation(0) end
+            tint(tex, 1, 1, 1)
+            if tex.SetDesaturation then tex:SetDesaturation(CALM) end
             tex:Show()
         elseif fog == "hide" then
             tex:Hide()
         else
-            tex:SetVertexColor(FOG[1], FOG[2], FOG[3], 1)
+            tint(tex, FOG[1], FOG[2], FOG[3])
             if tex.SetDesaturation then tex:SetDesaturation(0.35) end
             tex:Show()
         end
@@ -220,17 +249,36 @@ local function buildZone(z)
     z.tiles = baseTiles(z, "BACKGROUND", feather(z.under, M.FEATHER), z.under)
     for _, piece in ipairs(z.pieces) do
         piece.tex = {}
+        local left, top = piece.x <= 1, piece.y <= 1
+        local right, bottom = piece.x + piece.w >= z.aw - 1, piece.y + piece.h >= z.ah - 1
         local cols, rows = math.ceil(piece.w / TILE), math.ceil(piece.h / TILE)
         for row = 1, rows do
             local h = row < rows and TILE or (piece.h - TILE * (rows - 1))
+            local fh = row < rows and TILE or pow2(h)
             for col = 1, cols do
                 local w = col < cols and TILE or (piece.w - TILE * (cols - 1))
+                local fw = col < cols and TILE or pow2(w)
                 local file = piece.files[(row - 1) * cols + col]
                 if file then
-                    local tex = tile(z.frame, "ARTWORK", file, piece.x + (col - 1) * TILE, piece.y + (row - 1) * TILE, w, h,
-                        col < cols and TILE or pow2(w), row < rows and TILE or pow2(h))
-                    piece.tex[#piece.tex + 1] = tex
-                    z.tiles[#z.tiles + 1] = tex
+                    local x0, y0 = piece.x + (col - 1) * TILE, piece.y + (row - 1) * TILE
+                    -- Feathered spans along the piece's cut edges; corners fade across.
+                    for _, sx in ipairs(spans(w, left and col == 1, right and col == cols)) do
+                        for _, sy in ipairs(spans(h, top and row == 1, bottom and row == rows)) do
+                            local tex = z.frame:CreateTexture(nil, "ARTWORK")
+                            tex:SetPoint("TOPLEFT", z.frame, "TOPLEFT", x0 + sx[1], -(y0 + sy[1]))
+                            tex:SetSize(sx[2] - sx[1], sy[2] - sy[1])
+                            tex:SetTexCoord(sx[1] / fw, sx[2] / fw, sy[1] / fh, sy[2] / fh)
+                            tex.file = file
+                            if sx[3] ~= sx[4] then
+                                tex.fade = { "HORIZONTAL", sx[3], sx[4] }
+                            elseif sy[3] ~= sy[4] then
+                                -- Vertical gradients run bottom to top.
+                                tex.fade = { "VERTICAL", sy[4], sy[3] }
+                            end
+                            piece.tex[#piece.tex + 1] = tex
+                            z.tiles[#z.tiles + 1] = tex
+                        end
+                    end
                 end
             end
         end
@@ -367,6 +415,7 @@ function M.stitch(root)
     w.base = add({ mapID = root, name = "" }, "root", 0, 1, 0, 1, 1)
     w.base.tiles = baseTiles(w.base, "BACKGROUND")
     w.base.built = true
+    sea:SetShown(k > 1)
 
     local zones = {}
     for _, c in ipairs(conts) do
@@ -414,6 +463,10 @@ function M.placedOn(mapID, root) return rootRect(mapID, root) ~= nil end
 function M.buildStitch(frame, labels)
     canvas = frame
     labelLayer = labels
+    -- The open sea, under the world's art: what shows as that art fades up close.
+    sea = canvas:CreateTexture(nil, "BACKGROUND", nil, -8)
+    sea:SetAllPoints()
+    sea:SetColorTexture(SEA[1], SEA[2], SEA[3], 1)
     glow = CreateFrame("Frame", nil, canvas)
     glow:SetAllPoints()
     glow:SetFrameLevel(canvas:GetFrameLevel() + 200)
@@ -511,7 +564,9 @@ function M.stitchView(v)
     local x0, x1, y0, y1 = cx - mx, cx + mx, cy - my, cy + my
     local function inView(m) return m.cx < x1 and m.cx + m.cw > x0 and m.cy < y1 and m.cy + m.ch > y0 end
 
-    place(world.base, 1)
+    -- The world's art gets coarse up close and its lettering shows through the sea between zones: it
+    -- fades over the sea's colour as it's magnified past 2x.
+    place(world.base, 1 - WORLD_FADE * ramp(s * world.base.scale, 2, 5))
     local labels = M.db.layers.labels
     for _, z in ipairs(world.zones) do
         local fade = z.kind == "city" and FADE.city or FADE.zone

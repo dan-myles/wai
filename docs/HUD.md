@@ -359,9 +359,10 @@ One stitched map of the whole world, inspired by OpenMap (studied, not copied):
 - `stitch.lua` builds a world per root map (Azeroth, 947; an instance off the world is its own root)
   on one canvas, the root's art at `K` = 8 canvas units a pixel. Every zone is placed through
   `C_Map.GetMapRectOnMap(zone, root)` (composed through its parents when that fails). Layers: the
-  root's art; under every zone's land, each zone's base art through `media/feather.tga` (its torn
-  frame fades out, its ridges and coast fill the gaps); each zone's explored-area pieces (its land,
-  soft-edged, so zones meet without frames); cities (zone maps without pieces) through
+  root's art (fading over a sea colour past 2x, so its lettering doesn't show through); under every
+  zone's land, each zone's base art through `media/feather.tga` (its torn frame fades out, its ridges
+  and coast fill the gaps); each zone's explored-area pieces (its land, soft-edged, so zones meet
+  without frames; where a piece runs into its map's border, the last 40 pixels fade by vertex alpha); cities (zone maps without pieces) through
   `media/oval.tga` once they're big enough to read. Layers fade by magnification (screen px per art
   px), never by map. A zone's frame is built and its files loaded the first time it's in view at a
   zoom that shows it; out of view it's hidden and lets go of its anchor, so pans don't lay it out.

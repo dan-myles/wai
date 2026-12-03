@@ -39,10 +39,9 @@ Ideas we're not working on yet. Each needs a feasibility check first.
 - **World map: quest areas and dungeon floors.** Shaded objective areas need Blizzard's POI blob
   frames (the quest log shows a pulse over the spot instead); multi-floor maps need a floor picker
   (`C_Map.GetMapGroupMembersInfo`); instances show their own map alone.
-- **World map: seams the game's art leaves.** A few zones' pieces are opaque rectangles (Burning
-  Steppes, Searing Gorge) and the world art's lettering ("Eastern Kingdoms") shows blurred through the
-  sea between zones up close. Masks baked offline per zone, or a sea texture over the world art past a
-  zoom, would hide them; both mean shipping art cut from Blizzard's, so weigh the size.
+- **World map: seams the game's art leaves.** Zones keep their own palettes (a 15% desaturation softens
+  the jumps) and the open sea up close is one flat colour where the world's art fades. Colour-matched
+  border bands or a sea texture would need art baked offline from Blizzard's; weigh the size.
 - **World map: street-level detail.** Past a zone's own art the game's minimap tiles are sharper
   (a table of their file IDs per map, from the game's tables, like `data.lua`).
 - **World map: quest links in chat.** Clicking a quest link still opens Blizzard's quest log: the

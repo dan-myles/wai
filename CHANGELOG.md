@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.4-nightly.67 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The world map's seams, smoothed: zone art that the game cut off at its map's border (Redridge,
+  Burning Steppes, Alterac and a few more) now fades out there instead of ending in a hard straight
+  edge, and each zone's surroundings blend wider into its neighbours'.
+- Zoomed in, the world's coarse art fades away over the sea, so its big "Eastern Kingdoms" lettering
+  no longer shows blurred between the zones.
+- Explored land is a touch calmer in colour, so neighbouring zones' palettes jump less.
+- If the map key still opens the game's map: wai's World map part may be off for that character.
+  Turn it on in `/wai` → Interface, then `/reload`.
+
 ## 0.9.4-nightly.66 (2026-12-03)
 
 A `/reload` is enough: no new files.

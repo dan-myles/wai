@@ -140,6 +140,38 @@ return {
     t.ok(not _G.WaiSettingsSearch.keyboard, "the search box doesn't take the keyboard until clicked")
     _G.WaiSettings:Hide()
 
+    -- Every part's switch on the General page turns it off and on again, shows its state and stores
+    -- it per character (on is the default, stored as nothing).
+    t.ns.settings.open("ui")
+    local rows = {}
+    for _, f in ipairs(W.frames) do
+      if f.kind == "Button" and f.label and type(f.label.text) == "string" and f.Refresh and f.scripts and f.scripts.OnClick and f.parent and f.parent.spec and f.parent.spec.id == "ui" then
+        rows[f.label.text] = rows[f.label.text] or f
+      end
+    end
+    local checked = 0
+    for _, m in ipairs(E.list) do
+      local name = E.nameOf(m)
+      local row = (m.options or m.Initialize) and name ~= "probe" and rows[m.label]
+      if (m.options or m.Initialize) and name ~= "probe" then
+        t.ok(row, "a switch for " .. name)
+        t.ok(E.enabled(name), name .. " on to start")
+        row.scripts.OnClick(row)
+        t.ok(not E.enabled(name), name .. " switched off")
+        t.eq(WaiCharDB.hud.modules[name], false, name .. " stored off")
+        row.scripts.OnClick(row)
+        t.ok(E.enabled(name), name .. " switched back on")
+        t.eq(WaiCharDB.hud.modules[name], nil, name .. " stored as the default")
+        checked = checked + 1
+      end
+    end
+    t.ok(checked > 10, "every part's switch checked: " .. checked)
+    -- The same through the engine, as the agent's layout tokens do.
+    E.setEnabled("worldmap", false)
+    E.setEnabled("worldmap", true)
+    t.ok(E.enabled("worldmap"), "setEnabled turns a part back on")
+    _G.WaiSettings:Hide()
+
     -- Combat queue
     W.combat(true)
     local ran = false

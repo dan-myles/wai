@@ -203,7 +203,14 @@ end
 
 function E.setEnabled(name, on)
     local _, char = store()
-    if name then char.modules[name] = on and nil or false else char.enabled = on end
+    -- Not `on and nil or false`: that's always false. On is the default, so it's stored as nil.
+    if not name then
+        char.enabled = on
+    elseif on then
+        char.modules[name] = nil
+    else
+        char.modules[name] = false
+    end
 end
 
 function E.update(m)

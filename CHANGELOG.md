@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4-nightly.79 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Fixed the part switches in `/wai` → Interface: a part you switched off (the world map, the
+  minimap, bars...) could never be switched back on; every click stored "off". They now flip both
+  ways and take effect after `/reload`, as the message says. The agent's layout commands that turn
+  parts on had the same bug and are fixed too.
+
 ## 0.9.4-nightly.78 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -253,12 +253,17 @@ function A.refreshTabs()
         if show then
             b:ClearAllPoints()
             b:SetPoint("BOTTOMLEFT", A.header.tabs, "BOTTOMLEFT", x, 0)
-            local w = math.max(40, (plain(b.label:GetStringWidth()) or 60) + 6)
-            b:SetWidth(w)
-            x = x + w + 20
+            -- The tab is as wide as its label; the underline sits centred under the text, 4px past
+            -- each end, gold when it's the open tab, dim on hover.
+            local tw = plain(b.label:GetStringWidth()) or 40
+            b:SetWidth(tw + 8)
+            b.line:SetWidth(tw + 8)
+            x = x + tw + 8 + 18
             local on = tab.key == active
             b.on = on
-            b.line:SetShown(on)
+            b.line:SetShown(on or b.hover)
+            local lc = on and C.goldSoft or alpha(C.goldDim, 0.8)
+            b.line:SetVertexColor(lc[1], lc[2], lc[3], lc[4] or 1)
             local c = on and C.gold or b.hover and C.text or C.muted
             b.label:SetTextColor(c[1], c[2], c[3])
         end
@@ -280,12 +285,12 @@ local function buildTabs(hd)
         local b = CreateFrame("Button", nil, hd.tabs)
         b:SetHeight(24)
         b.label = E.text(b, "display", 12, C.muted)
-        b.label:SetPoint("BOTTOMLEFT", 0, 7)
+        b.label:SetPoint("BOTTOM", 0, 7)
+        b.label:SetJustifyH("CENTER")
         b.label:SetText(tab.label)
         b.line = T.solid(b, "ARTWORK", C.goldSoft)
         b.line:SetHeight(2)
-        b.line:SetPoint("BOTTOMLEFT")
-        b.line:SetPoint("BOTTOMRIGHT")
+        b.line:SetPoint("BOTTOM")
         b.line:Hide()
         b:SetScript("OnEnter", guard(function(self)
             self.hover = true

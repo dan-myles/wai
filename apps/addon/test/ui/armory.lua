@@ -309,6 +309,9 @@ return {
     local function tab(key) for _, tb in ipairs(A.TABS) do if tb.key == key then return tb end end end
     t.ok(tab("rep").button:IsShown() and tab("skills").button:IsShown() and tab("honor").button:IsShown(), "reputation, skills and honor tabs")
     t.eq(tab("gear"), nil, "no gear tab (it opened another window)")
+    local pet = tab("pet").button
+    t.eq(pet.line:GetPoint(1), "BOTTOM", "the underline is centred under the label")
+    t.eq(pet.line:GetWidth(), pet:GetWidth(), "as wide as the tab, which is as wide as its label")
     t.ok(not tab("pet").button:IsShown(), "no pet tab without a pet")
     local Pg = A.pages
     local asked = #tabs
@@ -395,15 +398,16 @@ return {
     t.ok(tab("pet").button:IsShown(), "a pet tab with a pet")
     tab("pet").button.scripts.OnClick(tab("pet").button)
     settle()
+    local px, py = S.petPosition()
+    t.ok(py < 0 and px < -1, "it stands behind you, on the left (pages and stats take the right)")
     tab("rep").button.scripts.OnClick(tab("rep").button)
     settle()
-    t.ok(not W.petActor.shown, "beside a page the pet steps out (models draw over the page)")
+    t.ok(W.petActor.shown, "beside a page it stays, with you in the left pane")
     tab("pet").button.scripts.OnClick(tab("pet").button)
     settle()
-    t.ok(W.petActor.shown, "and comes back")
     t.eq(A.mode, "pet", "the pet")
     t.eq(S.subject, "pet", "the camera looks at it")
-    t.ok(S.cur.cy > 0.5, "over to where it stands")
+    t.ok(S.cur.cy < -0.5, "over to where it stands")
     t.ok(St.pet:IsShown() and not head:IsShown(), "its card floats in, the gear steps out")
     t.ok(has(W.texts("Shadowclaw"), "Shadowclaw"), "its name")
     tab("doll").button.scripts.OnClick(tab("doll").button)

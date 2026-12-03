@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.86 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's pet stands on your left, further back, and stays with you in the left pane
+  beside the Reputation, Skills and Honor pages (you and your pet centred there).
+- The tabs' gold underline sits centred under each label, and a dimmer one shows on hover.
+
 ## 0.9.4-nightly.85 (2026-12-03)
 
 A `/reload` is enough: no new files.

@@ -33,7 +33,8 @@ S.VIEWS = {
     -- The pet tab: the camera crosses to the pet standing beside you.
     pet = { subject = "pet", at = 0.5, span = 2.3, turn = 0.9, lift = -0.06 },
     -- Beside a page (reputation, skills, honor): the whole character, a third of the way in from the left.
-    aside = { at = 0.5, span = 2.15, turn = 0.55, lift = -0.04, side = -0.3 },
+    -- you (and your pet, behind you to the left) centred in the left pane beside a page.
+    aside = { at = 0.5, span = 2.15, turn = 0.55, lift = -0.04, side = -0.29 },
     Head = { at = 0.9, span = 0.3, turn = 0.3, spin = true },
     Neck = { at = 0.79, span = 0.3, turn = 0.15 },
     Shoulder = { at = 0.8, span = 0.44, turn = 0.8, spin = true },
@@ -64,10 +65,11 @@ S.cur, S.goal = cur, goal
 S.offset, S.offsetGoal = 0, 0 -- extra turn from dragging and spinning
 S.box = {} -- subject -> { h, z0, cx, cy }, once its model has loaded
 S.subject = "player"
--- The pet stands behind you and to your right, mostly facing the camera: in the background, between
--- the gear columns (models draw over the window's text, so it must keep clear of them). Seen in game:
--- a hunter's cat a little behind you is as big as you and reaches the right column.
-local PET_SIDE, PET_BACK, PET_YAW = 0.5, 2.0, 0.5
+-- The pet stands well behind you and to your left, turned towards you and the camera: in the
+-- background, never on the right where the pages and the offence stats go (models draw over the
+-- window's text, so it must keep clear of them). Seen in game: a hunter's cat close behind you is as
+-- big as you.
+local PET_SIDE, PET_BACK, PET_YAW = -0.42, 2.6, 0.6
 local REST = { player = 0.38, pet = PET_YAW }
 
 -- Animations (AnimationDataEnum): standing, and each weapon's ready stance.
@@ -313,8 +315,6 @@ function S.focus(slot, instant)
     local v = S.VIEWS[slot or "full"] or S.VIEWS.full
     if v.subject == "pet" and not S.petShown then v, slot = S.VIEWS.full, nil end
     S.slot = slot
-    -- Beside a page the pet would stand over it: it waits out of sight.
-    if S.pet and S.petShown then method(S.pet, v.side and "Hide" or "Show") end
     S.subject = v.subject or "player"
     S.bounds()
     goal.at, goal.span, goal.turn = v.at, v.span, v.turn

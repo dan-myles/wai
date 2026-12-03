@@ -28,11 +28,19 @@ local holder, driver
 -- Room kept at the bottom for the loot prompt (loot.lua); lines rise above it.
 local base, baseTarget = 0, 0
 local lines, pool = {}, {}
+-- Rolls in flight, by item link: the best roll seen so far, the items the player rolled on (not
+-- passed), and the roll text of the player's own wins until the item lands.
 local won, best = {}, {}
+M.mine = {}
 
 -- Format strings ---------------------------------------------------------------------------------
 -- A global format string ("You receive loot: %sx%d.") as an anchored Lua pattern, with the order
 -- its arguments come in (some locales use "%2$s"), so captures come back in argument order.
+-- Forever's roll strings (the retail engine's) start with a loot history link,
+-- "|HlootHistory:%d|h[Loot]|h: %s won: %s": that prefix is dropped from the format and the message
+-- alike, so the captures are only the parts that mean something (who, the roll, the item).
+local HISTORY = "^|HlootHistory:%%[%d%$]*d|h.-|h:%s*"
+local HISTORY_MSG = "^|HlootHistory:%d+|h.-|h:%s*"
 
 local compiled = {}
 local function compile(fmt)
@@ -58,6 +66,13 @@ local function compile(fmt)
         end
     end
     out[#out + 1] = "$"
+    -- Positions left after the prefix went ("%2$s", "%3$s") count from 1 again.
+    local sorted = {}
+    for j, pos in ipairs(order) do sorted[j] = pos end
+    table.sort(sorted)
+    local rank = {}
+    for j, pos in ipairs(sorted) do rank[pos] = j end
+    for j, pos in ipairs(order) do order[j] = rank[pos] end
     return { pattern = table.concat(out), order = order }
 end
 
@@ -65,9 +80,9 @@ end
 function M.parse(name, msg)
     local fmt = _G[name]
     if type(fmt) ~= "string" or type(msg) ~= "string" then return nil end
-    compiled[fmt] = compiled[fmt] or compile(fmt)
+    compiled[fmt] = compiled[fmt] or compile((fmt:gsub(HISTORY, "")))
     local c = compiled[fmt]
-    local caps = { msg:match(c.pattern) }
+    local caps = { (msg:gsub(HISTORY_MSG, "")):match(c.pattern) }
     if caps[1] == nil then return nil end
     local args = {}
     for j, pos in ipairs(c.order) do args[pos] = caps[j] end
@@ -368,35 +383,57 @@ local function onItem(link, count)
         quest = info.quest, amount = count, detail = detail, detailColor = detail and C.goldSoft or nil })
 end
 
+local function linked(link)
+    return type(link) == "string" and link:find("|H", 1, true) ~= nil
+end
+
+-- The player's own picks: what they rolled on (so they hear who beat them) and what they passed.
+local PICKS = { { "LOOT_ROLL_NEED_SELF", true }, { "LOOT_ROLL_GREED_SELF", true }, { "LOOT_ROLL_DISENCHANT_SELF", true },
+    { "LOOT_ROLL_PASSED_SELF", false } }
+
+-- Roll messages. Only the player's own outcome reaches the feed: their win marks the item when it
+-- lands, a loss shows only for an item they rolled on. Everyone else's results are opt-in
+-- (feedRolls, "Group roll results").
 local function onRoll(msg)
+    for _, p in ipairs(PICKS) do
+        local link = M.parse(p[1], msg)
+        if linked(link) then
+            M.mine[link] = p[2] or nil
+            return true
+        end
+    end
     for _, r in ipairs(ROLLED) do
         local roll, link, who = M.parse(r[1], msg)
-        if roll then
+        if roll and linked(link) and tonumber(roll) then
             local b = best[link]
             if not b or tonumber(roll) > b.n then best[link] = { n = tonumber(roll), roll = roll, kind = r[2], who = who } end
             return true
         end
     end
     local link = M.parse("LOOT_ROLL_YOU_WON", msg)
-    if link then
+    if linked(link) then
         won[link] = rollText(link) or "roll"
-        best[link] = nil
+        best[link], M.mine[link] = nil, nil
         return true
     end
     local who
     who, link = M.parse("LOOT_ROLL_WON", msg)
-    if who and M.db.feedRolls then
-        local info = item(link)
+    if who and linked(link) then
         local roll = rollText(link)
-        best[link] = nil
+        local lost = M.mine[link]
+        best[link], M.mine[link] = nil, nil
+        if not (lost or M.db.feedRolls) then return true end
+        local info = item(link)
+        local detail = who .. (roll and (" · " .. roll) or "")
         M.feed({ kind = "roll", link = link, name = info.name, icon = info.icon, quality = info.quality,
-            detail = who .. (roll and (" · " .. roll) or ""), detailColor = C.text })
+            detail = lost and ("Lost to " .. detail) or detail, detailColor = lost and C.muted or C.text })
         return true
     end
     link = M.parse("LOOT_ROLL_ALL_PASSED", msg)
-    if link and M.db.feedRolls then
+    if linked(link) then
+        best[link], M.mine[link] = nil, nil
+        if not M.db.feedRolls then return true end
         local info = item(link)
-        best[link] = nil
         M.feed({ kind = "roll", link = link, name = info.name, icon = info.icon, quality = info.quality, detail = "Everyone passed" })
         return true
     end
@@ -448,7 +485,10 @@ M.part("feed", function()
     E.on("CHAT_MSG_MONEY", onMoney)
     E.on("CHAT_MSG_CURRENCY", onCurrency)
     -- Roll bookkeeping only lives for the rolls in flight.
-    E.on("CANCEL_ALL_LOOT_ROLLS", function() wipe(best) end)
+    E.on("CANCEL_ALL_LOOT_ROLLS", function()
+        wipe(best)
+        wipe(M.mine)
+    end)
     M.feedHolder = holder
 end, function()
     if not holder then return end

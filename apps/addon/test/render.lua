@@ -202,8 +202,11 @@ if opt.loot then
   W.items["Gnarled Ash Staff"] = { id = 8, quality = 2, icon = "icon:staff" }
   W.items["Ironpatch Blade"] = { id = 9, quality = 3, icon = "icon:blade" }
   local function loot(msg) W.fire("CHAT_MSG_LOOT", msg) end
-  loot("Need Roll - 87 for " .. W.link("Ironpatch Blade") .. " by Brannock")
-  loot("Brannock won: " .. W.link("Ironpatch Blade"))
+  -- Forever's roll strings carry a loot history link first; a roll you lost shows who beat you.
+  local function history(text) return "|HlootHistory:1|h[Loot]|h: " .. text end
+  loot(history("You have selected Greed for: " .. W.link("Ironpatch Blade")))
+  loot(history("Need Roll - 87 for " .. W.link("Ironpatch Blade") .. " by Brannock"))
+  loot(history("Brannock won: " .. W.link("Ironpatch Blade")))
   W.tick(0.1, 2)
   loot("You receive loot: " .. W.link("Gnarled Ash Staff") .. ".")
   W.tick(0.1, 2)

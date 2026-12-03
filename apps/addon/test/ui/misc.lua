@@ -56,13 +56,17 @@ return {
     _G.GOLD_AMOUNT, _G.SILVER_AMOUNT, _G.COPPER_AMOUNT = "%d Gold", "%d Silver", "%d Copper"
     _G.CURRENCY_GAINED = "You receive currency: %s."
     _G.CURRENCY_GAINED_MULTIPLE = "You receive currency: %s x%d."
-    _G.LOOT_ROLL_ROLLED_NEED = "Need Roll - %d for %s by %s"
-    _G.LOOT_ROLL_ROLLED_GREED = "Greed Roll - %d for %s by %s"
-    _G.LOOT_ROLL_WON = "%s won: %s"
-    _G.LOOT_ROLL_YOU_WON = "You won: %s"
-    _G.LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s"
-    _G.LOOT_ROLL_NEED_SELF = "You have selected Need for: %s"
-    _G.LOOT_ROLL_PASSED_SELF = "You passed on: %s"
+    -- Forever's roll strings (the retail engine's): a loot history link, then the message.
+    local H = "|HlootHistory:%d|h[Loot]|h: "
+    _G.LOOT_ROLL_ROLLED_NEED = H .. "Need Roll - %d for %s by %s"
+    _G.LOOT_ROLL_ROLLED_GREED = H .. "Greed Roll - %d for %s by %s"
+    _G.LOOT_ROLL_WON = H .. "%s won: %s"
+    _G.LOOT_ROLL_YOU_WON = H .. "You won: %s"
+    _G.LOOT_ROLL_ALL_PASSED = H .. "Everyone passed on: %s"
+    _G.LOOT_ROLL_NEED_SELF = H .. "You have selected Need for: %s"
+    _G.LOOT_ROLL_GREED_SELF = H .. "You have selected Greed for: %s"
+    _G.LOOT_ROLL_PASSED_SELF = H .. "You passed on: %s"
+    _G.LOOT_ROLL_PASSED_SELF_AUTO = H .. "%s automatically passed on: %s because he cannot loot that item."
     _G.LOOT_ROLL_INELIGIBLE_REASON2 = "You can't use this item."
     W.items = {}
     local function byLink(link) return W.items[(link or ""):match("%[(.-)%]")] end
@@ -309,7 +313,7 @@ return {
     t.ok(roll:IsShown(), "waits for the confirm")
     click(roll.need)
     t.eq(#W.rolled, 4, "can roll again after cancelling the popup")
-    W.fire("CHAT_MSG_LOOT", "You have selected Need for: " .. W.link("Thistlefur Ring"))
+    W.fire("CHAT_MSG_LOOT", "|HlootHistory:41|h[Loot]|h: You have selected Need for: " .. W.link("Thistlefur Ring"))
     W.tick(0.1, 10)
     t.ok(not roll:IsShown(), "confirmed: card fades")
     -- The timer.
@@ -324,19 +328,66 @@ return {
     t.ok(not roll:IsShown(), "closes when time's up")
     W.rollLeft = 60000
 
-    -- Roll results in the feed: who won with what; your own win marks the item you receive.
-    W.fire("CHAT_MSG_LOOT", "Need Roll - 42 for " .. W.link("Thick Furbolg Hide") .. " by Brannock")
-    W.fire("CHAT_MSG_LOOT", "Need Roll - 87 for " .. W.link("Thick Furbolg Hide") .. " by Elune")
-    W.fire("CHAT_MSG_LOOT", "Elune won: " .. W.link("Thick Furbolg Hide"))
-    t.eq(feed[1].detail:GetText(), "Elune · Need 87", "winner and roll")
+    -- Parsing: the loot history prefix and positional arguments.
+    local function H(id, text) return "|HlootHistory:" .. id .. "|h[Loot]|h: " .. text end
+    local who, link = M.parse("LOOT_ROLL_WON", H(37406210, "Yailin Lamasviral won: " .. W.link("Thick Furbolg Hide")))
+    t.eq(who, "Yailin Lamasviral", "winner, not the history id")
+    t.eq(link, W.link("Thick Furbolg Hide"), "item link")
+    local n, l2, by = M.parse("LOOT_ROLL_ROLLED_NEED", H(7, "Need Roll - 87 for " .. W.link("Ring") .. " by Elune"))
+    t.eq(n .. "|" .. l2 .. "|" .. by, "87|" .. W.link("Ring") .. "|Elune", "roll, item, who")
+    local classic = _G.LOOT_ROLL_WON
+    _G.LOOT_ROLL_WON = "%s won: %s"
+    t.eq(select(2, M.parse("LOOT_ROLL_WON", "Elune won: " .. W.link("Ring"))), W.link("Ring"), "classic strings still parse")
+    _G.LOOT_ROLL_WON = "|HlootHistory:%1$d|h[Loot]|h: %3$s gewinnt %2$s"
+    who, link = M.parse("LOOT_ROLL_WON", H(9, W.link("Ring") .. " gewinnt Elune"))
+    t.eq(who, "Elune", "positional arguments in argument order")
+    t.eq(link, W.link("Ring"), "positional link")
+    _G.LOOT_ROLL_WON = classic
+
+    -- Roll results: only the player's own outcome by default.
+    local hide = W.link("Thick Furbolg Hide")
+    local function loot(msg) W.fire("CHAT_MSG_LOOT", msg) end
+    loot(H(1, "Need Roll - 42 for " .. hide .. " by Brannock"))
+    loot(H(1, "Yailin Lamasviral won: " .. hide))
+    t.eq(#feed, 0, "someone else's win on an item you didn't roll on stays out")
+    loot(H(1, "Everyone passed on: " .. hide))
+    t.eq(#feed, 0, "so does everyone passing")
+    -- You rolled and lost: who beat you, with what.
+    loot(H(2, "You have selected Greed for: " .. hide))
+    loot(H(2, "Greed Roll - 12 for " .. hide .. " by Sylvaeth"))
+    loot(H(2, "Need Roll - 87 for " .. hide .. " by Elune"))
+    loot(H(2, "Elune won: " .. hide))
+    t.eq(#feed, 1, "your loss shows")
+    t.eq(feed[1].detail:GetText(), "Lost to Elune · Need 87", "who beat you and with what")
     t.ok(feed[1].glyph:IsShown() and not feed[1].plus:IsShown(), "a die, not a plus")
-    W.fire("CHAT_MSG_LOOT", "Greed Roll - 64 for " .. W.link("Thistlefur Ring") .. " by Sylvaeth")
-    W.fire("CHAT_MSG_LOOT", "You won: " .. W.link("Thistlefur Ring"))
+    t.ok(feed[1].icon.icon.texture ~= 134400, "the item's own icon")
+    -- You passed: nothing.
+    loot(H(3, "You passed on: " .. hide))
+    loot(H(3, "Elune won: " .. hide))
+    t.eq(#feed, 1, "passed items stay out")
+    -- You won: the item line says so when it lands.
+    local ring = W.link("Thistlefur Ring")
+    loot(H(4, "Greed Roll - 64 for " .. ring .. " by Sylvaeth"))
+    loot(H(4, "You won: " .. ring))
     t.eq(#feed, 1, "your win waits for the item")
-    W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thistlefur Ring") .. ".")
+    loot("You receive loot: " .. ring .. ".")
     t.eq(feed[2].detail:GetText(), "Won · Greed 64", "your win on the item")
-    W.fire("CHAT_MSG_LOOT", "Everyone passed on: " .. W.link("Broken Fang"))
-    t.eq(feed[3].detail:GetText(), "Everyone passed", "all passed")
+    -- Group roll results, opted in.
+    E.set("misc.feedRolls", true)
+    loot(H(5, "Need Roll - 55 for " .. hide .. " by Brannock"))
+    loot(H(5, "Brannock won: " .. hide))
+    t.eq(feed[3].detail:GetText(), "Brannock · Need 55", "everyone's results when asked for")
+    loot(H(6, "Everyone passed on: " .. W.link("Broken Fang")))
+    t.eq(feed[4].detail:GetText(), "Everyone passed", "all passed")
+    E.set("misc.feedRolls", false)
+    -- Clicking a roll card counts as rolling on it.
+    W.rolls[11] = { texture = 135274, name = "Ironpatch Blade" }
+    W.items["Ironpatch Blade"] = { id = 9, quality = 3, icon = 135321 }
+    W.fire("START_LOOT_ROLL", 11, 60000)
+    click(roll.greed)
+    loot(H(7, "Brannock won: " .. W.link("Ironpatch Blade")))
+    t.eq(feed[#feed].detail:GetText(), "Lost to Brannock", "a lost roll from the card")
+    W.fire("CANCEL_LOOT_ROLL", 11)
     E.set("misc.feed", false)
     t.eq(#feed, 0, "feed off clears it")
     W.fire("CHAT_MSG_LOOT", "You receive loot: " .. W.link("Thistlefur Ring") .. ".")

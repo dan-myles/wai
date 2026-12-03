@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.4-nightly.76 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The loot feed no longer shows other people's loot roll wins (they came out as a red "?" with the
+  winner's name and a stray number). It's your loot only: your wins mark the item you receive, and
+  an item you rolled on and lost shows "Lost to Name · Need 87". Everyone's results are an option
+  (Loot & misc → Loot feed → Group roll results), off by default.
+- Roll messages are now read correctly on Forever (they start with a loot history link), which also
+  lets bind-on-pickup roll cards close once your roll is confirmed.
+
 ## 0.9.4-nightly.75 (2026-12-03)
 
 A `/reload` is enough: no new files.

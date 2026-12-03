@@ -14,7 +14,7 @@ local M = E.module("misc", {
     order = 46,
     defaults = {
         loot = true, rolls = true,
-        feed = true, feedTime = 5, feedLines = 6, feedQuality = 0, feedMoney = true, feedRolls = true,
+        feed = true, feedTime = 5, feedLines = 6, feedQuality = 0, feedMoney = true, feedRolls = false,
         afk = true,
         errors = true, errorSize = 14,
         raid = true,
@@ -32,7 +32,7 @@ local M = E.module("misc", {
             { key = "feedQuality", type = "select", label = "Smallest quality", hint = "Items below it stay out of the feed. Quest items always show.",
               values = { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } } },
             { key = "feedMoney", type = "toggle", label = "Money", hint = "Gold, silver and copper you loot, added up while it keeps coming." },
-            { key = "feedRolls", type = "toggle", label = "Roll results", hint = "Who won each group roll, with what roll." },
+            { key = "feedRolls", type = "toggle", label = "Group roll results", hint = "Who won every group roll. Off: only your own (your wins, and who beat you on what you rolled for)." },
         } },
         { title = "Away", rows = {
             { key = "afk", type = "toggle", label = "AFK screen", hint = "Dims the screen while you're away. Any key or click hides it." },

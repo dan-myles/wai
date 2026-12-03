@@ -344,9 +344,13 @@ stacks over older lines, then floats up and fades; the same item while its line 
 Its only source is the client's loot messages (`CHAT_MSG_LOOT` / `MONEY` / `CURRENCY`) matched
 against the global format strings for the player's own loot (`LOOT_ITEM_SELF*`, `LOOT_ITEM_PUSHED_SELF*`,
 `YOU_LOOT_MONEY`, `LOOT_MONEY_SPLIT`, `CURRENCY_GAINED*`; `M.parse` handles positional `%2$s`).
-Secret messages are skipped. Group roll results (`LOOT_ROLL_ROLLED_*`, `LOOT_ROLL_WON`,
-`LOOT_ROLL_YOU_WON`, `LOOT_ROLL_ALL_PASSED`) become "Name · Need 87" lines; your own win marks the item
-when it lands. Nothing is sent anywhere.
+Secret messages are skipped. Forever's roll strings (the retail engine's) start with a loot history
+link, `|HlootHistory:%d|h[Loot]|h: %s won: %s`; `M.parse` drops that prefix from format and message
+alike, so the captures are only who, the roll and the item. The feed is the player's own loot: their
+win marks the item when it lands ("Won · Greed 64"), and an item they rolled on (their
+`LOOT_ROLL_*_SELF` pick or a click on a roll card, not a pass) that someone else wins shows "Lost to
+Name · Need 87". Everyone else's results are opt-in (`misc.feedRolls`, "Group roll results", off).
+Nothing is sent anywhere.
 
 - Taking loot is the client's and the player's. wai never calls `LootSlot` on its own: the game's
   Auto Loot (`autoLootDefault`) empties corpses, and the misc page's banner is the only thing that

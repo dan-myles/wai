@@ -84,6 +84,9 @@ end
 local function pick(f, b)
     if not f.roll or f.rolled or b.disabled then return end
     RollOnLoot(f.roll, b.def.kind)
+    -- The feed tells the player who beat them only on items they rolled on.
+    local link = M.mine and GetLootRollItemLink and GetLootRollItemLink(f.roll)
+    if link then M.mine[link] = b.def.kind ~= PASS or nil end
     for _, o in ipairs(f.buttons) do
         o.chosen = o == b
         paint(o)
@@ -275,7 +278,11 @@ local function confirmed(_, msg)
     -- M.parse is feed.lua's; without it (not loaded yet) BoP cards just wait for the roll to end.
     if not M.parse or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
     for _, name in ipairs(SELF) do
-        local link = M.parse(name, msg)
+        -- The item is whichever argument is a link ("%s automatically passed on: %s" names the player first).
+        local link
+        for _, v in ipairs({ M.parse(name, msg) }) do
+            if type(v) == "string" and v:find("|H", 1, true) then link = v end
+        end
         if link then
             for _, f in ipairs(cards) do
                 if f.roll and GetLootRollItemLink and GetLootRollItemLink(f.roll) == link then

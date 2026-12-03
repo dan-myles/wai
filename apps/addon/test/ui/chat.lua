@@ -51,6 +51,7 @@ return {
     _G.FCF_DockUpdate = _G.FCF_DockUpdate or function() end
     _G.FCF_DockFrame = _G.FCF_DockFrame or function(f) f.isDocked = true; FCF_DockUpdate() end
     _G.FCF_StartAlertFlash = _G.FCF_StartAlertFlash or function() end
+    _G.ChatEdit_UpdateHeader = _G.ChatEdit_UpdateHeader or function() end
     _G.FCF_StopAlertFlash = _G.FCF_StopAlertFlash or function() end
     _G.ChatTypeInfo = _G.ChatTypeInfo or {
       SAY = { r = 1, g = 1, b = 1, sticky = 1 }, GUILD = { r = 0.25, g = 1, b = 0.25, sticky = 1 },
@@ -73,8 +74,8 @@ return {
     t.ok(mover, "Chat mover exists")
     local p, _, rp, x, y = mover:GetPoint(1)
     t.eq(p, "BOTTOMLEFT", "mover point")
-    t.eq(x, E.cluster.margin, "pinned to the left edge")
-    t.eq(y, E.cluster.margin, "pinned to the bottom, on the bars' baseline")
+    t.eq(x, 6, "flush with the left edge")
+    t.eq(y, 6, "flush with the bottom")
     t.eq(WaiChatHolder:GetWidth(), 360, "holder width")
     local _, rel, _, _, cy = ChatFrame1:GetPoint(1)
     t.eq(rel, WaiChatHolder, "ChatFrame1 sits in the holder")
@@ -191,6 +192,14 @@ return {
     t.eq(box.waiField.line.color[1], E.C.goldSoft[1], "focus line goldSoft")
     box.scripts.OnEditFocusLost(box)
     t.ok(not box.waiField.line:IsShown(), "focus line gone")
+    -- Blizzard re-anchors the header 15 in on every channel change; it goes back to the messages' edge.
+    ChatFrame1EditBoxHeader:ClearAllPoints()
+    ChatFrame1EditBoxHeader:SetPoint("LEFT", box, "LEFT", 15, 0)
+    ChatFrame1EditBoxHeader.GetWidth = function() return 40 end
+    box.SetTextInsets = function(self, ...) self.insets = { ... } end
+    ChatEdit_UpdateHeader(box)
+    t.eq(select(4, ChatFrame1EditBoxHeader:GetPoint(1)), 0, "header at the messages' edge")
+    t.eq(box.insets and box.insets[1], 40, "text right after the header")
 
     -- Hover shade: the glow, tabs and copy glyph come up on hover and go again
     step(0.1, 3)

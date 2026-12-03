@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4-nightly.47 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- Chat sits flush in the bottom-left corner by default.
+- The typing line's channel ("Party:") now starts at the same edge as the messages, not indented.
+
 ## 0.9.4-nightly.46 (2026-12-03)
 
 A `/reload` is enough: no new files.

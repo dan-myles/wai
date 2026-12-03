@@ -13,6 +13,8 @@ local guard = ns.core.guard
 
 local TABS = 20 -- the tab row at the top of the holder
 local ROW, GAP = 22, 4 -- the typing row, and the gap between it and the messages
+local FIELD = 6 -- the typing field's reach past the left edge
+local EDGE = 6 -- the holder's distance from the screen's left and bottom edges
 local TAB_PAD, TAB_GAP = 6, 10 -- each tab is its text plus TAB_PAD a side; TAB_GAP between tabs
 -- The hover backdrop: wai's radial glow (the world map's), tinted black and centred just off the
 -- holder's bottom-left corner (the screen corner by default, so three quarters of it are off screen),
@@ -244,18 +246,20 @@ end
 
 -- Edit box -----------------------------------------------------------------------------------------
 
--- Blizzard's box keeps its own header ("Party:", in the channel's colour) and text insets: it sets
--- them on every channel change. We only take its art away and add a field that shows while focused:
--- a recessed strip with a goldSoft hairline along its foot.
+-- Blizzard's box keeps its own header ("Party:", in the channel's colour). We take its art away, add a
+-- field that shows while focused (a recessed strip with a goldSoft hairline along its foot, reaching
+-- FIELD past the left so the text has air without leaving the messages' edge) and, after each of
+-- Blizzard's header updates, pull the header and text from its 15 indent to the messages' edge.
 local function styleBox(chat)
     local box = part(chat, "editBox", "EditBox")
     if not box or box.waiField then return end
     E.strip(box)
     box.waiChat = chat
     local field = T.solid(box, "BACKGROUND", T.alpha(C.inset, 0.72), -7)
-    field:SetAllPoints()
+    field:SetPoint("TOPLEFT", -FIELD, 0)
+    field:SetPoint("BOTTOMRIGHT")
     local line = T.solid(box, "BACKGROUND", T.alpha(C.goldSoft, 0.8), -6)
-    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMLEFT", -FIELD, 0)
     line:SetPoint("BOTTOMRIGHT")
     line:SetHeight(1)
     box.waiField = { field = field, line = line }
@@ -277,6 +281,17 @@ local function styleBox(chat)
     boxes[#boxes + 1] = box
 end
 
+-- Runs after Blizzard's ChatEdit_UpdateHeader, which re-anchors the header and sets the insets.
+function M.tuckHeader(box)
+    local header = type(box) == "table" and box.waiField and box.waiHeader
+    if not header then return end
+    header:ClearAllPoints()
+    header:SetPoint("LEFT", box, "LEFT", 0, 0)
+    local suffix = part(box, "headerSuffix", "HeaderSuffix")
+    local w = (header:GetWidth() or 0) + (suffix and suffix:IsShown() and suffix:GetWidth() or 0)
+    box:SetTextInsets(w, 8, 0, 0)
+end
+
 -- Docked windows share the holder's typing row; a window left floating keeps its box under itself.
 local function placeBox(box, db)
     local chat = box.waiChat
@@ -295,6 +310,7 @@ local function placeBox(box, db)
     box:SetHeight(ROW)
     setFont(box, db)
     setFont(box.waiHeader, db)
+    M.tuckHeader(box)
 end
 
 -- Frames ---------------------------------------------------------------------------------------------
@@ -472,7 +488,7 @@ function M:Initialize()
     holder.bg.glow = holder.bg:CreateTexture(nil, "BACKGROUND")
     holder.bg.glow:SetTexture(GLOW_TEX)
     holder.bg.glow:SetVertexColor(0, 0, 0, GLOW_ALPHA)
-    holder.bg.glow:SetPoint("CENTER", holder, "BOTTOMLEFT", -E.cluster.margin, -E.cluster.margin)
+    holder.bg.glow:SetPoint("CENTER", holder, "BOTTOMLEFT", -EDGE, -EDGE)
     holder.bg:SetAlpha(0)
     holder.copy = M.copyButton(holder)
     holder.copy:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -2)
@@ -484,8 +500,8 @@ function M:Initialize()
     holder.tabs:SetAlpha(0)
     holder:SetScript("OnUpdate", guard(tick))
     M.holder = holder
-    -- Flush in the corner on the action bars' baseline; the typing row is inside the holder.
-    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", E.cluster.margin, E.cluster.margin })
+    -- Flush in the corner (where players drag it); the typing row is inside the holder.
+    E.mover(holder, "Chat", "Chat", { "BOTTOMLEFT", "BOTTOMLEFT", EDGE, EDGE })
 
     hooksecurefunc(ChatFrame1, "SetPoint", function() moved() end)
     -- Our tab row shows and hides the tabs as one; Blizzard's own per-tab fade (it reads these on each
@@ -499,6 +515,7 @@ function M:Initialize()
         hook(name, M.layoutTabs)
     end
     hook("ChatEdit_ActivateChat", M.wake)
+    hook("ChatEdit_UpdateHeader", M.tuckHeader)
     -- Any chat event wakes the chat: the events Blizzard's chat frames listen to, by group.
     local wakers = CreateFrame("Frame")
     local seen = {}
@@ -541,7 +558,7 @@ function M:Update()
     if not holder then return end
     local db = self.db
     holder:SetSize(db.width, db.height)
-    holder.bg.glow:SetSize((db.width + E.cluster.margin) * GLOW * 2, (db.height + E.cluster.margin) * GLOW * 2)
+    holder.bg.glow:SetSize((db.width + EDGE) * GLOW * 2, (db.height + EDGE) * GLOW * 2)
     for _, chat in ipairs(M.frames()) do
         style(chat)
         setFont(chat, db)

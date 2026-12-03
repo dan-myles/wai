@@ -1,10 +1,12 @@
--- The character armory: it follows Blizzard's CharacterFrame (opens, switches to a Blizzard page,
--- closes with it, closes for other panels and combat), lays out the gear cards, runs the player's
--- own clicks (tooltip, links, equipping from the cursor, drag), moves the camera to a picked piece,
--- draws weapons (a gun is held), turns and zooms, shows stats (secret ones as "–"), the pet tab,
--- and lifts the bags over itself. The stub's player is a level 34 Night Elf hunter.
+-- The character armory: it follows Blizzard's CharacterFrame (opens and closes with it, shows its own
+-- page for the sheet's, lifts other panels and the bags over itself, closes only through Blizzard's
+-- own close button), lays out the gear cards (best in slot in gold), runs the player's own clicks
+-- (tooltip, links, equipping from the cursor, drag), moves the camera to a picked piece, draws
+-- weapons (a gun is held), turns and zooms, shows stats (secret ones as "–"), its own pages (whose
+-- tabs never touch Blizzard's sheet), and the pet standing beside you. The stub's player is a level 34 Night Elf hunter.
 
--- A ModelScene with one recording actor, sized like a human.
+-- A ModelScene whose actors record what's done to them, sized like a human (the first is you, the
+-- second your pet).
 local function modelScene(W)
   local create = _G.CreateFrame
   _G.CreateFrame = function(kind, name, parent, template)
@@ -14,8 +16,12 @@ local function modelScene(W)
       f.SetCameraPosition = function(self, x, y, z) self.camera.pos = { x, y, z } end
       f.SetCameraOrientationByYawPitchRoll = function(self, yaw, pitch) self.camera.yaw, self.camera.pitch = yaw, pitch end
       f.CreateActor = function(self)
-        local a = { calls = {}, yaw = 0, sheathed = true, anim = 0 }
-        W.actor = a
+        local a = { calls = {}, yaw = 0, sheathed = true, anim = 0, shown = true }
+        W.actors = W.actors or {}
+        W.actors[#W.actors + 1] = a
+        W.actor, W.petActor = W.actors[1], W.actors[2]
+        a.Show = function() a.shown = true end
+        a.Hide = function() a.shown = false end
         local function rec(n) return function(_, ...) a.calls[#a.calls + 1] = { n, ... } end end
         a.SetModelByUnit = function(_, unit) a.unit = unit; a.calls[#a.calls + 1] = { "SetModelByUnit", unit } end
         a.SetYaw = function(_, y) a.yaw = y end
@@ -116,7 +122,8 @@ return {
       { name = "Professions", isHeader = true, skillID = 11 },
       { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0, skillID = 393, parentSkillLineID = 0 },
       { name = "Skinning", rank = 142, maxRank = 150, skillLineCategoryID = 11, modifier = 0, skillID = 2557, parentSkillLineID = 393 },
-      { name = "Leatherworking", rank = 130, maxRank = 150, skillLineCategoryID = 11, modifier = 5 },
+      { name = "Leatherworking", rank = 130, maxRank = 150, skillLineCategoryID = 11, modifier = 5, skillID = 165, parentSkillLineID = 0 },
+      { name = "Dragonscale Leatherworking", rank = 1, maxRank = 1, skillLineCategoryID = 11, skillID = 2001, parentSkillLineID = 165 },
       { name = "Armor Proficiencies", isHeader = true, skillID = 8 },
       { name = "Mail", rank = 1, maxRank = 1, skillLineCategoryID = 8 },
       { name = "Class Skills", isHeader = true, skillID = 7 },
@@ -300,12 +307,15 @@ return {
 
     -- Tabs: the armory's own pages, the character aside ----------------------------------------------------------------------
     local function tab(key) for _, tb in ipairs(A.TABS) do if tb.key == key then return tb end end end
-    t.ok(tab("rep").button:IsShown() and tab("skills").button:IsShown() and tab("honor").button:IsShown() and tab("gear").button:IsShown(), "reputation, skills, honor and gear tabs")
+    t.ok(tab("rep").button:IsShown() and tab("skills").button:IsShown() and tab("honor").button:IsShown(), "reputation, skills and honor tabs")
+    t.eq(tab("gear"), nil, "no gear tab (it opened another window)")
     t.ok(not tab("pet").button:IsShown(), "no pet tab without a pet")
     local Pg = A.pages
+    local asked = #tabs
     tab("rep").button.scripts.OnClick(tab("rep").button)
     settle()
-    t.eq(tabs[#tabs], "ReputationFrame", "the tab asks Blizzard for its page, as its own tabs do")
+    t.eq(#tabs, asked, "the tab never switches Blizzard's sheet (that would leave its state tainted)")
+    t.ok(PaperDollFrame:IsShown(), "Blizzard's sheet stays on its own page")
     t.eq(A.mode, "rep", "the armory's reputation page")
     t.eq(CharacterFrame:GetAlpha(), 0, "Blizzard's sheet stays invisible")
     t.ok(Pg.rep.frame:IsShown(), "the page")
@@ -326,12 +336,14 @@ return {
     settle()
     t.eq(A.mode, "skills", "the skills page")
     t.ok(not Pg.rep.frame:IsShown() and Pg.skills_.frame:IsShown(), "one page at a time")
-    t.ok(has(W.texts("PROFESSIONS"), "^PROFESSIONS$") and has(W.texts("Skinning"), "^Skinning$"), "a card per group")
+    t.ok(has(W.texts("PROFESSIONS"), "^PROFESSIONS$") and has(W.texts("Skinning"), "^Skinning$"), "professions as tiles")
     t.ok(has(W.texts("142"), "^142 / 150$"), "rank and cap")
+    t.ok(has(W.texts("Journeyman"), "^Journeyman"), "the rank's title")
+    t.ok(has(W.texts("Dragonscale"), "Dragonscale Leatherworking"), "a specialisation under its profession")
     t.eq(#W.texts("^Skinning$"), 1, "a skill's child line isn't listed again")
+    t.eq(Pg.skills_.tiles[1].icon:GetTexture(), "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "the profession's icon")
     t.ok(not has(W.texts("Hidden Class"), "Hidden Class"), "class skills stay hidden, as Forever's page does")
-    local mail = Pg.skills_.cards[2].rowsUsed[1]
-    t.ok(not mail.track:IsShown(), "a proficiency has no bar")
+    t.ok(has(W.texts("ARMOUR"), "^ARMOUR$") and has(W.texts("^Mail$"), "^Mail$"), "armour as one line")
 
     tab("honor").button.scripts.OnClick(tab("honor").button)
     settle()
@@ -352,6 +364,7 @@ return {
     t.eq(CharacterFrame:GetFrameStrata(), "DIALOG", "over the armory")
     TokenFrame:Hide()
     _G.TokenFrame = nil
+    PaperDollFrame:Show()
     tab("doll").button.scripts.OnClick(tab("doll").button)
     settle()
     t.eq(A.mode, "doll", "back to the character")
@@ -360,20 +373,41 @@ return {
     t.ok(head:IsShown(), "the gear is back")
     t.eq(S.goal.side, 0, "the character back in the middle")
 
-    -- The pet ----------------------------------------------------------------------------------------------------------------
+    -- Best in slot: gold ------------------------------------------------------------------------------------------------------------
+    local G = ns.gear
+    local overview = G.overview
+    G.overview = function() return { Head = { link = worn[1], best = { worn = true } }, Chest = { link = worn[5], best = { worn = false }, pctOfBest = 0.6 } } end
+    P.computeBest()
+    P.refresh()
+    G.overview = overview
+    t.ok(P.best.Head and not P.best.Chest, "the head is the best you can wear, the chest isn't")
+    t.eq(head.border.edges[1].color[1], E.C.gold[1], "its icon has a gold edge")
+    t.ok(head.halo:IsShown(), "and a gold glow")
+    t.ok(not chest.halo:IsShown(), "the chest doesn't")
+
+    -- The pet: beside you, and the pet tab crosses the camera to it -------------------------------------------------------------
     W.petUI = true
+    W.fire("UNIT_PET", "player")
+    settle()
+    t.ok(W.petActor and W.petActor.shown and W.petActor.unit == "pet", "your pet stands beside you")
+    t.eq(W.actor.unit, "player", "you stay")
     A.refreshTabs()
     t.ok(tab("pet").button:IsShown(), "a pet tab with a pet")
     tab("pet").button.scripts.OnClick(tab("pet").button)
     settle()
     t.eq(A.mode, "pet", "the pet")
-    t.eq(W.actor.unit, "pet", "its model")
-    t.ok(St.pet:IsShown() and not head:IsShown(), "its card instead of gear")
+    t.eq(S.subject, "pet", "the camera looks at it")
+    t.ok(S.cur.cy > 0.5, "over to where it stands")
+    t.ok(St.pet:IsShown() and not head:IsShown(), "its card floats in, the gear steps out")
     t.ok(has(W.texts("Shadowclaw"), "Shadowclaw"), "its name")
     tab("doll").button.scripts.OnClick(tab("doll").button)
     settle()
-    t.eq(W.actor.unit, "player", "back to the player")
+    t.eq(S.subject, "player", "back to you")
+    t.ok(math.abs(S.cur.cy) < 0.2, "the camera crosses back")
     W.petUI = nil
+    W.fire("UNIT_PET", "player")
+    settle()
+    t.ok(not W.petActor.shown, "no pet, nobody beside you")
 
     -- Closing ------------------------------------------------------------------------------------------------------------------
     ToggleCharacter("PaperDollFrame")

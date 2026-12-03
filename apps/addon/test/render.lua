@@ -320,16 +320,8 @@ if opt.armory then
   CharacterFrame:Show()
   W.tick(0.1, 30)
   if opt.tab then
-    -- What Blizzard's sheet does for a tab: its page shown, the doll hidden; the armory follows.
-    local FRAMES = { rep = "ReputationFrame", skills = "SkillsFrame", honor = "PVPRankFrame" }
-    if opt.tab == "pet" then
-      A.mode = "pet"
-      A.sync()
-    else
-      PaperDollFrame:Hide()
-      for _, name in pairs(FRAMES) do _G[name]:Hide() end
-      _G[FRAMES[opt.tab]]:Show()
-    end
+    -- The armory's own tabs (they never touch Blizzard's sheet).
+    A.apply(opt.tab)
     W.tick(0.1, 30)
   end
   if opt.slot then

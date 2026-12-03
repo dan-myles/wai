@@ -5,8 +5,8 @@
 -- is open: every way in (C, the micro menu, ToggleCharacter, `wai dev open character`) and out (Esc,
 -- C again, another panel) stays Blizzard's. CharacterFrame stays open underneath, invisible (alpha
 -- 0); the armory draws everything. Its Reputation, Skills and Honor tabs are the armory's own pages
--- (pages.lua); tabs call ToggleCharacter like Blizzard's own tab buttons, so whatever page Blizzard's
--- sheet is on, the armory shows its own. A page Blizzard has and the armory doesn't (currency,
+-- (pages.lua); its tabs are its own (A.pickTab), and whatever page Blizzard's sheet opens on (C, the
+-- reputation key), the armory shows its own. A page Blizzard has and the armory doesn't (currency,
 -- statistics) shows CharacterFrame itself, raised to DIALOG under the header. Only alpha, strata and
 -- position are touched (no Lua state, so no taint). Bags, the gear window and the world map are
 -- lifted to DIALOG while it's open so items can still be dragged onto the cards.
@@ -53,7 +53,8 @@ local function glow(parent, layer, sub)
     return t
 end
 
--- The stage: a window in wai's chrome (soft shadow, gold hairline, rounded) with an inner shadow,
+-- The stage: a square window (soft shadow, a goldDim hairline that meets cleanly at the corners,
+-- short goldSoft brackets marking each corner) with an inner shadow,
 -- and inside it, clipped to it, a warm rise from the floor, a soft light behind the character and
 -- from above in the light colour, a pool of light and a shadow at its feet, dust drifting up.
 local function clipped(parent, frame)
@@ -67,8 +68,22 @@ local function clipped(parent, frame)
 end
 
 local function backdrop(f, back, over)
-    T.panel(f, 10)
-    E.depth(back, T.px(), 22, 0.55)
+    E.shadow(f, 1.4)
+    local fill = T.solid(f, "BACKGROUND", C.bg, -7)
+    fill:SetAllPoints()
+    local border = E.border(f, alpha(C.goldDim, 0.8), nil, "BORDER")
+    for _, t in ipairs(border.edges) do t:SetDrawLayer("BORDER", 1) end
+    -- Corner brackets: two 14px goldSoft strokes per corner, over the hairline.
+    local px, len = T.px(), 14
+    for _, c in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
+        local across = T.solid(f, "BORDER", C.goldSoft, 2)
+        across:SetPoint(c[1])
+        across:SetSize(len, px * 2)
+        local down = T.solid(f, "BORDER", C.goldSoft, 2)
+        down:SetPoint(c[1])
+        down:SetSize(px * 2, len)
+    end
+    E.depth(back, px, 22, 0.55)
     -- The lights live in a clipped layer so a big glow never spills past the window's edge.
     local lights = clipped(back, f)
     A.rise = glow(lights, "BACKGROUND", -7)
@@ -205,7 +220,6 @@ A.TABS = {
     { key = "rep", label = "Reputation", frame = "ReputationFrame", page = true },
     { key = "skills", label = "Skills", frame = "SkillsFrame", page = true },
     { key = "honor", label = "Honor", frame = "PVPRankFrame", page = true },
-    { key = "gear", label = "Gear", gear = true },
 }
 
 local function hasPet()
@@ -214,7 +228,6 @@ end
 
 local function tabAvailable(tab)
     if tab.pet then return hasPet() end
-    if tab.gear then return ns.gear and ns.gear.module and ns.gear.module.running and true or false end
     if tab.key == "rep" then return (C_Reputation and C_Reputation.GetNumFactions or GetNumFactions) ~= nil end
     if tab.key == "skills" then return (C_SkillInfo and C_SkillInfo.GetNumSkillLines or GetNumSkillLines) ~= nil end
     if tab.key == "honor" then return (C_MajorFactions or GetPVPLifetimeStats) ~= nil end
@@ -252,21 +265,12 @@ function A.refreshTabs()
     end
 end
 
+-- The armory's tabs are its own: they never touch Blizzard's sheet. Switching its page from addon code
+-- (ToggleCharacter, ShowSubFrame) writes the sheet's state tainted, and the next time the player
+-- opens it with C its OnShow reads that and compares the player frame's secret health tainted.
+-- The armory still follows the sheet when Blizzard switches page itself (the reputation key).
 function A.pickTab(tab)
-    if tab.gear then return A.openGear(A.selected) end
-    if tab.pet then
-        A.mode = "pet"
-        if doll() and doll():IsShown() then return A.apply("pet") end
-        return call(ToggleCharacter, "PaperDollFrame", true)
-    end
-    if tab.key == "doll" then
-        A.mode = "doll"
-        if doll() and doll():IsShown() then return A.apply("doll") end
-    end
-    -- Blizzard's own tab buttons do exactly this; the armory follows (A.sync). A page Blizzard's
-    -- sheet lacks opens on the armory alone.
-    if tab.page and not rawget(_G, tab.frame) then return A.apply(tab.key) end
-    call(ToggleCharacter, tab.frame, true)
+    A.apply(tab.key)
 end
 
 local function buildTabs(hd)
@@ -286,7 +290,6 @@ local function buildTabs(hd)
         b:SetScript("OnEnter", guard(function(self)
             self.hover = true
             A.refreshTabs()
-            if tab.gear then T.tooltip(self, "Gear", "Your best gear for this level, where it drops, and your wishlist.") end
         end))
         b:SetScript("OnLeave", guard(function(self)
             self.hover = false
@@ -572,22 +575,23 @@ function A.apply(mode)
     local avail = h - A.HEADER_H - A.BOTTOM_H
     local onPage = A.pages.list[mode] ~= nil
     sheet(mode == "page")
-    local unit = mode == "pet" and "pet" or "player"
-    if mode ~= "page" and (S.unit ~= unit or A.arriving) then
-        S.load(unit)
+    -- One scene for every tab: you (and your pet beside you) load once per opening; the tabs only
+    -- move the camera (the pet tab crosses to the pet).
+    local view = onPage and "aside" or mode == "pet" and "pet" or nil
+    if mode ~= "page" and (not S.unit or A.arriving) then
+        S.load()
         A.selected = nil
         A.focusSide = nil
-        S.focus(onPage and "aside" or nil, true)
+        S.focus(view, true)
         S.arrive()
-    elseif onPage then
+    elseif mode ~= "page" and (was ~= mode or S.slot == "aside") then
         A.selected, A.focusSide = nil, nil
-        S.focus("aside")
-    elseif (mode == "doll" or mode == "pet") and (was ~= mode or S.slot == "aside") then
-        S.focus(nil)
+        S.focus(view)
     end
     A.method(A.sceneFrame, "SetAlpha", mode == "page" and 0.22 or 1)
     if mode == "doll" then
         P.setShown(true)
+        if A.arriving or not P.best then P.computeBest() end
         P.refresh()
         if A.arriving or was ~= "doll" then P.arrive() end
     else
@@ -608,7 +612,7 @@ end
 -- Picks a piece (slot name) or the whole character (nil). Picking the picked piece steps back.
 function A.select(slot, fromSpace)
     if A.mode ~= "doll" then
-        if A.mode == "pet" and fromSpace then S.focus(nil) end
+        if A.mode == "pet" and fromSpace then S.focus("pet") end
         return
     end
     if slot and slot == A.selected then slot = nil end
@@ -685,7 +689,7 @@ function A.hide()
         end
     end
     A.selected, A.focusSide = nil, nil
-    if S.unit == "player" then S.sheathe() end
+    if S.unit then S.sheathe() end
     A.tween("armory:fade", 0.16, function(p) A.frame:SetAlpha(1 - p) end, { done = function()
         if not A.shown then
             A.frame:Hide()
@@ -844,6 +848,7 @@ function M:Initialize()
     E.on("UNIT_PET", function(_, unit)
         if unit ~= "player" then return end
         soon("pet", function()
+            S.refresh()
             if A.mode == "pet" and not hasPet() then A.apply("doll") end
             A.refreshTabs()
         end)
@@ -858,7 +863,13 @@ function M:Initialize()
         E.on(event, function() soon("honor", function() A.pages.refresh("honor") end) end)
     end
     for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do E.on(event, function() soon("layout", A.layout) end) end
-    if ns.gear and ns.gear.onChange then ns.gear.onChange(function() if A.shown and A.mode == "doll" then P.refresh() end end) end
+    if ns.gear and ns.gear.onChange then
+        ns.gear.onChange(function()
+            if not (A.shown and A.mode == "doll") then return end
+            P.computeBest()
+            P.refresh()
+        end)
+    end
 end
 
 function M:Update()

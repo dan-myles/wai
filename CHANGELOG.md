@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.4-nightly.83 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory, another design pass:
+  - A square frame with a fine gold edge and gold corner brackets (the rounded corners looked broken).
+  - Your pet stands beside you. The Pet tab now just moves the camera over to it, with its card and
+    stats floating in, instead of a separate page.
+  - Models are set again a moment after they load, so one that arrived before its textures no
+    longer stays white.
+  - Gear you wear that's the best you can get at your level glows gold, with a line on its tooltip.
+  - Resistances show their icons.
+  - Skills: your professions and secondary skills as tiles with their icon, rank (Apprentice to
+    Artisan), progress to the rank's cap and specialisation; weapon skills in a compact grid; armour
+    and languages on one line each.
+  - Honor fits the window: the rank's badge beside your rank and progress, the season and kills
+    side by side under it.
+  - Reputation without the lettered circles.
+  - No Gear tab (it opened another window).
+- Fixed: after switching the armory's tabs, the next time you opened your character sheet the game
+  logged a Lua error (TextStatusBar, "tainted by wai"). The armory's tabs no longer touch the game's
+  own sheet.
+
 ## 0.9.4-nightly.82 (2026-12-03)
 
 A `/reload` is enough: no new files.

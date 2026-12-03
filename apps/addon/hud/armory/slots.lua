@@ -84,14 +84,18 @@ end
 
 -- Building a card -------------------------------------------------------------------------------------------
 
+-- Best in slot: the gear advisor's best for your level is what you wear here. The card's icon takes a
+-- gold edge and glow, so a glance down the columns shows what's done.
 local function paintCard(card)
     local on = A.selected == card.slot
+    local best = P.best and P.best[card.slot] and card.quality ~= nil
     local lit = on or card.hover
     card.wash:SetShown(lit)
-    card.halo:SetShown(on)
+    card.halo:SetShown(on or best)
+    E.paint(card.halo, best and not on and alpha(C.gold, 0.5) or alpha(C.goldSoft, 0.4))
     local q = card.quality
     local qc = q and q >= 2 and A.quality(q) or C.lineStrong
-    card.border:SetBorder(on and C.goldSoft or card.hover and C.goldDim or qc)
+    card.border:SetBorder(on and C.goldSoft or best and C.gold or card.hover and C.goldDim or qc)
     local dim = A.selected and not on and not card.hover
     card:SetAlpha(card.hidden and 0 or dim and 0.42 or 1)
 end
@@ -101,6 +105,9 @@ local function tooltip(card)
     local right = card.side == "right"
     GameTooltip:SetOwner(card, right and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
     local has = A.method(GameTooltip, "SetInventoryItem", "player", card.id)
+    if has and P.best and P.best[card.slot] then
+        GameTooltip:AddLine("Best in slot for you at this level", C.gold[1], C.gold[2], C.gold[3])
+    end
     if not has then
         GameTooltip:SetText(P.LABEL[card.slot] or card.slot)
         GameTooltip:AddLine("Drop an item here to equip it.", C.muted[1], C.muted[2], C.muted[3])
@@ -241,6 +248,21 @@ function P.draw(card)
         G.paint(card.mark, nil)
     end
     paintCard(card)
+end
+
+-- Which worn pieces are the advisor's best for your level (from its overview of every slot). Worked
+-- out when the armory opens and when gear or scores change, not on every bag update.
+function P.computeBest()
+    local G = ns.gear
+    P.best = {}
+    if not (G and G.module and G.module.running and G.overview and G.context) then return end
+    local ok, view = pcall(G.overview, G.context())
+    if not ok or type(view) ~= "table" then return end
+    for slot, e in pairs(view) do
+        if type(e) == "table" and e.link and ((e.best and e.best.worn) or (e.pctOfBest and e.pctOfBest >= 0.999)) then
+            P.best[slot] = true
+        end
+    end
 end
 
 function P.refresh()

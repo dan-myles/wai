@@ -299,10 +299,12 @@ so they arrived on a /reload), `shell.lua` the stage and wiring.
 - **It follows CharacterFrame, never replaces it.** Every way in and out stays Blizzard's (C, the
   micro menu, `ToggleCharacter`, Esc, `wai dev open character`); CharacterFrame's OnShow/OnHide
   decide at once, its pages' a frame later (Blizzard hides the old page before showing the new).
-  CharacterFrame stays open at alpha 0 under the armory (HIGH). Reputation, Skills, Honor: the tab
-  calls `ToggleCharacter` like Blizzard's tab buttons and the armory shows its own page for
-  whichever page Blizzard's sheet is on, the character stepping to the left third (the `aside`
-  view). A page only Blizzard has (currency, statistics) brings CharacterFrame back at alpha 1,
+  CharacterFrame stays open at alpha 0 under the armory (HIGH). Reputation, Skills, Honor are the
+  armory's own pages, the character stepping to the left third (the `aside` view). Its tabs never
+  touch Blizzard's sheet: switching the sheet's page from addon code (`ToggleCharacter`,
+  `ShowSubFrame`) leaves `activeSubframe` tainted, and the next C runs the sheet's OnShow tainted,
+  which compares the player frame's secret health (TextStatusBar). When Blizzard switches page
+  itself (the reputation key), the armory follows with its own page. A page only Blizzard has (currency, statistics) brings CharacterFrame back at alpha 1,
   raised to DIALOG under the header (re-placed after `UpdateUIPanelPositions`). Only alpha, strata
   and points are touched on Blizzard's frames, never their Lua state.
 - **Closing** is always Blizzard's, untainted: Esc, C, or the ×, which is a SecureActionButton
@@ -328,14 +330,26 @@ so they arrived on a /reload), `shell.lua` the stage and wiring.
   holds the bow or gun, and `Dress()` puts the worn gear back. Without `ModelScene` a `PlayerModel`
   only turns and zooms to the face. The camera's facing and FOV conventions were set from
   Blizzard's OrbitCameraMixin and confirmed in game (nightly.68: the model faces the camera).
+- **The pet** stands beside you in the same scene (a second actor, loaded by its creature display,
+  `SetModelByUnitCreatureDisplayID`, falling back to `SetModelByUnit`); the Pet tab only moves the
+  camera to it (the camera's framing box is eased between subjects) and floats its card and stats in.
+  Models are set again 0.6s and 2.5s after loading: one that arrives before its textures stream in
+  otherwise stays white.
+- **Best in slot**: pieces where what you wear is the gear advisor's best for your level
+  (`ns.gear.overview`, worked out on opening and when scores change) get a gold icon edge and glow,
+  and a line on their tooltip.
 - Stats use the same calls as Forever's stats pane (`UnitStat`, `UnitArmor`, `GetCritChance`...),
   each through `A.call` and secret-checked; a hidden value shows "–". Hunters get Ranged, casters
   Spells, hybrids Melee and Spells. The pet tab (only with `HasPetUI`) shows the pet model, its card
   (happiness, loyalty, experience) and its stats.
 - Pages: Reputation from `C_Reputation` (crest ring in the standing colour, eight-mark tier track,
-  click to watch, a group's title folds it), Skills from `C_SkillInfo` (a card per group, class
-  skills hidden as Forever's page does), Honor from `C_MajorFactions` faction 2800 (Forever's season
-  rank, its `UI-Character-Info-Honor-Icon-<n>` badge) plus `GetPVPLifetimeStats`/`GetPVPSessionStats`.
+  click to watch, a group's title folds it; no crests, Forever has no faction art), Skills from
+  `C_SkillInfo` (professions and secondary skills as tiles with their icon, rank title by cap and a
+  specialisation from the skill's child line; weapon skills as a three-column grid; armour and
+  languages as one line each; class skills and child lines hidden as Forever's page does), Honor from `C_MajorFactions` faction 2800 (Forever's season
+  rank, its `UI-Character-Info-Honor-Icon-<n>` badge beside the rank and progress, two cards side by
+  side under it) plus `GetPVPLifetimeStats`/`GetPVPSessionStats`. Resistances use Forever's
+  `UI-Character-Info-Resistance-<School>` atlases (spell icons where missing).
 - The renderer can't draw 3D: `--armory` puts a slate stand-in figure where the camera frames the
   model; `--tab rep|skills|honor|pet` opens a tab.
 

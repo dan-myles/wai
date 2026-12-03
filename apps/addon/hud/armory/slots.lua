@@ -30,7 +30,7 @@ local IDS = { Ammo = 0, Head = 1, Neck = 2, Shoulder = 3, Shirt = 4, Chest = 5, 
     SecondaryHand = 17, Ranged = 18, Tabard = 19 }
 local NO_LEVEL = { Shirt = true, Tabard = true, Ammo = true }
 
-P.CARD_W, P.CARD_H, P.ICON = 252, 46, 40
+P.CARD_W, P.CARD_H, P.ICON = 214, 40, 34
 local GLOW = "Interface\\AddOns\\wai\\hud\\worldmap\\media\\glow.tga"
 local GREEN = C.uncommon
 
@@ -163,15 +163,15 @@ function P.card(parent, slot, side)
     b.iconFrame = icon
 
     local text = CreateFrame("Frame", nil, b)
-    text:SetPoint("TOPLEFT", right and 0 or P.ICON + 12, 0)
-    text:SetPoint("BOTTOMRIGHT", right and -(P.ICON + 12) or 0, 0)
-    b.title = E.text(text, "display", 13, C.text)
+    text:SetPoint("TOPLEFT", right and 0 or P.ICON + 10, 0)
+    text:SetPoint("BOTTOMRIGHT", right and -(P.ICON + 10) or 0, 0)
+    b.title = E.text(text, "display", 12, C.text)
     b.title:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", text, right and "RIGHT" or "LEFT", 0, 2)
-    b.title:SetWidth(P.CARD_W - P.ICON - 12)
+    b.title:SetWidth(P.CARD_W - P.ICON - 10)
     b.title:SetJustifyH(right and "RIGHT" or "LEFT")
-    b.detail = E.text(text, "regular", 11, C.muted)
+    b.detail = E.text(text, "regular", 10, C.muted)
     b.detail:SetPoint(right and "TOPRIGHT" or "TOPLEFT", text, right and "RIGHT" or "LEFT", 0, -4)
-    b.detail:SetWidth(P.CARD_W - P.ICON - 12)
+    b.detail:SetWidth(P.CARD_W - P.ICON - 10)
     b.detail:SetJustifyH(right and "RIGHT" or "LEFT")
 
     b:SetScript("OnEnter", guard(function(self)
@@ -260,9 +260,10 @@ end
 -- Columns hug the model; weapons sit in a row at its feet (ammo only for classes that use it).
 function P.layout(frame, w, h, top, bottom)
     local cx = w / 2
-    local x = math.max(A.PANEL_W + A.MARGIN + 36, cx - 540)
+    -- Columns hug the model; the margins' panels sit just outside them.
+    local x = math.max(A.PANEL_W + A.MARGIN + 18, cx - 430)
     local avail = h - top - bottom
-    local step = math.min(64, avail / 8)
+    local step = math.min(52, avail / 8)
     local y0 = top + (avail - step * 8) / 2
     for i, slot in ipairs(P.LEFT) do
         A.place(P.cards[slot], "TOPLEFT", frame, "TOPLEFT", x, -(y0 + (i - 1) * step))
@@ -277,11 +278,11 @@ function P.layout(frame, w, h, top, bottom)
         card.hidden = not show
         if show then row[#row + 1] = card end
     end
-    local gap, cw = 22, P.CARD_W - 20
+    local gap, cw = 14, P.CARD_W - 20
     local total = #row * cw + (#row - 1) * gap
     for i, card in ipairs(row) do
         card:SetWidth(cw)
-        A.place(card, "BOTTOMLEFT", frame, "BOTTOMLEFT", cx - total / 2 + (i - 1) * (cw + gap), 34)
+        A.place(card, "BOTTOMLEFT", frame, "BOTTOMLEFT", cx - total / 2 + (i - 1) * (cw + gap), 16)
     end
 end
 
@@ -320,7 +321,7 @@ end
 -- What you wear in the picked slot, and what the gear advisor would put there: the best you can wear
 -- now and the best within the look-ahead. Sits in the margin on the slot's side.
 
-local FOCUS_W = 300
+local FOCUS_W = A.PANEL_W
 
 local function caps(parent, text)
     local fs = E.text(parent, "display", 10, C.goldDim)
@@ -394,8 +395,8 @@ function P.buildFocus(parent)
     f.note:SetWidth(FOCUS_W - 28)
     f.note:SetWordWrap(true)
     f.note:SetJustifyH("LEFT")
-    f.open = T.button(f, "outline", "Open in the gear window", { height = 26, size = 11, onClick = function() A.openGear(A.selected) end })
-    f.back = T.button(f, "ghost", "Whole character", { height = 26, size = 11, onClick = function() A.select(nil) end })
+    f.open = T.button(f, "outline", "Open in the gear window", { width = FOCUS_W - 28, height = 26, size = 11, onClick = function() A.openGear(A.selected) end })
+    f.back = T.button(f, "ghost", "Whole character", { width = FOCUS_W - 28, height = 24, size = 11, onClick = function() A.select(nil) end })
     f:Hide()
     P.focus = f
     return f
@@ -512,11 +513,11 @@ function P.fillFocus(slot)
     f.open:ClearAllPoints()
     f.open:SetPoint("TOPLEFT", 14, -y - 4)
     f.back:ClearAllPoints()
-    f.back:SetPoint("LEFT", f.open, "RIGHT", 6, 0)
+    f.back:SetPoint("TOPLEFT", f.open, "BOTTOMLEFT", 0, -4)
     f.open:SetShown(ns.gear and ns.gear.module and ns.gear.module.running and ns.gear.SLOT_ID and ns.gear.SLOT_ID[ns.gear.PAIR and ns.gear.PAIR[slot] or slot] and true or false)
     if not f.open:IsShown() then
         f.back:ClearAllPoints()
         f.back:SetPoint("TOPLEFT", 14, -y - 4)
     end
-    f:SetHeight(y + 44)
+    f:SetHeight(y + (f.open:IsShown() and 70 or 42))
 end

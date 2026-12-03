@@ -14,7 +14,7 @@ local plain, call = A.plain, A.call
 local St = {}
 A.stats = St
 
-local ROW, PAD_TOP = 21, 38
+local ROW, PAD_TOP = 19, 36
 local GREEN, RED = C.uncommon, C.red
 local DASH = "–"
 
@@ -464,21 +464,21 @@ end
 -- A page's body: the page's own size (set by Pg.layout) under its title.
 function Pg.bodySize(f)
     local w, h = plain(f:GetWidth()) or 0, plain(f:GetHeight()) or 0
-    return w > 0 and w or 900, (h > 50 and h - 50) or 560
+    return w > 0 and w or 760, (h > 44 and h - 44) or 480
 end
 
 -- A page: a title, a line under it, and its body.
 local function page(parent, title, line)
     local f = CreateFrame("Frame", nil, parent)
     f:Hide()
-    f.heading = E.text(f, "display", 20, C.gold)
+    f.heading = E.text(f, "display", 17, C.gold)
     f.heading:SetPoint("TOPLEFT", 0, 0)
     f.heading:SetText(title)
     f.line = E.text(f, "regular", 12, C.muted)
     f.line:SetPoint("TOPLEFT", f.heading, "BOTTOMLEFT", 0, -6)
     f.line:SetText(line)
     f.body = CreateFrame("Frame", nil, f)
-    f.body:SetPoint("TOPLEFT", 0, -50)
+    f.body:SetPoint("TOPLEFT", 0, -44)
     f.body:SetPoint("BOTTOMRIGHT")
     return f
 end
@@ -532,21 +532,21 @@ function Pg.factions()
     return out
 end
 
-local ROW_H, HEAD_H = 50, 34
+local ROW_H, HEAD_H = 44, 30
 
 local function crest(parent)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(36, 36)
-    f.disc = T.dot(f, 34, C.inset, "BACKGROUND")
+    f:SetSize(30, 30)
+    f.disc = T.dot(f, 28, C.inset, "BACKGROUND")
     f.disc:SetPoint("CENTER")
     f.ring = f:CreateTexture(nil, "BORDER")
     f.ring:SetTexture(T.RING)
     f.ring:SetAllPoints()
     f.glow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
     f.glow:SetTexture(A.MEDIA .. "glow.tga")
-    f.glow:SetSize(64, 64)
+    f.glow:SetSize(54, 54)
     f.glow:SetPoint("CENTER")
-    f.letter = E.text(f, "display", 16, C.text)
+    f.letter = E.text(f, "display", 14, C.text)
     f.letter:SetPoint("CENTER", 0, 1)
     f.letter:SetJustifyH("CENTER")
     return f
@@ -565,19 +565,19 @@ local function factionRow(parent)
     r.mark:SetPoint("TOPLEFT", 0, -8)
     r.mark:SetPoint("BOTTOMLEFT", 0, 8)
     r.crest = crest(r)
-    r.crest:SetPoint("LEFT", 8, 0)
-    r.label = E.text(r, "display", 13, C.text)
-    r.label:SetPoint("TOPLEFT", 54, -9)
-    r.label:SetPoint("RIGHT", -110, 0)
-    r.standing = E.text(r, "display", 12, C.text)
-    r.standing:SetPoint("TOPRIGHT", -6, -9)
+    r.crest:SetPoint("LEFT", 6, 0)
+    r.label = E.text(r, "display", 12, C.text)
+    r.label:SetPoint("TOPLEFT", 46, -7)
+    r.label:SetPoint("RIGHT", -96, 0)
+    r.standing = E.text(r, "display", 11, C.text)
+    r.standing:SetPoint("TOPRIGHT", -6, -7)
     r.standing:SetJustifyH("RIGHT")
     r.ticks = {}
     for i = 1, 8 do
         r.ticks[i] = { back = T.solid(r, "ARTWORK", alpha(C.line, 1)), fill = T.solid(r, "OVERLAY", C.text) }
     end
-    r.numbers = E.text(r, "regular", 11, C.muted)
-    r.numbers:SetPoint("BOTTOMRIGHT", -6, 9)
+    r.numbers = E.text(r, "regular", 10, C.muted)
+    r.numbers:SetPoint("BOTTOMRIGHT", -6, 8)
     r.numbers:SetJustifyH("RIGHT")
     r:SetScript("OnEnter", guard(function(self)
         self.wash:Show()
@@ -622,12 +622,12 @@ local function paintFaction(r, e, width)
     r.standing:SetTextColor(c[1], c[2], c[3])
     r.mark:SetShown(e.watched)
     -- The tier track: one mark per standing, full up to yours, yours filled as far as you've come.
-    local left, gap = 54, 3
-    local w = (width - left - 110 - gap * 7) / 8
+    local left, gap = 46, 3
+    local w = (width - left - 96 - gap * 7) / 8
     local frac = e.max > 0 and math.min(1, e.cur / e.max) or 1
     for i, t in ipairs(r.ticks) do
         t.back:ClearAllPoints()
-        t.back:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", left + (i - 1) * (w + gap), 12)
+        t.back:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", left + (i - 1) * (w + gap), 11)
         t.back:SetSize(w, 4)
         local f = i < e.reaction and 1 or i == e.reaction and frac or 0
         t.fill:ClearAllPoints()
@@ -692,8 +692,8 @@ function rep.refresh()
     local x, y, col, ri, hi, tallest = 0, 0, 1, 0, 0, 0
     for i, e in ipairs(list) do
         local h = e.header and HEAD_H or ROW_H
-        -- A group starts the second column when the first is half full (never a lone header at its foot).
-        if col == 1 and y + h > split and (e.header or not list[i - 1] or not list[i - 1].header) then
+        -- The second column starts at the first group title past the halfway mark: groups stay whole.
+        if col == 1 and y > 0 and y + h > split and e.header then
             tallest, col, x, y = y, 2, colW + 36, 0
         end
         local r
@@ -938,30 +938,30 @@ function honor.build(parent)
     honor.frame = f
     local hero = CreateFrame("Frame", nil, f.body)
     hero:SetPoint("TOPLEFT", 0, -10)
-    hero:SetSize(360, 360)
+    hero:SetSize(300, 320)
     honor.hero = hero
     hero.glow = hero:CreateTexture(nil, "BACKGROUND", nil, -8)
     hero.glow:SetTexture(A.MEDIA .. "glow.tga")
-    hero.glow:SetSize(260, 260)
+    hero.glow:SetSize(220, 220)
     hero.glow:SetPoint("TOP", 0, 50)
     hero.ring = hero:CreateTexture(nil, "BORDER")
     hero.ring:SetTexture(T.RING)
-    hero.ring:SetSize(150, 150)
+    hero.ring:SetSize(120, 120)
     hero.ring:SetPoint("TOP", 0, -6)
     E.paint(hero.ring, alpha(C.goldSoft, 0.9))
-    hero.disc = T.dot(hero, 146, C.inset, "BACKGROUND")
+    hero.disc = T.dot(hero, 116, C.inset, "BACKGROUND")
     hero.disc:SetPoint("CENTER", hero.ring, "CENTER")
     hero.badge = hero:CreateTexture(nil, "ARTWORK")
-    hero.badge:SetSize(110, 110)
+    hero.badge:SetSize(88, 88)
     hero.badge:SetPoint("CENTER", hero.ring, "CENTER")
-    hero.rank = E.text(hero, "display", 24, C.gold)
+    hero.rank = E.text(hero, "display", 21, C.gold)
     hero.rank:SetPoint("TOP", hero.ring, "BOTTOM", 0, -16)
     hero.rank:SetJustifyH("CENTER")
     hero.sub = E.text(hero, "regular", 12, C.muted)
     hero.sub:SetPoint("TOP", hero.rank, "BOTTOM", 0, -6)
     hero.sub:SetJustifyH("CENTER")
     hero.bar = E.bar(hero, { color = C.goldSoft, sheen = false })
-    hero.bar:SetSize(260, 6)
+    hero.bar:SetSize(220, 5)
     hero.bar:SetPoint("TOP", hero.sub, "BOTTOM", 0, -16)
     hero.progress = E.text(hero, "display", 12, C.text)
     hero.progress:SetPoint("TOP", hero.bar, "BOTTOM", 0, -8)
@@ -972,9 +972,9 @@ function honor.build(parent)
     honor.cards = { season = St.panel(f.body, "This season"), kills = St.panel(f.body, "Kills") }
     honor.cards.season.title:SetText("THIS SEASON")
     honor.cards.kills.title:SetText("KILLS")
-    honor.cards.season:SetPoint("TOPLEFT", hero, "TOPRIGHT", 30, -10)
+    honor.cards.season:SetPoint("TOPLEFT", hero, "TOPRIGHT", 24, -6)
     honor.cards.kills:SetPoint("TOPLEFT", honor.cards.season, "BOTTOMLEFT", 0, -16)
-    for _, c in pairs(honor.cards) do c:SetWidth(300) end
+    for _, c in pairs(honor.cards) do c:SetWidth(270) end
     return f
 end
 
@@ -1036,8 +1036,8 @@ function Pg.layout(parent, w, h, top, bottom)
     local left = math.floor(w * 0.37)
     for _, p in pairs(Pg.list) do
         local f = p.frame
-        A.place(f, "TOPLEFT", parent, "TOPLEFT", left, -(top + 8))
-        f:SetSize(w - left - A.MARGIN, h - top - bottom - 8)
+        A.place(f, "TOPLEFT", parent, "TOPLEFT", left, -(top + 6))
+        f:SetSize(w - left - A.MARGIN, h - top - bottom - 6)
     end
 end
 

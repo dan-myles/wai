@@ -1,7 +1,7 @@
 -- The armory's stage and how it follows Blizzard's character sheet.
 --
--- A large floating stage (HIGH strata, about four fifths of the screen's height, on its own mover,
--- dragged by its header) whose dark edges feather out into the world, shown whenever CharacterFrame
+-- A floating stage (HIGH strata, three fifths of the screen's height, in wai's window chrome, on its
+-- own mover, dragged by its header), shown whenever CharacterFrame
 -- is open: every way in (C, the micro menu, ToggleCharacter, `wai dev open character`) and out (Esc,
 -- C again, another panel) stays Blizzard's. CharacterFrame stays open underneath, invisible (alpha
 -- 0); the armory draws everything. Its Reputation, Skills and Honor tabs are the armory's own pages
@@ -53,54 +53,36 @@ local function glow(parent, layer, sub)
     return t
 end
 
--- The stage: a near-black ground whose edges feather out into the world (a solid middle, gradient
--- strips along the sides and the glow's quarters in the corners), a soft light behind the character
--- and from above in the light colour, a pool of light and a shadow at its feet, dust drifting up.
-local FEATHER = 72
-local GROUND = T.hex("05070A", 0.93)
-
-local function feather(f)
-    local F = FEATHER
-    local mid = T.solid(f, "BACKGROUND", GROUND, -8)
-    mid:SetPoint("TOPLEFT", F, -F)
-    mid:SetPoint("BOTTOMRIGHT", -F, F)
-    local function strip(p1, r1, x1, y1, p2, r2, x2, y2, orientation, from, to)
-        local t = T.solid(f, "BACKGROUND", C.clear, -8)
-        t:SetPoint(p1, f, r1, x1, y1)
-        t:SetPoint(p2, f, r2, x2, y2)
-        T.gradient(t, orientation, from, to)
-    end
-    local clear = alpha(GROUND, 0)
-    strip("TOPLEFT", "TOPLEFT", 0, -F, "BOTTOMRIGHT", "BOTTOMLEFT", F, F, "HORIZONTAL", clear, GROUND)
-    strip("TOPLEFT", "TOPRIGHT", -F, -F, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, F, "HORIZONTAL", GROUND, clear)
-    strip("TOPLEFT", "TOPLEFT", F, 0, "BOTTOMRIGHT", "TOPRIGHT", -F, -F, "VERTICAL", GROUND, clear)
-    strip("TOPLEFT", "BOTTOMLEFT", F, F, "BOTTOMRIGHT", "BOTTOMRIGHT", -F, 0, "VERTICAL", clear, GROUND)
-    -- Corners: a quarter of the glow, its bright middle at the inner corner.
-    for _, c in ipairs({ { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 },
-        { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }) do
-        local t = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-        t:SetTexture(GLOW)
-        t:SetTexCoord(c[2], c[3], c[4], c[5])
-        t:SetSize(F, F)
-        t:SetPoint(c[1])
-        E.paint(t, GROUND)
-    end
+-- The stage: a window in wai's chrome (soft shadow, gold hairline, rounded) with an inner shadow,
+-- and inside it, clipped to it, a warm rise from the floor, a soft light behind the character and
+-- from above in the light colour, a pool of light and a shadow at its feet, dust drifting up.
+local function clipped(parent, frame)
+    local clip = CreateFrame("Frame", nil, parent)
+    clip:SetPoint("TOPLEFT", 1, -1)
+    clip:SetPoint("BOTTOMRIGHT", -1, 1)
+    if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+    local layer = CreateFrame("Frame", nil, clip)
+    layer:SetAllPoints(frame)
+    return layer
 end
 
-local function backdrop(f, over)
-    feather(f)
-    A.rise = glow(f, "BACKGROUND", -7)
+local function backdrop(f, back, over)
+    T.panel(f, 10)
+    E.depth(back, T.px(), 22, 0.55)
+    -- The lights live in a clipped layer so a big glow never spills past the window's edge.
+    local lights = clipped(back, f)
+    A.rise = glow(lights, "BACKGROUND", -7)
     E.paint(A.rise, alpha(T.hex("3A2E14"), 0.35))
-    A.beam = glow(f, "BACKGROUND", -6)
-    A.halo = glow(f, "BACKGROUND", -5)
-    A.core = glow(f, "BACKGROUND", -4)
-    A.pool = glow(f, "BORDER", -2)
-    A.shadow = glow(f, "BORDER", -1)
+    A.beam = glow(lights, "BACKGROUND", -6)
+    A.halo = glow(lights, "BACKGROUND", -5)
+    A.core = glow(lights, "BACKGROUND", -4)
+    A.pool = glow(lights, "BORDER", -2)
+    A.shadow = glow(lights, "BORDER", -1)
     E.paint(A.shadow, alpha(C.shadow, 0.9))
-    A.floorLine = T.fadedLine(f, alpha(C.goldDim, 0.35))
+    local dust = clipped(over, f)
     A.motes = {}
-    for i = 1, 22 do
-        local d = T.dot(over, 2 + (i % 3), C.text, "ARTWORK")
+    for i = 1, 18 do
+        local d = T.dot(dust, 2 + (i % 3), C.text, "ARTWORK")
         A.motes[i] = { tex = d, x = (math.random() - 0.5) * 0.3, y = math.random(), v = 0.01 + math.random() * 0.02,
             phase = math.random() * 6.28, a = 0.08 + math.random() * 0.22 }
     end
@@ -141,9 +123,6 @@ local function stage(w, h)
     A.shadow:ClearAllPoints()
     A.shadow:SetPoint("CENTER", A.frame, "CENTER", x, feet * h + body * 0.005)
     A.shadow:SetSize(body * 0.5, body * 0.07)
-    A.floorLine:ClearAllPoints()
-    A.floorLine:SetPoint("CENTER", A.frame, "CENTER", x, feet * h - body * 0.02)
-    A.floorLine:SetWidth(math.min(body * 1.6, w - FEATHER * 2))
 end
 
 -- Dust drifting up through the light round the character.
@@ -263,7 +242,7 @@ function A.refreshTabs()
             b:SetPoint("BOTTOMLEFT", A.header.tabs, "BOTTOMLEFT", x, 0)
             local w = math.max(40, (plain(b.label:GetStringWidth()) or 60) + 6)
             b:SetWidth(w)
-            x = x + w + 26
+            x = x + w + 20
             local on = tab.key == active
             b.on = on
             b.line:SetShown(on)
@@ -292,12 +271,12 @@ end
 
 local function buildTabs(hd)
     hd.tabs = CreateFrame("Frame", nil, hd)
-    hd.tabs:SetHeight(28)
+    hd.tabs:SetHeight(24)
     for _, tab in ipairs(A.TABS) do
         local b = CreateFrame("Button", nil, hd.tabs)
-        b:SetHeight(28)
-        b.label = E.text(b, "display", 13, C.muted)
-        b.label:SetPoint("BOTTOMLEFT", 0, 9)
+        b:SetHeight(24)
+        b.label = E.text(b, "display", 12, C.muted)
+        b.label:SetPoint("BOTTOMLEFT", 0, 7)
         b.label:SetText(tab.label)
         b.line = T.solid(b, "ARTWORK", C.goldSoft)
         b.line:SetHeight(2)
@@ -323,40 +302,38 @@ local function buildHeader(content)
     local hd = CreateFrame("Frame", nil, content)
     hd:SetHeight(A.HEADER_H)
     A.header = hd
-    hd.crest = T.portrait(hd, 60, function(tex) tex:SetTexture(T.WAI_ICON) end)
-    hd.crest:SetPoint("TOPLEFT", 0, -30)
+    hd.crest = T.portrait(hd, 44, function(tex) tex:SetTexture(T.WAI_ICON) end)
+    hd.crest:SetPoint("TOPLEFT", 0, -6)
     hd.crestGlow = glow(hd.crest, "BACKGROUND", -8)
     hd.crestGlow:SetPoint("CENTER")
-    hd.crestGlow:SetSize(130, 130)
+    hd.crestGlow:SetSize(96, 96)
     E.paint(hd.crestGlow, alpha(C.goldSoft, 0.18))
-    hd.title = E.text(hd, "display", 28, C.gold)
-    hd.title:SetPoint("TOPLEFT", hd.crest, "TOPRIGHT", 16, -2)
-    hd.info = E.text(hd, "regular", 13, C.muted)
-    hd.info:SetPoint("TOPLEFT", hd.title, "BOTTOMLEFT", 1, -7)
-    hd.guild = E.text(hd, "regular", 12, GUILD)
-    hd.guild:SetPoint("TOPLEFT", hd.info, "BOTTOMLEFT", 0, -5)
+    hd.title = E.text(hd, "display", 21, C.gold)
+    hd.title:SetPoint("TOPLEFT", hd.crest, "TOPRIGHT", 12, 0)
+    hd.info = E.text(hd, "regular", 12, C.muted)
+    hd.info:SetPoint("TOPLEFT", hd.title, "BOTTOMLEFT", 1, -5)
+    hd.guild = E.text(hd, "regular", 11, GUILD)
+    hd.guild:SetPoint("LEFT", hd.info, "RIGHT", 10, 0)
 
-    hd.ilvl = E.text(hd, "display", 30, C.gold)
-    hd.ilvl:SetPoint("TOPRIGHT", -54, -40)
+    hd.ilvl = E.text(hd, "display", 24, C.gold)
+    hd.ilvl:SetPoint("TOPRIGHT", -44, -20)
     hd.ilvl:SetJustifyH("RIGHT")
     hd.ilvlLabel = E.text(hd, "display", 10, C.goldDim)
-    hd.ilvlLabel:SetPoint("BOTTOMRIGHT", hd.ilvl, "TOPRIGHT", 0, 6)
+    hd.ilvlLabel:SetPoint("BOTTOMRIGHT", hd.ilvl, "TOPRIGHT", 0, 4)
     hd.ilvlLabel:SetJustifyH("RIGHT")
     hd.ilvlLabel:SetText("ITEM LEVEL")
 
-    hd.close = T.button(hd, "ghost", nil, { width = 30, height = 30, radius = 15, onClick = function() A.closeAll() end })
-    hd.close:SetPoint("TOPRIGHT", 0, -26)
+    hd.close = T.button(hd, "ghost", nil, { width = 28, height = 28, radius = 14, onClick = function() A.closeAll() end })
+    hd.close:SetPoint("TOPRIGHT", 6, -2)
     hd.close.label = T.label(hd.close, "regular", 20, C.goldSoft)
     hd.close.label:SetPoint("CENTER", 0, 1)
     hd.close.label:SetText("×")
     hd.close.Paint(false)
 
     buildTabs(hd)
-    hd.tabs:SetPoint("BOTTOMLEFT", 0, 6)
-    hd.tabs:SetPoint("BOTTOMRIGHT", 0, 6)
-    hd.rule = T.fadedLine(hd, alpha(C.goldDim, 0.75))
-    hd.rule:SetPoint("BOTTOMLEFT", 0, 5)
-    hd.rule:SetPoint("BOTTOMRIGHT", 0, 5)
+    -- No rule under the tabs: it would cut across the character.
+    hd.tabs:SetPoint("BOTTOMLEFT", 0, 4)
+    hd.tabs:SetPoint("BOTTOMRIGHT", 0, 4)
     return hd
 end
 
@@ -373,12 +350,11 @@ function A.size()
     return A.frame:GetWidth(), A.frame:GetHeight()
 end
 
--- The stage's size: about three quarters of the screen's height (it sits above the action bars),
--- at most as wide as it fits.
+-- The stage's size: three fifths of the screen's height, at most as wide as it fits.
 function A.stageSize()
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-    local h = math.floor(H * 0.76)
-    local w = math.floor(math.min(W - 60, h * 1.85))
+    local h = math.floor(H * 0.6)
+    local w = math.floor(math.min(W - 60, h * 1.75))
     return w, h
 end
 
@@ -391,12 +367,14 @@ function A.layout()
     local w, h = A.size()
     local width = w - A.MARGIN * 2
     A.header:ClearAllPoints()
-    A.header:SetPoint("TOPLEFT", A.content, "TOPLEFT", A.MARGIN, -12)
+    A.header:SetPoint("TOPLEFT", A.content, "TOPLEFT", A.MARGIN, -14)
     A.header:SetWidth(width)
     P.layout(A.content, w, h, A.HEADER_H, A.BOTTOM_H)
     A.pages.layout(A.content, w, h, A.HEADER_H, 40)
+    -- The hint sits at the right end of the tab row, out of the weapons' way.
     A.hint:ClearAllPoints()
-    A.hint:SetPoint("BOTTOMLEFT", A.content, "BOTTOMLEFT", A.MARGIN, 22)
+    A.hint:SetPoint("BOTTOMRIGHT", A.header, "BOTTOMRIGHT", 0, 11)
+    A.hint:SetJustifyH("RIGHT")
     -- A new size while it's open: the margins re-stack.
     if A.shown and (A.mode == "doll" or A.mode == "pet") then
         St.show(A.content, A.mode, A.HEADER_H, h - A.HEADER_H - A.BOTTOM_H, A.focusSide)
@@ -432,7 +410,7 @@ end
 function A.build()
     local f = CreateFrame("Frame", "WaiArmory", UIParent)
     f:SetSize(A.stageSize())
-    f:SetPoint("TOP", 0, -14)
+    f:SetPoint("TOP", 0, -70)
     f:SetFrameStrata("HIGH")
     f:EnableMouse(true)
     f:Hide()
@@ -443,6 +421,9 @@ function A.build()
     back:SetAllPoints()
     back:SetFrameLevel(base + 1)
     local scene = S.build(f)
+    scene:ClearAllPoints()
+    scene:SetPoint("TOPLEFT", 1, -1)
+    scene:SetPoint("BOTTOMRIGHT", -1, 1)
     scene:SetFrameLevel(base + 2)
     A.sceneFrame = scene
 
@@ -469,7 +450,7 @@ function A.build()
     local over = CreateFrame("Frame", nil, f)
     over:SetAllPoints()
     over:SetFrameLevel(base + 4)
-    backdrop(back, over)
+    backdrop(f, back, over)
 
     local content = CreateFrame("Frame", nil, f)
     content:SetAllPoints()
@@ -483,7 +464,7 @@ function A.build()
     P.buildFocus(content)
     St.build(content)
     A.pages.build(content)
-    A.hint = E.text(content, "regular", 11, C.subtle)
+    A.hint = E.text(content, "regular", 10, C.subtle)
 
     f:SetScript("OnUpdate", guard(function(_, dt)
         A.t = A.t + dt
@@ -758,7 +739,7 @@ function M:Initialize()
     local cf = charFrame()
     if not cf then return end
     A.build()
-    E.mover(A.frame, "Armory", "Character armory", { "TOP", "TOP", 0, -14 })
+    E.mover(A.frame, "Armory", "Character armory", { "TOP", "TOP", 0, -70 })
     cf:HookScript("OnShow", guard(A.sync))
     cf:HookScript("OnHide", guard(A.sync))
     -- Switching pages hides the old one before showing the new: follow a frame later, once both

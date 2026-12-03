@@ -289,9 +289,8 @@ Always-on frames outside Edit Mode:
 
 ## Character armory (hud/armory/)
 
-wai's character screen: the player as a 3D model centre stage on a dark, lit, floating stage (about
-three quarters of the screen's height, above the action bars, its edges feathered into the world;
-on the `Armory` mover, dragged by its header), gear down both sides, weapons at the feet, stats
+wai's character screen: the player as a 3D model centre stage on a dark, lit, floating stage (three
+fifths of the screen's height, in wai's window chrome; on the `Armory` mover, dragged by its header), gear down both sides, weapons at the feet, stats
 floating in the margins. `armory.lua` is the module and shared motion (keyed tweens,
 `A.place`/`A.drift`), `scene.lua` the model and camera, `slots.lua` the gear cards and focus card,
 `stats.lua` the stat panels, the pet card and the Reputation, Skills and Honor pages (in that file

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.4-nightly.78 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory is a proper window now: compact (three fifths of the screen's height), in
+  wai's window frame with a fine gold edge and a soft inner shadow, instead of fading into the world.
+- No line under the tabs cutting across your character, and no floor line behind the weapons.
+- Tighter all round: a smaller header, gear closer to your character, stats closer in.
+- It opens further out, so your whole character, polearm on the back included, sits inside the
+  window with room to spare.
+- Reputation keeps each group of factions together when it splits them into two columns.
+
 ## 0.9.4-nightly.77 (2026-12-03)
 
 `/reload` is enough.

@@ -290,8 +290,8 @@ return {
     -- Lifted windows ---------------------------------------------------------------------------------------------------
     t.eq(ContainerFrame2:GetFrameStrata(), "DIALOG", "bags go over the armory, for dragging")
 
-    -- The stage floats: three quarters of the screen's height, on its own mover ---------------------------------------------
-    t.ok(math.abs(A.frame:GetHeight() - UIParent:GetHeight() * 0.76) < 1, "a floating stage, not the whole screen")
+    -- The stage floats: three fifths of the screen's height, on its own mover ---------------------------------------------
+    t.ok(math.abs(A.frame:GetHeight() - UIParent:GetHeight() * 0.6) < 1, "a floating stage, not the whole screen")
     t.ok(A.frame:GetWidth() < UIParent:GetWidth(), "narrower than the screen")
     t.ok(E.movers.Armory ~= nil, "on its own mover")
 

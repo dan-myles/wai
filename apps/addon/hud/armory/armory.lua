@@ -38,7 +38,7 @@ local M = E.module("armory", {
 A.module = M
 
 -- The screen's frame: the header's height, the weapons row's, the margins' panels and the edge.
-A.HEADER_H, A.BOTTOM_H, A.PANEL_W, A.MARGIN = 146, 104, 260, 40
+A.HEADER_H, A.BOTTOM_H, A.PANEL_W, A.MARGIN = 100, 70, 214, 22
 A.MEDIA = "Interface\\AddOns\\wai\\hud\\worldmap\\media\\"
 
 -- Secret first: even comparing a secret with nil can throw (FOREVER-API.md).

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4-nightly.84 (2026-12-03)
+
+A `/reload` is enough: no new files.
+
+- The character armory's pet stands further back, behind you and to your right, clear of your gear
+  (a big cat stood over the right column), and steps out of sight beside the Reputation, Skills and
+  Honor pages.
+
 ## 0.9.4-nightly.83 (2026-12-03)
 
 A `/reload` is enough: no new files.

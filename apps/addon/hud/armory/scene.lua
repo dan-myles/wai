@@ -64,8 +64,10 @@ S.cur, S.goal = cur, goal
 S.offset, S.offsetGoal = 0, 0 -- extra turn from dragging and spinning
 S.box = {} -- subject -> { h, z0, cx, cy }, once its model has loaded
 S.subject = "player"
--- The pet stands to your right and a little behind you, turned towards the camera.
-local PET_SIDE, PET_BACK, PET_YAW = 0.55, 0.45, 0.95
+-- The pet stands behind you and to your right, mostly facing the camera: in the background, between
+-- the gear columns (models draw over the window's text, so it must keep clear of them). Seen in game:
+-- a hunter's cat a little behind you is as big as you and reaches the right column.
+local PET_SIDE, PET_BACK, PET_YAW = 0.5, 2.0, 0.5
 local REST = { player = 0.38, pet = PET_YAW }
 
 -- Animations (AnimationDataEnum): standing, and each weapon's ready stance.
@@ -311,6 +313,8 @@ function S.focus(slot, instant)
     local v = S.VIEWS[slot or "full"] or S.VIEWS.full
     if v.subject == "pet" and not S.petShown then v, slot = S.VIEWS.full, nil end
     S.slot = slot
+    -- Beside a page the pet would stand over it: it waits out of sight.
+    if S.pet and S.petShown then method(S.pet, v.side and "Hide" or "Show") end
     S.subject = v.subject or "player"
     S.bounds()
     goal.at, goal.span, goal.turn = v.at, v.span, v.turn
